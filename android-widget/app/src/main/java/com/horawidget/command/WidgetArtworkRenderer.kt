@@ -96,13 +96,13 @@ object WidgetArtworkRenderer {
         val iconScale = (settings.iconScalePercent.coerceIn(60, 160) / 100f)
         val clockFactor = (settings.clockScalePercent.coerceIn(75, 165) / 100f)
         val cityFontFactor = (settings.cityFontScalePercent.coerceIn(80, 180) / 100f)
-        // Center circle expands smoothly with clock font size!
+        // Center circle expands nearly 1:1 with clock font size so hours always stay comfortably inside!
         val centerGrow = if (clockFactor > 1f) {
-            1f + (clockFactor - 1f) * 0.52f
+            1f + (clockFactor - 1f) * 0.95f
         } else {
-            1f - (1f - clockFactor) * 0.14f
+            1f - (1f - clockFactor) * 0.30f
         }
-        // Side circles expand smoothly along with 3D icon size so icons always have comfortable room!
+        // Side circles stay compact so the center circle dominates and crescents never clip labels!
         val sideGrow = if (iconScale > 1f) {
             1f + (iconScale - 1f) * 0.50f
         } else {
@@ -111,8 +111,8 @@ object WidgetArtworkRenderer {
         val spread = settings.sideSpread.coerceIn(0, 48).toFloat()
         val cityBelow = settings.showWeather && settings.cityPosition == "below"
         val rawCenterR = 92f * centerGrow
-        val rawSideR = 66f * sideGrow
-        val rawSideOffset = 100f + (rawCenterR - 92f) * 0.92f + (rawSideR - 66f) * 0.72f + spread
+        val rawSideR = 62f * sideGrow
+        val rawSideOffset = 98f + (rawCenterR - 92f) * 0.98f + (rawSideR - 62f) * 0.72f + spread
         val cityExtraH = if (cityBelow) (20f * cityFontFactor + 6f) else 2f
         val requiredHalfW = if (settings.showSides) rawSideOffset + rawSideR + 2f else rawCenterR + 2f
         val requiredHalfH = (if (settings.showSides) maxOf(rawCenterR, rawSideR) else rawCenterR) + cityExtraH
@@ -350,7 +350,14 @@ object WidgetArtworkRenderer {
                 val thermoW = thermoH * 0.58f
                 val gap = 3.5f * scale
                 val totalGroupW = thermoW + gap + tempTextColW
-                val groupLeft = leftCrescentX - totalGroupW / 2f
+                val maxLeftRight = cx - centerR - 4.5f * scale
+                val minLeftLeft = lx - sideR + 4f * scale
+                val idealLeft = leftCrescentX - totalGroupW / 2f
+                val groupLeft = if (overlapsCenter) {
+                    idealLeft.coerceAtMost(maxLeftRight - totalGroupW).coerceAtLeast(minLeftLeft)
+                } else {
+                    idealLeft
+                }
                 val tCx = groupLeft + thermoW / 2f
 
                 drawThermometerIcon(
@@ -423,7 +430,14 @@ object WidgetArtworkRenderer {
                 val battW = battH * 0.62f
                 val gap = 3.5f * scale
                 val totalGroupW = pctW + gap + battW
-                val groupLeft = rightCrescentX - totalGroupW / 2f
+                val minRightLeft = cx + centerR + 4.5f * scale
+                val maxRightRight = rx + sideR - 4f * scale
+                val idealLeft = rightCrescentX - totalGroupW / 2f
+                val groupLeft = if (overlapsCenter) {
+                    idealLeft.coerceAtLeast(minRightLeft).coerceAtMost((maxRightRight - totalGroupW).coerceAtLeast(minRightLeft))
+                } else {
+                    idealLeft
+                }
                 val battCx = groupLeft + pctW + gap + battW / 2f
 
                 if (activeChargeAnim) {

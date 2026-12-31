@@ -134,19 +134,19 @@ export const TripleCircleWidget: React.FC<TripleCircleWidgetProps> = React.memo(
   const spread = Math.max(0, Math.min(48, config.sideSpread ?? 0));
   const cityBelow = config.showWeather && config.cityPosition === 'below';
 
-  // Center circle grows smoothly with clock font size!
+  // Center circle grows nearly 1:1 with clock font size so hours always stay comfortably inside!
   const centerGrow =
-    clockFactor > 1 ? 1 + (clockFactor - 1) * 0.52 : 1 - (1 - clockFactor) * 0.14;
+    clockFactor > 1 ? 1 + (clockFactor - 1) * 0.95 : 1 - (1 - clockFactor) * 0.3;
   const centerR = Math.round(98 * centerGrow);
   const centerSize = centerR * 2;
 
-  // Side circles grow smoothly along with 3D icon size and separate cleanly with centerR & sideSpread!
+  // Side circles stay compact so the center circle dominates and crescents never clip labels!
   const sideGrow =
     iconFactor > 1 ? 1 + (iconFactor - 1) * 0.5 : 1 - (1 - iconFactor) * 0.14;
-  const sideSize = Math.round(146 * sideGrow);
+  const sideSize = Math.round(138 * sideGrow);
   const sideR = sideSize / 2;
   const sideCenterOffset = Math.round(
-    96 + (centerR - 98) * 0.92 + (sideSize - 146) * 0.36 + spread
+    98 + (centerR - 98) * 0.98 + (sideSize - 138) * 0.36 + spread
   );
 
   const cityExtraH = cityBelow ? Math.round(22 * cityFontFactor) + 8 : 4;

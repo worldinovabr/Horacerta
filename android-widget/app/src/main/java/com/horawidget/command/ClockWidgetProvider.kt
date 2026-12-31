@@ -121,13 +121,13 @@ class ClockWidgetProvider : AppWidgetProvider() {
             val iconScale = s.iconScalePercent.coerceIn(60, 160) / 100f
             val clockFactor = s.clockScalePercent.coerceIn(75, 165) / 100f
             val cityFontFactor = s.cityFontScalePercent.coerceIn(80, 180) / 100f
-            val centerGrow = if (clockFactor > 1f) 1f + (clockFactor - 1f) * 0.52f else 1f - (1f - clockFactor) * 0.14f
+            val centerGrow = if (clockFactor > 1f) 1f + (clockFactor - 1f) * 0.95f else 1f - (1f - clockFactor) * 0.30f
             val sideGrow = if (iconScale > 1f) 1f + (iconScale - 1f) * 0.50f else 1f - (1f - iconScale) * 0.14f
             val spread = s.sideSpread.coerceIn(0, 48).toFloat()
             val cityBelow = s.showWeather && s.cityPosition == "below"
             val rawCenterR = 92f * centerGrow
-            val rawSideR = 66f * sideGrow
-            val rawSideOffset = 100f + (rawCenterR - 92f) * 0.92f + (rawSideR - 66f) * 0.72f + spread
+            val rawSideR = 62f * sideGrow
+            val rawSideOffset = 98f + (rawCenterR - 92f) * 0.98f + (rawSideR - 62f) * 0.72f + spread
             val cityExtraH = if (cityBelow) (20f * cityFontFactor + 6f) else 2f
             val requiredHalfW = if (s.showSides) rawSideOffset + rawSideR + 2f else rawCenterR + 2f
             val requiredHalfH = (if (s.showSides) maxOf(rawCenterR, rawSideR) else rawCenterR) + cityExtraH
@@ -187,10 +187,15 @@ class ClockWidgetProvider : AppWidgetProvider() {
                 android.graphics.Color.blue(textColor)
             )
             val timeFormat = if (s.use24Hour) "H:mm" else "h:mm"
-            val baseClockSp = if (s.showSeconds) 32f else 39f
-            val clockSp = baseClockSp * sizeScale * (s.clockScalePercent / 100f)
-            val secSp = (clockSp * 0.44f).coerceIn(10f, 26f)
-            val dateSp = 10f * sizeScale
+            val fontClockRatio = when (s.fontId) {
+                "mono" -> 0.42f
+                "fraunces" -> 0.44f
+                "antonio" -> 0.52f
+                else -> 0.47f
+            } * (if (s.showSeconds) 0.78f else 1.0f)
+            val fallbackClockDp = (if (s.showSeconds) 30f else 36f) * sizeScale * (0.85f + 0.15f * clockFactor)
+            val fallbackSecDp = (fallbackClockDp * 0.42f).coerceIn(9f, 22f)
+            val fallbackDateDp = 9.8f * sizeScale
 
             val activeClockId = when (s.fontId) {
                 "mono" -> R.id.widget_time_mono
@@ -257,6 +262,10 @@ class ClockWidgetProvider : AppWidgetProvider() {
                 views.setViewVisibility(R.id.btn_location_pin, if (s.showSides) View.VISIBLE else View.GONE)
                 views.setViewVisibility(R.id.btn_cycle_palette, if (s.showSides) View.VISIBLE else View.GONE)
 
+                var clockDp = fallbackClockDp
+                var secDp = fallbackSecDp
+                var dateDp = fallbackDateDp
+
                 if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
                     val opts = manager.getAppWidgetOptions(id)
                     val isLandscape = context.resources.configuration.orientation == Configuration.ORIENTATION_LANDSCAPE
@@ -271,16 +280,23 @@ class ClockWidgetProvider : AppWidgetProvider() {
                         opts.getInt(AppWidgetManager.OPTION_APPWIDGET_MAX_HEIGHT, opts.getInt(AppWidgetManager.OPTION_APPWIDGET_MIN_HEIGHT, 160))
                     }.toFloat().coerceAtLeast(110f)
                     val unitScale = min(availW / (requiredHalfW * 2f), availH / (requiredHalfH * 2f)) * sizeScale
+                    val renderedCenterR = rawCenterR * unitScale
+
+                    // Lock time/seconds/date DP strictly to the rendered center circle radius so digits NEVER overflow
+                    // (even with big clockScale or large Android system font settings!)
+                    clockDp = (renderedCenterR * fontClockRatio).coerceIn(18f, 64f)
+                    secDp = (clockDp * 0.42f).coerceIn(9f, 26f)
+                    dateDp = (renderedCenterR * 0.108f).coerceIn(8.5f, 14f)
 
                     // Scale center hit/clock box along with enlarged center circle so big fonts never wrap or clip
-                    views.setViewLayoutWidth(R.id.circle_center_hit, rawCenterR * 1.92f * unitScale, TypedValue.COMPLEX_UNIT_DIP)
-                    views.setViewLayoutHeight(R.id.circle_center_hit, rawCenterR * 1.38f * unitScale, TypedValue.COMPLEX_UNIT_DIP)
+                    views.setViewLayoutWidth(R.id.circle_center_hit, renderedCenterR * 1.92f, TypedValue.COMPLEX_UNIT_DIP)
+                    views.setViewLayoutHeight(R.id.circle_center_hit, renderedCenterR * 1.42f, TypedValue.COMPLEX_UNIT_DIP)
 
-                    val ringBoxDp = (rawCenterR * 0.935f * unitScale) / 0.45f
+                    val ringBoxDp = (renderedCenterR * 0.935f) / 0.45f
                     views.setViewLayoutWidth(R.id.flip_seconds_ring, ringBoxDp, TypedValue.COMPLEX_UNIT_DIP)
                     views.setViewLayoutHeight(R.id.flip_seconds_ring, ringBoxDp, TypedValue.COMPLEX_UNIT_DIP)
 
-                    val rainBoxDp = (rawCenterR * 0.935f * unitScale) / 0.43f
+                    val rainBoxDp = (renderedCenterR * 0.935f) / 0.43f
                     views.setViewLayoutWidth(R.id.flip_rain_fx, rainBoxDp, TypedValue.COMPLEX_UNIT_DIP)
                     views.setViewLayoutHeight(R.id.flip_rain_fx, rainBoxDp, TypedValue.COMPLEX_UNIT_DIP)
 
@@ -327,19 +343,19 @@ class ClockWidgetProvider : AppWidgetProvider() {
                     if (isSelected) {
                         views.setCharSequence(cid, "setFormat12Hour", timeFormat)
                         views.setCharSequence(cid, "setFormat24Hour", timeFormat)
-                        views.setTextViewTextSize(cid, TypedValue.COMPLEX_UNIT_SP, clockSp)
+                        views.setTextViewTextSize(cid, TypedValue.COMPLEX_UNIT_DIP, clockDp)
                         views.setTextColor(cid, textColor)
                     }
                 }
 
                 views.setViewVisibility(R.id.widget_seconds, if (s.showSeconds) View.VISIBLE else View.GONE)
                 if (s.showSeconds) {
-                    views.setTextViewTextSize(R.id.widget_seconds, TypedValue.COMPLEX_UNIT_SP, secSp)
+                    views.setTextViewTextSize(R.id.widget_seconds, TypedValue.COMPLEX_UNIT_DIP, secDp)
                     views.setTextColor(R.id.widget_seconds, secTextColor)
                 }
 
                 views.setViewVisibility(R.id.widget_date, if (s.showDate) View.VISIBLE else View.GONE)
-                views.setTextViewTextSize(R.id.widget_date, TypedValue.COMPLEX_UNIT_SP, dateSp)
+                views.setTextViewTextSize(R.id.widget_date, TypedValue.COMPLEX_UNIT_DIP, dateDp)
                 views.setTextColor(R.id.widget_date, textColor)
 
                 // Center circle & location pin open HoraWidget Studio
