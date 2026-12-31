@@ -473,22 +473,31 @@ jobs:
           distribution: temurin
           java-version: '17'
 
-      - name: Configurar Android SDK
-        uses: android-actions/setup-android@v3
+      - name: Preparar Android SDK 34
+        run: |
+          SDK_ROOT="\${ANDROID_HOME:-/usr/local/lib/android/sdk}"
+          echo "sdk.dir=\$SDK_ROOT" > local.properties
+          SDKMANAGER="\$SDK_ROOT/cmdline-tools/latest/bin/sdkmanager"
+          if [ -x "\$SDKMANAGER" ]; then
+            yes | "\$SDKMANAGER" --licenses > /dev/null 2>&1 || true
+            "\$SDKMANAGER" "platform-tools" "platforms;android-34" "build-tools;34.0.0"
+          fi
 
-      - name: Instalar Gradle
+      - name: Instalar Gradle 8.7
         uses: gradle/actions/setup-gradle@v4
         with:
           gradle-version: '8.7'
+          validate-wrappers: false
 
       - name: Compilar APK Debug
-        run: gradle assembleDebug --stacktrace
+        run: gradle assembleDebug --no-daemon --stacktrace
 
       - name: Enviar APK para Download
         uses: actions/upload-artifact@v4
         with:
           name: ${appName.replace(/[^a-zA-Z0-9_-]/g, '') || 'HoraWidget'}-APK
           path: app/build/outputs/apk/debug/app-debug.apk
+          if-no-files-found: error
 `;
 
   const readmeMd = `# ${config.appName || 'HoraWidget'} — Widget Circular com Clima e Bateria (Android)
