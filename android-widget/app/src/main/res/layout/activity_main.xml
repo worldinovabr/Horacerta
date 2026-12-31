@@ -3,6 +3,7 @@
     android:layout_width="match_parent"
     android:layout_height="match_parent"
     android:background="#0D1015"
+    android:fitsSystemWindows="true"
     android:orientation="vertical">
 
     <!-- Top Fixed Header & Live Preview so user always sees adjustments immediately -->
@@ -47,7 +48,7 @@
                 <TextView
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
-                    android:text="Ajuste tudo e envie direto para o widget."
+                    android:text="v3.1 • Ajuste e aplique direto no widget."
                     android:textColor="#94A3B8"
                     android:textSize="12sp" />
             </LinearLayout>

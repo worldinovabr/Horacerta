@@ -188,14 +188,22 @@ class ClockWidgetProvider : AppWidgetProvider() {
                 views.setTextViewText(R.id.txt_temp_min, "$min ▼")
                 views.setTextViewText(R.id.txt_city_temp, "${s.cityName} | $temp")
 
-                val intent = Intent(context, MainActivity::class.java)
+                val intent = Intent(context, MainActivity::class.java).apply {
+                    action = AppWidgetManager.ACTION_APPWIDGET_CONFIGURE
+                    putExtra(AppWidgetManager.EXTRA_APPWIDGET_ID, id)
+                    flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP
+                }
                 val pending = PendingIntent.getActivity(
                     context,
-                    0,
+                    id,
                     intent,
                     PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
                 )
                 views.setOnClickPendingIntent(R.id.widget_root, pending)
+                views.setOnClickPendingIntent(R.id.circle_center, pending)
+                views.setOnClickPendingIntent(R.id.circle_left, pending)
+                views.setOnClickPendingIntent(R.id.circle_right, pending)
+                views.setOnClickPendingIntent(R.id.widget_time, pending)
                 manager.updateAppWidget(id, views)
             }
         }

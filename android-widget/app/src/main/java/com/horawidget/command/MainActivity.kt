@@ -55,11 +55,15 @@ class MainActivity : AppCompatActivity() {
     private lateinit var inputCity: EditText
     private lateinit var btnSearchCity: Button
 
+    private lateinit var btnAddWidget: Button
+
     private lateinit var settings: StudioSettings
     private var suppressSeekEvents = false
+    private var appWidgetId: Int = AppWidgetManager.INVALID_APPWIDGET_ID
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        readConfigureIntent(intent)
         setContentView(R.layout.activity_main)
 
         preview = findViewById(R.id.preview_clock)
@@ -84,17 +88,46 @@ class MainActivity : AppCompatActivity() {
         btnIcons3d = findViewById(R.id.btn_toggle_icons)
         inputCity = findViewById(R.id.input_city)
         btnSearchCity = findViewById(R.id.btn_search_city)
+        btnAddWidget = findViewById(R.id.btn_add_widget)
 
         settings = WidgetPrefs.load(this)
         inputCity.setText(settings.cityName)
 
         startIconAnimations()
         bindControls()
+        updatePrimaryButtonLabel()
         syncAllUi()
 
         // Ensure weather is fresh on open
         ClockWidgetProvider.fetchWeatherNow(this) {
             runOnUiThread { syncPreviewValues() }
+        }
+    }
+
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        setIntent(intent)
+        readConfigureIntent(intent)
+        updatePrimaryButtonLabel()
+    }
+
+    private fun readConfigureIntent(target: Intent?) {
+        val id = target?.getIntExtra(
+            AppWidgetManager.EXTRA_APPWIDGET_ID,
+            AppWidgetManager.INVALID_APPWIDGET_ID
+        ) ?: AppWidgetManager.INVALID_APPWIDGET_ID
+        appWidgetId = if (target?.action == AppWidgetManager.ACTION_APPWIDGET_CONFIGURE) id else AppWidgetManager.INVALID_APPWIDGET_ID
+        if (appWidgetId != AppWidgetManager.INVALID_APPWIDGET_ID) {
+            val resultValue = Intent().putExtra(AppWidgetManager.EXTRA_APPWIDGET_ID, appWidgetId)
+            setResult(RESULT_OK, resultValue)
+        }
+    }
+
+    private fun updatePrimaryButtonLabel() {
+        btnAddWidget.text = if (appWidgetId != AppWidgetManager.INVALID_APPWIDGET_ID) {
+            "Salvar e voltar para a tela inicial"
+        } else {
+            "Aplicar no widget e adicionar na tela"
         }
     }
 
@@ -191,8 +224,16 @@ class MainActivity : AppCompatActivity() {
             searchCity(query)
         }
 
-        findViewById<Button>(R.id.btn_add_widget).setOnClickListener {
+        btnAddWidget.setOnClickListener {
+            WidgetPrefs.save(this, settings)
             ClockWidgetProvider.updateAllWidgets(this)
+            if (appWidgetId != AppWidgetManager.INVALID_APPWIDGET_ID) {
+                val resultValue = Intent().putExtra(AppWidgetManager.EXTRA_APPWIDGET_ID, appWidgetId)
+                setResult(RESULT_OK, resultValue)
+                Toast.makeText(this, "Widget atualizado com seus ajustes!", Toast.LENGTH_SHORT).show()
+                finish()
+                return@setOnClickListener
+            }
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
                 val manager = getSystemService(AppWidgetManager::class.java)
                 val provider = ComponentName(this, ClockWidgetProvider::class.java)

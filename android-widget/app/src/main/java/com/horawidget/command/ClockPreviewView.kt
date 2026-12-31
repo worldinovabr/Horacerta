@@ -66,25 +66,29 @@ class ClockPreviewView @JvmOverloads constructor(
     }
 
     private fun makeCircleBmp(resId: Int, size: Int): Bitmap {
-        val opts = BitmapFactory.Options().apply { inSampleSize = 4 }
-        val src = BitmapFactory.decodeResource(resources, resId, opts)
-            ?: return Bitmap.createBitmap(size, size, Bitmap.Config.ARGB_8888)
-        val scaled = Bitmap.createScaledBitmap(src, size, size, true)
-        val out = Bitmap.createBitmap(size, size, Bitmap.Config.ARGB_8888)
-        val canvas = Canvas(out)
-        val p = Paint(Paint.ANTI_ALIAS_FLAG)
-        val r = size / 2f
-        canvas.drawCircle(r, r, r - 2f, p)
-        p.xfermode = PorterDuffXfermode(PorterDuff.Mode.SRC_IN)
-        canvas.drawBitmap(scaled, 0f, 0f, p)
-        p.xfermode = null
-        val rim = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-            style = Paint.Style.STROKE
-            strokeWidth = 2f
-            color = Color.argb(65, 255, 255, 255)
+        return try {
+            val opts = BitmapFactory.Options().apply { inSampleSize = 4 }
+            val src = BitmapFactory.decodeResource(resources, resId, opts)
+                ?: return Bitmap.createBitmap(size, size, Bitmap.Config.ARGB_8888)
+            val scaled = Bitmap.createScaledBitmap(src, size, size, true)
+            val out = Bitmap.createBitmap(size, size, Bitmap.Config.ARGB_8888)
+            val canvas = Canvas(out)
+            val p = Paint(Paint.ANTI_ALIAS_FLAG)
+            val r = size / 2f
+            canvas.drawCircle(r, r, r - 2f, p)
+            p.xfermode = PorterDuffXfermode(PorterDuff.Mode.SRC_IN)
+            canvas.drawBitmap(scaled, 0f, 0f, p)
+            p.xfermode = null
+            val rim = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+                style = Paint.Style.STROKE
+                strokeWidth = 2f
+                color = Color.argb(65, 255, 255, 255)
+            }
+            canvas.drawCircle(r, r, r - 2f, rim)
+            out
+        } catch (_: Throwable) {
+            Bitmap.createBitmap(size, size, Bitmap.Config.ARGB_8888)
         }
-        canvas.drawCircle(r, r, r - 2f, rim)
-        return out
     }
 
     override fun onAttachedToWindow() {
