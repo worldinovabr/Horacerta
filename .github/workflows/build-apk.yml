@@ -21,7 +21,7 @@ jobs:
         env:
           VITE_ANDROID_BUNDLE: '1'
         run: |
-          npm install --no-audit --no-fund
+          npm install --legacy-peer-deps --no-audit --no-fund
           npm run build
           rm -rf android-widget/app/src/main/assets/www
           mkdir -p android-widget/app/src/main/assets/www
