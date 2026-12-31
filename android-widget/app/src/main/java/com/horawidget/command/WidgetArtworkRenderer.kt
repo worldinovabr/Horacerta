@@ -85,7 +85,8 @@ object WidgetArtworkRenderer {
         timeSecProgress: Float? = null,
         animTimeSeconds: Double = System.currentTimeMillis() / 1000.0,
         drawSecondDot: Boolean = true,
-        useNativeLauncherAnims: Boolean = false
+        useNativeLauncherAnims: Boolean = false,
+        drawProgressArc: Boolean = true
     ) {
         val iconScale = (settings.iconScalePercent.coerceIn(60, 160) / 100f)
         // Side circles expand smoothly along with 3D icon size so icons always have comfortable room!
@@ -197,7 +198,9 @@ object WidgetArtworkRenderer {
         val sweep = maxSweep * progress.coerceIn(0f, 1f)
 
         canvas.drawArc(arcRect, startAngle, maxSweep, false, trackPaint)
-        canvas.drawArc(arcRect, startAngle, sweep, false, arcPaint)
+        if (drawProgressArc) {
+            canvas.drawArc(arcRect, startAngle, sweep, false, arcPaint)
+        }
 
         if (isMinute && drawSecondDot) {
             val rad = Math.toRadians((startAngle + sweep).toDouble())

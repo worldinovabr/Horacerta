@@ -119,7 +119,8 @@ class ClockWidgetProvider : AppWidgetProvider() {
             val canvas = Canvas(canvasBmp)
 
             val cal = Calendar.getInstance()
-            val secProgress = cal.get(Calendar.SECOND) / 60f
+            val currentSecond = cal.get(Calendar.SECOND).coerceIn(0, 59)
+            val secProgress = currentSecond / 60f
 
             val showSecondsRingAnim = s.ringMode == "minute" && s.animRing
             val condition = WidgetPrefs.resolveWeatherCondition(s.weatherEffectMode, weatherCode)
@@ -143,11 +144,13 @@ class ClockWidgetProvider : AppWidgetProvider() {
                 drawClockTimeAndDate = false,
                 timeSecProgress = secProgress,
                 drawSecondDot = !showSecondsRingAnim,
-                useNativeLauncherAnims = true
+                useNativeLauncherAnims = true,
+                drawProgressArc = !showSecondsRingAnim
             )
 
             val sizeScale = s.sizeScale()
             val textColor = s.resolvedTextColor()
+            val accentColor = s.resolvedAccentColor()
             val timeFormat = if (s.use24Hour) "H:mm" else "h:mm"
             val clockSp = 39f * sizeScale * (s.clockScalePercent / 100f)
             val dateSp = 10f * sizeScale
@@ -160,12 +163,27 @@ class ClockWidgetProvider : AppWidgetProvider() {
             val requiredHalfW = rawSideOffset + rawSideR + 6f
             val requiredHalfH = maxOf(rawCenterR, rawSideR) + 10f
 
+            // Pre-resolve the 60 frame view IDs once per update
+            val secViewIds = if (showSecondsRingAnim) {
+                IntArray(60) { i ->
+                    val name = if (i < 10) "sec_ring_0$i" else "sec_ring_$i"
+                    context.resources.getIdentifier(name, "id", context.packageName)
+                }
+            } else null
+
             for (id in ids) {
                 val views = RemoteViews(context.packageName, R.layout.widget_digital_clock)
                 views.setImageViewBitmap(R.id.img_widget_canvas, canvasBmp)
 
                 // Toggle real native launcher animations (zero AlarmManager throttling!)
-                views.setViewVisibility(R.id.prog_seconds_ring, if (showSecondsRingAnim) View.VISIBLE else View.GONE)
+                views.setViewVisibility(R.id.flip_seconds_ring, if (showSecondsRingAnim) View.VISIBLE else View.GONE)
+                if (showSecondsRingAnim && secViewIds != null) {
+                    // Sync directly to the exact real clock second so the colored bar fills 0..59s -> resets at :00!
+                    views.setDisplayedChild(R.id.flip_seconds_ring, currentSecond)
+                    for (vid in secViewIds) {
+                        if (vid != 0) views.setInt(vid, "setColorFilter", accentColor)
+                    }
+                }
                 views.setViewVisibility(R.id.flip_rain_fx, if (showRainAnim) View.VISIBLE else View.GONE)
                 views.setViewVisibility(R.id.prog_sun_rays, if (showSunAnim) View.VISIBLE else View.GONE)
                 views.setViewVisibility(R.id.prog_battery_orbit, if (showChargeOrbit) View.VISIBLE else View.GONE)
@@ -178,8 +196,8 @@ class ClockWidgetProvider : AppWidgetProvider() {
                     val unitScale = min(minW / (requiredHalfW * 2f), minH / (requiredHalfH * 2f)) * sizeScale
 
                     val ringBoxDp = (86f * unitScale) / 0.45f
-                    views.setViewLayoutWidth(R.id.prog_seconds_ring, ringBoxDp, TypedValue.COMPLEX_UNIT_DIP)
-                    views.setViewLayoutHeight(R.id.prog_seconds_ring, ringBoxDp, TypedValue.COMPLEX_UNIT_DIP)
+                    views.setViewLayoutWidth(R.id.flip_seconds_ring, ringBoxDp, TypedValue.COMPLEX_UNIT_DIP)
+                    views.setViewLayoutHeight(R.id.flip_seconds_ring, ringBoxDp, TypedValue.COMPLEX_UNIT_DIP)
 
                     val rainBoxDp = (86f * unitScale) / 0.43f
                     views.setViewLayoutWidth(R.id.flip_rain_fx, rainBoxDp, TypedValue.COMPLEX_UNIT_DIP)
@@ -254,8 +272,16 @@ class ClockWidgetProvider : AppWidgetProvider() {
                 (s.animCharging3d && (batt.isCharging || batt.percent <= 20 || s.previewChargingAnim)) ||
                 (s.animWeatherFx && (condition == "rain" || condition == "sun"))
 
-            val delayMs = if (animateFast) 15000L else 15 * 60 * 1000L
-            alarmManager.set(AlarmManager.RTC, System.currentTimeMillis() + delayMs, pending)
+            val nowMs = System.currentTimeMillis()
+            val msToNextMinute = (60_000L - (nowMs % 60_000L)).coerceAtLeast(1000L)
+            val delayMs = if (s.ringMode == "minute" && s.animRing) {
+                msToNextMinute
+            } else if (animateFast) {
+                60_000L
+            } else {
+                15 * 60 * 1000L
+            }
+            alarmManager.set(AlarmManager.RTC, nowMs + delayMs, pending)
         }
 
         private fun cancelTick(context: Context) {
