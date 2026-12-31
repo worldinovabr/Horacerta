@@ -6,16 +6,15 @@ import android.appwidget.AppWidgetManager
 import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
-import android.content.IntentFilter
 import android.graphics.Color
+import android.graphics.Outline
 import android.graphics.drawable.GradientDrawable
-import android.os.BatteryManager
 import android.os.Build
 import android.os.Bundle
 import android.view.Gravity
 import android.view.View
+import android.view.ViewOutlineProvider
 import android.view.animation.AccelerateDecelerateInterpolator
-import android.widget.Button
 import android.widget.EditText
 import android.widget.ImageView
 import android.widget.LinearLayout
@@ -38,24 +37,35 @@ class MainActivity : AppCompatActivity() {
     private lateinit var stripDial: LinearLayout
     private lateinit var stripText: LinearLayout
 
+    private lateinit var btnSizeSmall: TextView
+    private lateinit var btnSizeMedium: TextView
+    private lateinit var btnSizeLarge: TextView
+
     private lateinit var lblOpacity: TextView
     private lateinit var seekOpacity: SeekBar
     private lateinit var lblScale: TextView
     private lateinit var seekScale: SeekBar
+    private lateinit var lblIconScale: TextView
+    private lateinit var seekIconScale: SeekBar
     private lateinit var lblBezel: TextView
     private lateinit var seekBezel: SeekBar
 
-    private lateinit var btnRingMode: Button
-    private lateinit var btnSides: Button
-    private lateinit var btnHourFormat: Button
-    private lateinit var btnTempUnit: Button
-    private lateinit var btnWeather: Button
-    private lateinit var btnDate: Button
-    private lateinit var btnIcons3d: Button
-    private lateinit var inputCity: EditText
-    private lateinit var btnSearchCity: Button
+    private lateinit var btnRingMode: TextView
+    private lateinit var btnSides: TextView
+    private lateinit var btnHourFormat: TextView
+    private lateinit var btnTempUnit: TextView
+    private lateinit var btnWeather: TextView
+    private lateinit var btnDate: TextView
+    private lateinit var btnIcons3d: TextView
 
-    private lateinit var btnAddWidget: Button
+    private lateinit var btnFxAuto: TextView
+    private lateinit var btnFxSun: TextView
+    private lateinit var btnFxRain: TextView
+    private lateinit var btnChargeAnim: TextView
+
+    private lateinit var inputCity: EditText
+    private lateinit var btnSearchCity: TextView
+    private lateinit var btnAddWidget: TextView
 
     private lateinit var settings: StudioSettings
     private var suppressSeekEvents = false
@@ -72,10 +82,16 @@ class MainActivity : AppCompatActivity() {
         stripDial = findViewById(R.id.strip_dial)
         stripText = findViewById(R.id.strip_text)
 
+        btnSizeSmall = findViewById(R.id.btn_size_small)
+        btnSizeMedium = findViewById(R.id.btn_size_medium)
+        btnSizeLarge = findViewById(R.id.btn_size_large)
+
         lblOpacity = findViewById(R.id.lbl_opacity)
         seekOpacity = findViewById(R.id.seek_opacity)
         lblScale = findViewById(R.id.lbl_scale)
         seekScale = findViewById(R.id.seek_scale)
+        lblIconScale = findViewById(R.id.lbl_icon_scale)
+        seekIconScale = findViewById(R.id.seek_icon_scale)
         lblBezel = findViewById(R.id.lbl_bezel)
         seekBezel = findViewById(R.id.seek_bezel)
 
@@ -86,6 +102,12 @@ class MainActivity : AppCompatActivity() {
         btnWeather = findViewById(R.id.btn_toggle_weather)
         btnDate = findViewById(R.id.btn_toggle_date)
         btnIcons3d = findViewById(R.id.btn_toggle_icons)
+
+        btnFxAuto = findViewById(R.id.btn_fx_auto)
+        btnFxSun = findViewById(R.id.btn_fx_sun)
+        btnFxRain = findViewById(R.id.btn_fx_rain)
+        btnChargeAnim = findViewById(R.id.btn_toggle_charge_anim)
+
         inputCity = findViewById(R.id.input_city)
         btnSearchCity = findViewById(R.id.btn_search_city)
         btnAddWidget = findViewById(R.id.btn_add_widget)
@@ -93,12 +115,12 @@ class MainActivity : AppCompatActivity() {
         settings = WidgetPrefs.load(this)
         inputCity.setText(settings.cityName)
 
+        clipIconsToCircle()
         startIconAnimations()
         bindControls()
         updatePrimaryButtonLabel()
         syncAllUi()
 
-        // Ensure weather is fresh on open
         ClockWidgetProvider.fetchWeatherNow(this) {
             runOnUiThread { syncPreviewValues() }
         }
@@ -125,10 +147,50 @@ class MainActivity : AppCompatActivity() {
 
     private fun updatePrimaryButtonLabel() {
         btnAddWidget.text = if (appWidgetId != AppWidgetManager.INVALID_APPWIDGET_ID) {
-            "Salvar e voltar para a tela inicial"
+            "Salvar e voltar para a tela"
         } else {
-            "Aplicar no widget e adicionar na tela"
+            "Aplicar e adicionar widget"
         }
+    }
+
+    private fun clipIconsToCircle() {
+        val ids = listOf(R.id.img_header_clock, R.id.img_card_battery, R.id.img_card_temp)
+        val provider = object : ViewOutlineProvider() {
+            override fun getOutline(view: View, outline: Outline) {
+                outline.setOval(0, 0, view.width, view.height)
+            }
+        }
+        for (id in ids) {
+            findViewById<ImageView>(id).apply {
+                outlineProvider = provider
+                clipToOutline = true
+            }
+        }
+    }
+
+    private fun styleChip(view: TextView, active: Boolean, activeAccent: String = "#5AC8FA") {
+        val d = resources.displayMetrics.density
+        val bg = GradientDrawable().apply {
+            cornerRadius = 11 * d
+            setColor(Color.parseColor(if (active) "#162A38" else "#1D2636"))
+            setStroke(
+                (if (active) 1.5f * d else 1f * d).toInt(),
+                Color.parseColor(if (active) activeAccent else "#2A3548")
+            )
+        }
+        view.background = bg
+        view.setTextColor(Color.parseColor(if (active) activeAccent else "#CBD5E1"))
+    }
+
+    private fun styleNeutralAction(view: TextView, accentText: Boolean = false) {
+        val d = resources.displayMetrics.density
+        val bg = GradientDrawable().apply {
+            cornerRadius = 11 * d
+            setColor(Color.parseColor("#1D2636"))
+            setStroke((1f * d).toInt(), Color.parseColor("#2A3548"))
+        }
+        view.background = bg
+        view.setTextColor(Color.parseColor(if (accentText) "#5AC8FA" else "#E2E8F0"))
     }
 
     private fun saveAndPush(next: StudioSettings) {
@@ -145,15 +207,17 @@ class MainActivity : AppCompatActivity() {
     }
 
     private fun bindControls() {
+        btnSizeSmall.setOnClickListener { saveAndPush(settings.copy(widgetSize = "small")) }
+        btnSizeMedium.setOnClickListener { saveAndPush(settings.copy(widgetSize = "medium")) }
+        btnSizeLarge.setOnClickListener { saveAndPush(settings.copy(widgetSize = "large")) }
+
         seekOpacity.setOnSeekBarChangeListener(object : SeekBar.OnSeekBarChangeListener {
             override fun onProgressChanged(sb: SeekBar?, progress: Int, fromUser: Boolean) {
                 if (suppressSeekEvents || !fromUser) return
                 updatePreviewOnly(settings.copy(opacityPercent = progress, modelId = "custom"))
             }
             override fun onStartTrackingTouch(sb: SeekBar?) {}
-            override fun onStopTrackingTouch(sb: SeekBar?) {
-                saveAndPush(settings)
-            }
+            override fun onStopTrackingTouch(sb: SeekBar?) { saveAndPush(settings) }
         })
 
         seekScale.setOnSeekBarChangeListener(object : SeekBar.OnSeekBarChangeListener {
@@ -162,9 +226,16 @@ class MainActivity : AppCompatActivity() {
                 updatePreviewOnly(settings.copy(clockScalePercent = 75 + progress))
             }
             override fun onStartTrackingTouch(sb: SeekBar?) {}
-            override fun onStopTrackingTouch(sb: SeekBar?) {
-                saveAndPush(settings)
+            override fun onStopTrackingTouch(sb: SeekBar?) { saveAndPush(settings) }
+        })
+
+        seekIconScale.setOnSeekBarChangeListener(object : SeekBar.OnSeekBarChangeListener {
+            override fun onProgressChanged(sb: SeekBar?, progress: Int, fromUser: Boolean) {
+                if (suppressSeekEvents || !fromUser) return
+                updatePreviewOnly(settings.copy(iconScalePercent = 60 + progress))
             }
+            override fun onStartTrackingTouch(sb: SeekBar?) {}
+            override fun onStopTrackingTouch(sb: SeekBar?) { saveAndPush(settings) }
         })
 
         seekBezel.setOnSeekBarChangeListener(object : SeekBar.OnSeekBarChangeListener {
@@ -173,9 +244,7 @@ class MainActivity : AppCompatActivity() {
                 updatePreviewOnly(settings.copy(bezelWidthDp = progress.toFloat(), modelId = "custom"))
             }
             override fun onStartTrackingTouch(sb: SeekBar?) {}
-            override fun onStopTrackingTouch(sb: SeekBar?) {
-                saveAndPush(settings)
-            }
+            override fun onStopTrackingTouch(sb: SeekBar?) { saveAndPush(settings) }
         })
 
         btnRingMode.setOnClickListener {
@@ -187,32 +256,26 @@ class MainActivity : AppCompatActivity() {
             saveAndPush(settings.copy(ringMode = next))
         }
 
-        btnSides.setOnClickListener {
-            saveAndPush(settings.copy(showSides = !settings.showSides))
-        }
-
-        btnHourFormat.setOnClickListener {
-            saveAndPush(settings.copy(use24Hour = !settings.use24Hour))
-        }
+        btnSides.setOnClickListener { saveAndPush(settings.copy(showSides = !settings.showSides)) }
+        btnHourFormat.setOnClickListener { saveAndPush(settings.copy(use24Hour = !settings.use24Hour)) }
 
         btnTempUnit.setOnClickListener {
-            val next = settings.copy(useFahrenheit = !settings.useFahrenheit)
-            saveAndPush(next)
+            saveAndPush(settings.copy(useFahrenheit = !settings.useFahrenheit))
             ClockWidgetProvider.fetchWeatherNow(this) {
                 runOnUiThread { syncPreviewValues() }
             }
         }
 
-        btnWeather.setOnClickListener {
-            saveAndPush(settings.copy(showWeather = !settings.showWeather))
-        }
+        btnWeather.setOnClickListener { saveAndPush(settings.copy(showWeather = !settings.showWeather)) }
+        btnDate.setOnClickListener { saveAndPush(settings.copy(showDate = !settings.showDate)) }
+        btnIcons3d.setOnClickListener { saveAndPush(settings.copy(showIcons3d = !settings.showIcons3d)) }
 
-        btnDate.setOnClickListener {
-            saveAndPush(settings.copy(showDate = !settings.showDate))
-        }
+        btnFxAuto.setOnClickListener { saveAndPush(settings.copy(weatherEffectMode = "auto")) }
+        btnFxSun.setOnClickListener { saveAndPush(settings.copy(weatherEffectMode = "sun")) }
+        btnFxRain.setOnClickListener { saveAndPush(settings.copy(weatherEffectMode = "rain")) }
 
-        btnIcons3d.setOnClickListener {
-            saveAndPush(settings.copy(showIcons3d = !settings.showIcons3d))
+        btnChargeAnim.setOnClickListener {
+            saveAndPush(settings.copy(previewChargingAnim = !settings.previewChargingAnim))
         }
 
         btnSearchCity.setOnClickListener {
@@ -230,7 +293,7 @@ class MainActivity : AppCompatActivity() {
             if (appWidgetId != AppWidgetManager.INVALID_APPWIDGET_ID) {
                 val resultValue = Intent().putExtra(AppWidgetManager.EXTRA_APPWIDGET_ID, appWidgetId)
                 setResult(RESULT_OK, resultValue)
-                Toast.makeText(this, "Widget atualizado com seus ajustes!", Toast.LENGTH_SHORT).show()
+                Toast.makeText(this, "Widget atualizado!", Toast.LENGTH_SHORT).show()
                 finish()
                 return@setOnClickListener
             }
@@ -242,16 +305,12 @@ class MainActivity : AppCompatActivity() {
                 } else {
                     Toast.makeText(
                         this,
-                        "Ajustes salvos e aplicados! Segure na tela inicial para adicionar o widget.",
+                        "Ajustes salvos! Segure na tela inicial para adicionar o widget.",
                         Toast.LENGTH_LONG
                     ).show()
                 }
             } else {
-                Toast.makeText(
-                    this,
-                    "Ajustes salvos e aplicados no widget!",
-                    Toast.LENGTH_LONG
-                ).show()
+                Toast.makeText(this, "Ajustes salvos e aplicados no widget!", Toast.LENGTH_LONG).show()
             }
         }
     }
@@ -263,6 +322,7 @@ class MainActivity : AppCompatActivity() {
             "Opacidade do fundo: ${settings.opacityPercent}%"
         }
         lblScale.text = "Tamanho da hora: ${settings.clockScalePercent}%"
+        lblIconScale.text = "Tamanho dos ícones 3D: ${settings.iconScalePercent}%"
         lblBezel.text = "Espessura da borda: ${settings.bezelWidthDp.roundToInt()} dp"
     }
 
@@ -272,21 +332,46 @@ class MainActivity : AppCompatActivity() {
         suppressSeekEvents = true
         seekOpacity.progress = settings.opacityPercent.coerceIn(0, 100)
         seekScale.progress = (settings.clockScalePercent - 75).coerceIn(0, 50)
+        seekIconScale.progress = (settings.iconScalePercent - 60).coerceIn(0, 100)
         seekBezel.progress = settings.bezelWidthDp.roundToInt().coerceIn(0, 7)
         updateSliderLabels()
         suppressSeekEvents = false
+
+        styleChip(btnSizeSmall, settings.widgetSize == "small")
+        styleChip(btnSizeMedium, settings.widgetSize == "medium")
+        styleChip(btnSizeLarge, settings.widgetSize == "large")
 
         btnRingMode.text = when (settings.ringMode) {
             "minute" -> "Anel: Minuto"
             "battery" -> "Anel: Bateria"
             else -> "Anel: Dia"
         }
+        styleNeutralAction(btnRingMode, accentText = true)
+
         btnSides.text = if (settings.showSides) "3 círculos" else "1 círculo"
-        btnHourFormat.text = if (settings.use24Hour) "Formato: 24h" else "Formato: 12h"
-        btnTempUnit.text = if (settings.useFahrenheit) "Unidade: °F" else "Unidade: °C"
-        btnWeather.text = if (settings.showWeather) "Clima: Sim" else "Clima: Não"
-        btnDate.text = if (settings.showDate) "Data: Sim" else "Data: Não"
-        btnIcons3d.text = if (settings.showIcons3d) "3D: Sim" else "3D: Não"
+        styleNeutralAction(btnSides)
+
+        btnHourFormat.text = if (settings.use24Hour) "Hora: 24h" else "Hora: 12h"
+        styleNeutralAction(btnHourFormat)
+
+        btnTempUnit.text = if (settings.useFahrenheit) "Temp: °F" else "Temp: °C"
+        styleNeutralAction(btnTempUnit)
+
+        styleChip(btnWeather, settings.showWeather)
+        styleChip(btnDate, settings.showDate)
+        styleChip(btnIcons3d, settings.showIcons3d)
+
+        styleChip(btnFxAuto, settings.weatherEffectMode == "auto")
+        styleChip(btnFxSun, settings.weatherEffectMode == "sun", "#FBBF24")
+        styleChip(btnFxRain, settings.weatherEffectMode == "rain", "#38BDF8")
+
+        btnChargeAnim.text = if (settings.previewChargingAnim) {
+            "Animação 3D da bateria: Ativada (Prévia)"
+        } else {
+            "Testar animação 3D da bateria"
+        }
+        styleChip(btnChargeAnim, settings.previewChargingAnim, "#34D399")
+        styleNeutralAction(btnSearchCity, accentText = true)
 
         renderPresetStrip()
         renderColorStrip(stripAccent, WidgetPrefs.ACCENT_COLORS, settings.accentHex) { hex ->
@@ -303,11 +388,14 @@ class MainActivity : AppCompatActivity() {
 
     private fun syncPreviewValues() {
         val prefs = getSharedPreferences(WidgetPrefs.PREFS_NAME, Context.MODE_PRIVATE)
+        val batt = ClockWidgetProvider.readBatteryInfo(this)
         preview.settings = settings
-        preview.batteryPercent = readBatteryPercent()
+        preview.batteryPercent = batt.percent
+        preview.isCharging = batt.isCharging
         preview.tempText = prefs.getString(WidgetPrefs.KEY_TEMP, "--°") ?: "--°"
         preview.maxText = "${prefs.getString(WidgetPrefs.KEY_MAX, "--°") ?: "--°"} ▲"
         preview.minText = "${prefs.getString(WidgetPrefs.KEY_MIN, "--°") ?: "--°"} ▼"
+        preview.weatherCode = prefs.getInt(WidgetPrefs.KEY_WEATHER_CODE, 2)
     }
 
     private fun renderPresetStrip() {
@@ -316,23 +404,24 @@ class MainActivity : AppCompatActivity() {
         for (preset in WidgetPrefs.PRESETS) {
             val selected = settings.modelId == preset.id
             val bg = GradientDrawable().apply {
-                cornerRadius = 10 * d
-                setColor(Color.parseColor(if (selected) "#5AC8FA" else "#181F2C"))
+                cornerRadius = 11 * d
+                setColor(Color.parseColor(if (selected) "#5AC8FA" else "#1D2636"))
                 setStroke(
                     (1 * d).toInt(),
-                    Color.parseColor(if (selected) "#5AC8FA" else "#2A3446")
+                    Color.parseColor(if (selected) "#5AC8FA" else "#2A3548")
                 )
             }
             val chip = TextView(this).apply {
                 text = preset.name
                 textSize = 12.5f
                 gravity = Gravity.CENTER
-                setTextColor(if (selected) Color.parseColor("#0D1015") else Color.parseColor("#E2E8F0"))
+                setSingleLine(true)
+                setTextColor(if (selected) Color.parseColor("#0B0F16") else Color.parseColor("#E2E8F0"))
                 background = bg
-                setPadding((14 * d).toInt(), (9 * d).toInt(), (14 * d).toInt(), (9 * d).toInt())
+                setPadding((14 * d).toInt(), 0, (14 * d).toInt(), 0)
                 layoutParams = LinearLayout.LayoutParams(
                     LinearLayout.LayoutParams.WRAP_CONTENT,
-                    (38 * d).toInt()
+                    (36 * d).toInt()
                 ).apply { rightMargin = (8 * d).toInt() }
                 setOnClickListener {
                     settings = WidgetPrefs.applyPreset(this@MainActivity, preset)
@@ -439,31 +528,23 @@ class MainActivity : AppCompatActivity() {
             interpolator = AccelerateDecelerateInterpolator()
             start()
         }
-        ObjectAnimator.ofFloat(tempIcon, "translationY", 0f, -5f, 0f).apply {
+        ObjectAnimator.ofFloat(tempIcon, "translationY", 0f, -4f, 0f).apply {
             duration = 2800
             repeatCount = ValueAnimator.INFINITE
             interpolator = AccelerateDecelerateInterpolator()
             start()
         }
-        ObjectAnimator.ofFloat(batteryIcon, "scaleX", 1f, 1.08f, 1f).apply {
+        ObjectAnimator.ofFloat(batteryIcon, "scaleX", 1f, 1.09f, 1f).apply {
             duration = 2200
             repeatCount = ValueAnimator.INFINITE
             interpolator = AccelerateDecelerateInterpolator()
             start()
         }
-        ObjectAnimator.ofFloat(batteryIcon, "scaleY", 1f, 1.08f, 1f).apply {
+        ObjectAnimator.ofFloat(batteryIcon, "scaleY", 1f, 1.09f, 1f).apply {
             duration = 2200
             repeatCount = ValueAnimator.INFINITE
             interpolator = AccelerateDecelerateInterpolator()
             start()
         }
-    }
-
-    private fun readBatteryPercent(): Int {
-        val filter = IntentFilter(Intent.ACTION_BATTERY_CHANGED)
-        val status = registerReceiver(null, filter) ?: return 50
-        val level = status.getIntExtra(BatteryManager.EXTRA_LEVEL, -1)
-        val scale = status.getIntExtra(BatteryManager.EXTRA_SCALE, -1)
-        return if (level >= 0 && scale > 0) ((level * 100f) / scale).roundToInt() else 50
     }
 }

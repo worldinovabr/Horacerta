@@ -25,6 +25,10 @@ data class StudioSettings(
     val accentHex: String,
     val opacityPercent: Int, // 0..100
     val clockScalePercent: Int, // 75..125
+    val iconScalePercent: Int, // 60..160
+    val widgetSize: String, // "small", "medium", "large"
+    val weatherEffectMode: String, // "auto", "sun", "rain"
+    val previewChargingAnim: Boolean, // lets user preview 3D charging animation anytime
     val ringMode: String, // "minute", "battery", "day"
     val showSides: Boolean,
     val showWeather: Boolean,
@@ -44,12 +48,18 @@ data class StudioSettings(
 
     fun resolvedBezelColor(): Int {
         val base = safeColor(bezelHex, "#23262A")
-        val alpha = if (opacityPercent <= 35 && bezelHex.equals("#FFFFFF", ignoreCase = true)) 115 else 255
+        val alpha = if (opacityPercent <= 35 && bezelHex.equals("#FFFFFF", ignoreCase = true)) 125 else 255
         return Color.argb(alpha, Color.red(base), Color.green(base), Color.blue(base))
     }
 
     fun resolvedTextColor(): Int = safeColor(textHex, "#F8FAFC")
     fun resolvedAccentColor(): Int = safeColor(accentHex, "#5AC8FA")
+
+    fun sizeScale(): Float = when (widgetSize) {
+        "small" -> 0.76f
+        "large" -> 1.00f
+        else -> 0.89f
+    }
 
     private fun safeColor(hex: String, fallback: String): Int =
         try {
@@ -65,14 +75,15 @@ object WidgetPrefs {
     const val KEY_TEMP = "temp"
     const val KEY_MAX = "max"
     const val KEY_MIN = "min"
+    const val KEY_WEATHER_CODE = "weather_code"
 
     val PRESETS: List<WidgetPreset> = listOf(
-        WidgetPreset("classic", "Clássico", "Grafite fosco", "#484B50", "#23262A", 4.5f, "#F8FAFC", "#5AC8FA", 96, true),
+        WidgetPreset("classic", "Clássico", "Grafite fosco", "#484B50", "#23262A", 4.0f, "#F8FAFC", "#5AC8FA", 96, true),
         WidgetPreset("glass", "Vidro", "Translúcido", "#1E293B", "#FFFFFF", 1.8f, "#FFFFFF", "#5AC8FA", 28, true),
-        WidgetPreset("clear", "Transparente", "Sem fundo", "#000000", "#FFFFFF", 1.4f, "#FFFFFF", "#5AC8FA", 0, true),
+        WidgetPreset("clear", "Transparente", "Sem fundo", "#000000", "#FFFFFF", 1.5f, "#FFFFFF", "#5AC8FA", 0, true),
         WidgetPreset("solo_glass", "1 Círculo", "Vidro compacto", "#0F172A", "#FFFFFF", 1.8f, "#FFFFFF", "#5AC8FA", 22, false),
-        WidgetPreset("oled_amber", "Âmbar OLED", "Preto noturno", "#1A1C20", "#07080A", 4.5f, "#F8FAFC", "#F59E0B", 98, true),
-        WidgetPreset("mint", "Menta", "Verde escuro", "#24302B", "#101714", 4.0f, "#ECFEFF", "#34D399", 94, true)
+        WidgetPreset("oled_amber", "Âmbar OLED", "Preto noturno", "#1A1C20", "#07080A", 4.0f, "#F8FAFC", "#F59E0B", 98, true),
+        WidgetPreset("mint", "Menta", "Verde escuro", "#24302B", "#101714", 3.5f, "#ECFEFF", "#34D399", 94, true)
     )
 
     val ACCENT_COLORS = listOf(
@@ -87,17 +98,30 @@ object WidgetPrefs {
         "#F8FAFC", "#18181B", "#F59E0B", "#6EE7B7", "#5AC8FA"
     )
 
+    fun resolveWeatherCondition(effectMode: String, weatherCode: Int): String {
+        if (effectMode == "sun" || effectMode == "rain") return effectMode
+        return when (weatherCode) {
+            0, 1 -> "sun"
+            51, 53, 55, 56, 57, 61, 63, 65, 66, 67, 80, 81, 82, 95, 96, 99 -> "rain"
+            else -> "cloud"
+        }
+    }
+
     fun load(context: Context): StudioSettings {
         val p = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
         return StudioSettings(
             modelId = p.getString("model_id", "classic") ?: "classic",
             fillHex = p.getString("fill_hex", "#484B50") ?: "#484B50",
             bezelHex = p.getString("bezel_hex", "#23262A") ?: "#23262A",
-            bezelWidthDp = p.getFloat("bezel_w", 4.5f),
+            bezelWidthDp = p.getFloat("bezel_w", 4.0f),
             textHex = p.getString("text_hex", "#F8FAFC") ?: "#F8FAFC",
             accentHex = p.getString("accent_hex", "#5AC8FA") ?: "#5AC8FA",
             opacityPercent = p.getInt("opacity", 96),
             clockScalePercent = p.getInt("clock_scale", 100),
+            iconScalePercent = p.getInt("icon_scale", 100),
+            widgetSize = p.getString("widget_size", "medium") ?: "medium",
+            weatherEffectMode = p.getString("weather_effect_mode", "auto") ?: "auto",
+            previewChargingAnim = p.getBoolean("preview_charging_anim", false),
             ringMode = p.getString("ring_mode", "minute") ?: "minute",
             showSides = p.getBoolean("show_sides", true),
             showWeather = p.getBoolean("show_weather", true),
@@ -125,6 +149,10 @@ object WidgetPrefs {
             .putString("accent_hex", s.accentHex)
             .putInt("opacity", s.opacityPercent)
             .putInt("clock_scale", s.clockScalePercent)
+            .putInt("icon_scale", s.iconScalePercent)
+            .putString("widget_size", s.widgetSize)
+            .putString("weather_effect_mode", s.weatherEffectMode)
+            .putBoolean("preview_charging_anim", s.previewChargingAnim)
             .putString("ring_mode", s.ringMode)
             .putBoolean("show_sides", s.showSides)
             .putBoolean("show_weather", s.showWeather)
