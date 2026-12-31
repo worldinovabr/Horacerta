@@ -64,16 +64,16 @@
         android:indeterminateOnly="true"
         android:visibility="gone" />
 
-    <!-- Native API 31+ AnalogClock whose glowing second-hand dot orbits the ring in real time! -->
-    <AnalogClock
-        android:id="@+id/widget_second_clock"
-        android:layout_width="148dp"
-        android:layout_height="148dp"
+    <!-- Native 60fps sweeping luminous seconds ring dot & comet trail (same proven engine as sun/battery!) -->
+    <ProgressBar
+        android:id="@+id/prog_seconds_ring"
+        android:layout_width="136dp"
+        android:layout_height="136dp"
         android:layout_gravity="center"
-        android:dial="@drawable/empty_clock_layer"
-        android:hand_hour="@drawable/empty_clock_layer"
-        android:hand_minute="@drawable/empty_clock_layer"
-        android:hand_second="@drawable/ring_second_hand"
+        android:indeterminate="true"
+        android:indeterminateDrawable="@drawable/ring_seconds_spinner"
+        android:indeterminateDuration="6000"
+        android:indeterminateOnly="true"
         android:visibility="gone" />
 
     <!-- Native 60fps rotating emerald charging energy orbit around right battery icon -->

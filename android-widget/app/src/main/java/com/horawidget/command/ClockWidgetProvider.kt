@@ -121,7 +121,7 @@ class ClockWidgetProvider : AppWidgetProvider() {
             val cal = Calendar.getInstance()
             val secProgress = cal.get(Calendar.SECOND) / 60f
 
-            val useNativeSecondHand = Build.VERSION.SDK_INT >= Build.VERSION_CODES.S && s.ringMode == "minute" && s.animRing
+            val showSecondsRingAnim = s.ringMode == "minute" && s.animRing
             val condition = WidgetPrefs.resolveWeatherCondition(s.weatherEffectMode, weatherCode)
             val showRainAnim = s.showWeather && s.animWeatherFx && condition == "rain"
             val showSunAnim = s.showWeather && s.animWeatherFx && condition == "sun"
@@ -142,7 +142,7 @@ class ClockWidgetProvider : AppWidgetProvider() {
                 weatherCode = weatherCode,
                 drawClockTimeAndDate = false,
                 timeSecProgress = secProgress,
-                drawSecondDot = !useNativeSecondHand,
+                drawSecondDot = !showSecondsRingAnim,
                 useNativeLauncherAnims = true
             )
 
@@ -165,22 +165,21 @@ class ClockWidgetProvider : AppWidgetProvider() {
                 views.setImageViewBitmap(R.id.img_widget_canvas, canvasBmp)
 
                 // Toggle real native launcher animations (zero AlarmManager throttling!)
+                views.setViewVisibility(R.id.prog_seconds_ring, if (showSecondsRingAnim) View.VISIBLE else View.GONE)
                 views.setViewVisibility(R.id.flip_rain_fx, if (showRainAnim) View.VISIBLE else View.GONE)
                 views.setViewVisibility(R.id.prog_sun_rays, if (showSunAnim) View.VISIBLE else View.GONE)
                 views.setViewVisibility(R.id.prog_battery_orbit, if (showChargeOrbit) View.VISIBLE else View.GONE)
                 views.setViewVisibility(R.id.prog_battery_low_orbit, if (showLowOrbit) View.VISIBLE else View.GONE)
 
                 if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
-                    views.setViewVisibility(R.id.widget_second_clock, if (useNativeSecondHand) View.VISIBLE else View.GONE)
-
                     val opts = manager.getAppWidgetOptions(id)
                     val minW = opts.getInt(AppWidgetManager.OPTION_APPWIDGET_MIN_WIDTH, 280).toFloat().coerceAtLeast(180f)
                     val minH = opts.getInt(AppWidgetManager.OPTION_APPWIDGET_MIN_HEIGHT, 160).toFloat().coerceAtLeast(110f)
                     val unitScale = min(minW / (requiredHalfW * 2f), minH / (requiredHalfH * 2f)) * sizeScale
 
-                    val clockBoxDp = (86f * unitScale) / 0.45f
-                    views.setViewLayoutWidth(R.id.widget_second_clock, clockBoxDp, TypedValue.COMPLEX_UNIT_DIP)
-                    views.setViewLayoutHeight(R.id.widget_second_clock, clockBoxDp, TypedValue.COMPLEX_UNIT_DIP)
+                    val ringBoxDp = (86f * unitScale) / 0.45f
+                    views.setViewLayoutWidth(R.id.prog_seconds_ring, ringBoxDp, TypedValue.COMPLEX_UNIT_DIP)
+                    views.setViewLayoutHeight(R.id.prog_seconds_ring, ringBoxDp, TypedValue.COMPLEX_UNIT_DIP)
 
                     val rainBoxDp = (86f * unitScale) / 0.43f
                     views.setViewLayoutWidth(R.id.flip_rain_fx, rainBoxDp, TypedValue.COMPLEX_UNIT_DIP)
