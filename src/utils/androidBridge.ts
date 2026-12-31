@@ -60,6 +60,8 @@ export function getNativeSettingsPatch(): Partial<WidgetConfig> | null {
       opacityPercent?: number;
       clockScalePercent?: number;
       iconScalePercent?: number;
+      sideSpread?: number;
+      cityPosition?: 'inside' | 'below';
       widgetSize?: 'small' | 'medium' | 'large';
       weatherEffectMode?: 'auto' | 'sun' | 'rain';
       previewChargingAnim?: boolean;
@@ -68,6 +70,9 @@ export function getNativeSettingsPatch(): Partial<WidgetConfig> | null {
       animWeatherFx?: boolean;
       animCharging3d?: boolean;
       ringMode?: 'minute' | 'battery' | 'day';
+      fontId?: 'outfit' | 'mono' | 'antonio' | 'fraunces';
+      thinDigits?: boolean;
+      showSeconds?: boolean;
       showSides?: boolean;
       showWeather?: boolean;
       showDate?: boolean;
@@ -87,6 +92,8 @@ export function getNativeSettingsPatch(): Partial<WidgetConfig> | null {
       bgOpacity: typeof p.opacityPercent === 'number' ? p.opacityPercent : undefined,
       clockScale: typeof p.clockScalePercent === 'number' ? p.clockScalePercent : undefined,
       iconScale: typeof p.iconScalePercent === 'number' ? p.iconScalePercent : undefined,
+      sideSpread: typeof p.sideSpread === 'number' ? p.sideSpread : undefined,
+      cityPosition: p.cityPosition === 'below' ? 'below' : p.cityPosition === 'inside' ? 'inside' : undefined,
       widgetSize: p.widgetSize,
       weatherEffectMode: p.weatherEffectMode,
       previewChargingAnim: typeof p.previewChargingAnim === 'boolean' ? p.previewChargingAnim : undefined,
@@ -95,6 +102,9 @@ export function getNativeSettingsPatch(): Partial<WidgetConfig> | null {
       animWeatherFx: typeof p.animWeatherFx === 'boolean' ? p.animWeatherFx : undefined,
       animCharging3d: typeof p.animCharging3d === 'boolean' ? p.animCharging3d : undefined,
       ringMetric: p.ringMode === 'minute' ? 'seconds' : p.ringMode === 'day' ? 'day' : p.ringMode === 'battery' ? 'battery' : undefined,
+      fontId: p.fontId,
+      thinDigits: typeof p.thinDigits === 'boolean' ? p.thinDigits : undefined,
+      showSeconds: typeof p.showSeconds === 'boolean' ? p.showSeconds : undefined,
       showSideCircles: typeof p.showSides === 'boolean' ? p.showSides : undefined,
       showWeather: typeof p.showWeather === 'boolean' ? p.showWeather : undefined,
       showDate: typeof p.showDate === 'boolean' ? p.showDate : undefined,
@@ -123,6 +133,8 @@ export function syncNativeSettings(config: WidgetConfig, weather?: WeatherData |
       opacityPercent: Math.round(config.bgOpacity),
       clockScalePercent: Math.round(config.clockScale),
       iconScalePercent: Math.round(config.iconScale),
+      sideSpread: Math.round(config.sideSpread),
+      cityPosition: config.cityPosition,
       widgetSize: config.widgetSize,
       weatherEffectMode: config.weatherEffectMode,
       previewChargingAnim: config.previewChargingAnim,
@@ -131,6 +143,9 @@ export function syncNativeSettings(config: WidgetConfig, weather?: WeatherData |
       animWeatherFx: config.animWeatherFx,
       animCharging3d: config.animCharging3d,
       ringMode: config.ringMetric === 'seconds' ? 'minute' : config.ringMetric,
+      fontId: config.fontId,
+      thinDigits: config.thinDigits,
+      showSeconds: config.showSeconds,
       showSides: config.showSideCircles,
       showWeather: config.showWeather,
       showDate: config.showDate,

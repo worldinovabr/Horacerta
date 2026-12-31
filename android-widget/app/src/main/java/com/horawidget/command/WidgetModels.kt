@@ -24,8 +24,10 @@ data class StudioSettings(
     val textHex: String,
     val accentHex: String,
     val opacityPercent: Int, // 0..100
-    val clockScalePercent: Int, // 75..125
+    val clockScalePercent: Int, // 75..165
     val iconScalePercent: Int, // 60..160
+    val sideSpread: Int, // 0..48 separation between side circles and center circle
+    val cityPosition: String, // "inside", "below"
     val widgetSize: String, // "small", "medium", "large"
     val weatherEffectMode: String, // "auto", "sun", "rain"
     val previewChargingAnim: Boolean, // lets user preview 3D charging animation anytime
@@ -34,6 +36,9 @@ data class StudioSettings(
     val animWeatherFx: Boolean,
     val animCharging3d: Boolean,
     val ringMode: String, // "minute", "battery", "day"
+    val fontId: String, // "outfit", "mono", "antonio", "fraunces"
+    val thinDigits: Boolean,
+    val showSeconds: Boolean,
     val showSides: Boolean,
     val showWeather: Boolean,
     val showDate: Boolean,
@@ -102,6 +107,17 @@ object WidgetPrefs {
         "#F8FAFC", "#18181B", "#F59E0B", "#6EE7B7", "#5AC8FA"
     )
 
+    data class DialSwatch(val fillHex: String, val bezelHex: String, val textHex: String)
+
+    val DIAL_SWATCHES = listOf(
+        DialSwatch("#484B50", "#23262A", "#F8FAFC"),
+        DialSwatch("#1E2126", "#0A0C0F", "#F8FAFC"),
+        DialSwatch("#303B4A", "#18202B", "#F8FAFC"),
+        DialSwatch("#2D3A34", "#161F1B", "#F1F5F9"),
+        DialSwatch("#ECEBE6", "#C9C7BE", "#18181B"),
+        DialSwatch("#4F4942", "#2B2722", "#FAF7F2")
+    )
+
     fun resolveWeatherCondition(effectMode: String, weatherCode: Int): String {
         if (effectMode == "sun" || effectMode == "rain") return effectMode
         return when (weatherCode) {
@@ -123,6 +139,8 @@ object WidgetPrefs {
             opacityPercent = p.getInt("opacity", 96),
             clockScalePercent = p.getInt("clock_scale", 100),
             iconScalePercent = p.getInt("icon_scale", 100),
+            sideSpread = p.getInt("side_spread", 0),
+            cityPosition = p.getString("city_position", "inside") ?: "inside",
             widgetSize = p.getString("widget_size", "medium") ?: "medium",
             weatherEffectMode = p.getString("weather_effect_mode", "auto") ?: "auto",
             previewChargingAnim = p.getBoolean("preview_charging_anim", false),
@@ -131,6 +149,9 @@ object WidgetPrefs {
             animWeatherFx = p.getBoolean("anim_weather_fx", true),
             animCharging3d = p.getBoolean("anim_charging_3d", true),
             ringMode = p.getString("ring_mode", "minute") ?: "minute",
+            fontId = p.getString("font_id", "outfit") ?: "outfit",
+            thinDigits = p.getBoolean("thin_digits", true),
+            showSeconds = p.getBoolean("show_seconds", false),
             showSides = p.getBoolean("show_sides", true),
             showWeather = p.getBoolean("show_weather", true),
             showDate = p.getBoolean("show_date", true),
@@ -158,6 +179,8 @@ object WidgetPrefs {
             .putInt("opacity", s.opacityPercent)
             .putInt("clock_scale", s.clockScalePercent)
             .putInt("icon_scale", s.iconScalePercent)
+            .putInt("side_spread", s.sideSpread)
+            .putString("city_position", s.cityPosition)
             .putString("widget_size", s.widgetSize)
             .putString("weather_effect_mode", s.weatherEffectMode)
             .putBoolean("preview_charging_anim", s.previewChargingAnim)
@@ -166,6 +189,9 @@ object WidgetPrefs {
             .putBoolean("anim_weather_fx", s.animWeatherFx)
             .putBoolean("anim_charging_3d", s.animCharging3d)
             .putString("ring_mode", s.ringMode)
+            .putString("font_id", s.fontId)
+            .putBoolean("thin_digits", s.thinDigits)
+            .putBoolean("show_seconds", s.showSeconds)
             .putBoolean("show_sides", s.showSides)
             .putBoolean("show_weather", s.showWeather)
             .putBoolean("show_date", s.showDate)

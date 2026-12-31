@@ -186,6 +186,29 @@ export const ControlPanel: React.FC<ControlPanelProps> = React.memo(({
             onToggle={() => onChange({ showIcons3d: !config.showIcons3d })}
           />
         </div>
+
+        <div className="flex items-center justify-between gap-2 pt-1">
+          <span className="text-xs font-medium text-slate-300">Posição da cidade e grau</span>
+          <div className="flex items-center gap-1 rounded-lg bg-[#161B24] p-1">
+            {[
+              { id: 'inside' as const, label: 'Dentro' },
+              { id: 'below' as const, label: 'Abaixo' },
+            ].map((opt) => (
+              <button
+                key={opt.id}
+                type="button"
+                onClick={() => onChange({ cityPosition: opt.id })}
+                className={`min-h-[32px] rounded-md px-3 text-xs font-medium transition-colors whitespace-nowrap shrink-0 ${
+                  config.cityPosition === opt.id
+                    ? 'bg-sky-400 text-[#0D1015]'
+                    : 'text-slate-300 hover:text-white'
+                }`}
+              >
+                {opt.label}
+              </button>
+            ))}
+          </div>
+        </div>
       </section>
 
       {/* Section: Arco luminoso e Bateria */}
@@ -434,6 +457,24 @@ export const ControlPanel: React.FC<ControlPanelProps> = React.memo(({
 
         <div className="space-y-2 pt-1">
           <div className="flex items-center justify-between text-xs">
+            <span className="text-slate-300">Separação dos círculos laterais</span>
+            <span className="font-mono tabular-nums text-slate-200">
+              {config.sideSpread === 0 ? 'Juntos' : `+${config.sideSpread} px`}
+            </span>
+          </div>
+          <input
+            type="range"
+            min={0}
+            max={48}
+            step={2}
+            value={config.sideSpread}
+            onChange={(e) => onChange({ sideSpread: Number(e.target.value) })}
+            className="studio-range"
+          />
+        </div>
+
+        <div className="space-y-2 pt-1">
+          <div className="flex items-center justify-between text-xs">
             <span className="text-slate-300">Tamanho dos ícones 3D</span>
             <span className="font-mono tabular-nums text-slate-200">
               {config.iconScale}%
@@ -459,7 +500,7 @@ export const ControlPanel: React.FC<ControlPanelProps> = React.memo(({
           <input
             type="range"
             min={75}
-            max={125}
+            max={165}
             value={config.clockScale}
             onChange={(e) => onChange({ clockScale: Number(e.target.value) })}
             className="studio-range"

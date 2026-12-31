@@ -23,11 +23,14 @@ import java.util.Calendar
 import kotlin.concurrent.thread
 import kotlin.math.min
 import kotlin.math.roundToInt
+import kotlin.math.sqrt
 
 class ClockWidgetProvider : AppWidgetProvider() {
 
     companion object {
         const val ACTION_TICK = "com.horawidget.command.ACTION_MINUTE_TICK"
+        const val ACTION_TOGGLE_SIDES = "com.horawidget.command.ACTION_TOGGLE_SIDES"
+        const val ACTION_CYCLE_PALETTE = "com.horawidget.command.ACTION_CYCLE_PALETTE"
         private const val ALARM_REQUEST_CODE = 4401
 
         fun updateAllWidgets(context: Context) {
@@ -112,9 +115,27 @@ class ClockWidgetProvider : AppWidgetProvider() {
             val min = prefs.getString(WidgetPrefs.KEY_MIN, "--°") ?: "--°"
             val weatherCode = prefs.getInt(WidgetPrefs.KEY_WEATHER_CODE, 2)
 
-            // Crisp lightweight 480x282 bitmap (~540KB) keeps IPC fast and smooth on 4x2 widgets
-            val bmpW = 480
-            val bmpH = 282
+            val iconScale = s.iconScalePercent.coerceIn(60, 160) / 100f
+            val sideGrow = if (iconScale > 1f) 1f + (iconScale - 1f) * 0.50f else 1f - (1f - iconScale) * 0.14f
+            val spread = s.sideSpread.coerceIn(0, 48).toFloat()
+            val cityBelow = s.showWeather && s.cityPosition == "below"
+            val rawCenterR = 92f
+            val rawSideR = 64f * sideGrow
+            val rawSideOffset = 94f + (rawSideR - 64f) * 0.72f + spread
+            val requiredHalfW = if (s.showSides) rawSideOffset + rawSideR + 6f else rawCenterR + 10f
+            val requiredHalfH = (if (s.showSides) maxOf(rawCenterR, rawSideR) else rawCenterR) + (if (cityBelow) 28f else 10f)
+
+            // Match bitmap aspect ratio to the active model bounds so fitCenter scale == unitScale!
+            val bmpMax = 520
+            val bmpW: Int
+            val bmpH: Int
+            if (requiredHalfW >= requiredHalfH) {
+                bmpW = bmpMax
+                bmpH = (bmpMax * (requiredHalfH / requiredHalfW)).roundToInt().coerceAtLeast(160)
+            } else {
+                bmpH = bmpMax
+                bmpW = (bmpMax * (requiredHalfW / requiredHalfH)).roundToInt().coerceAtLeast(160)
+            }
             val canvasBmp = Bitmap.createBitmap(bmpW, bmpH, Bitmap.Config.ARGB_8888)
             val canvas = Canvas(canvasBmp)
 
@@ -151,17 +172,45 @@ class ClockWidgetProvider : AppWidgetProvider() {
             val sizeScale = s.sizeScale()
             val textColor = s.resolvedTextColor()
             val accentColor = s.resolvedAccentColor()
+            val secTextColor = android.graphics.Color.argb(
+                198,
+                android.graphics.Color.red(textColor),
+                android.graphics.Color.green(textColor),
+                android.graphics.Color.blue(textColor)
+            )
             val timeFormat = if (s.use24Hour) "H:mm" else "h:mm"
-            val clockSp = 39f * sizeScale * (s.clockScalePercent / 100f)
+            val baseClockSp = if (s.showSeconds) 32f else 39f
+            val clockSp = baseClockSp * sizeScale * (s.clockScalePercent / 100f)
+            val secSp = (clockSp * 0.44f).coerceIn(10f, 26f)
             val dateSp = 10f * sizeScale
 
-            val iconScale = s.iconScalePercent.coerceIn(60, 160) / 100f
-            val sideGrow = if (iconScale > 1f) 1f + (iconScale - 1f) * 0.50f else 1f - (1f - iconScale) * 0.14f
-            val rawCenterR = 92f
-            val rawSideR = 64f * sideGrow
-            val rawSideOffset = 94f + (rawSideR - 64f) * 0.72f
-            val requiredHalfW = rawSideOffset + rawSideR + 6f
-            val requiredHalfH = maxOf(rawCenterR, rawSideR) + 10f
+            val activeClockId = when (s.fontId) {
+                "mono" -> R.id.widget_time_mono
+                "antonio" -> R.id.widget_time_cond
+                "fraunces" -> R.id.widget_time_serif
+                else -> if (s.thinDigits) R.id.widget_time else R.id.widget_time_regular
+            }
+            val allClockIds = intArrayOf(
+                R.id.widget_time,
+                R.id.widget_time_regular,
+                R.id.widget_time_mono,
+                R.id.widget_time_cond,
+                R.id.widget_time_serif
+            )
+
+            val wCyOffsetRaw = 52f - (iconScale - 1f).coerceAtLeast(0f) * 5f
+            val battIconRaw = (27f * iconScale).coerceIn(14f, 46f)
+            val battCenterYOffsetRaw = 12f + (iconScale - 1f).coerceAtLeast(0f) * 2.5f
+            val paletteIconRaw = (19f * iconScale).coerceIn(12f, 32f)
+            val btnOffsetYRaw = (rawSideR - maxOf(16f, paletteIconRaw * 0.85f)).coerceAtLeast(0f)
+            val overlapsCenter = (rawSideOffset - rawSideR) < (rawCenterR - 4f)
+            val pinShiftFromCenterRaw = if (overlapsCenter) {
+                val leftOuter = -rawSideOffset - sqrt((rawSideR * rawSideR - btnOffsetYRaw * btnOffsetYRaw).coerceAtLeast(0f))
+                val centerLeft = -sqrt((rawCenterR * rawCenterR - btnOffsetYRaw * btnOffsetYRaw).coerceAtLeast(0f))
+                -((leftOuter + centerLeft) / 2f)
+            } else {
+                rawSideOffset
+            }
 
             // Pre-resolve the 60 frame view IDs once per update
             val secViewIds = if (showSecondsRingAnim) {
@@ -189,6 +238,9 @@ class ClockWidgetProvider : AppWidgetProvider() {
                 views.setViewVisibility(R.id.prog_battery_orbit, if (showChargeOrbit) View.VISIBLE else View.GONE)
                 views.setViewVisibility(R.id.prog_battery_low_orbit, if (showLowOrbit) View.VISIBLE else View.GONE)
 
+                views.setViewVisibility(R.id.btn_location_pin, if (s.showSides) View.VISIBLE else View.GONE)
+                views.setViewVisibility(R.id.btn_cycle_palette, if (s.showSides) View.VISIBLE else View.GONE)
+
                 if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
                     val opts = manager.getAppWidgetOptions(id)
                     val minW = opts.getInt(AppWidgetManager.OPTION_APPWIDGET_MIN_WIDTH, 280).toFloat().coerceAtLeast(180f)
@@ -203,48 +255,104 @@ class ClockWidgetProvider : AppWidgetProvider() {
                     views.setViewLayoutWidth(R.id.flip_rain_fx, rainBoxDp, TypedValue.COMPLEX_UNIT_DIP)
                     views.setViewLayoutHeight(R.id.flip_rain_fx, rainBoxDp, TypedValue.COMPLEX_UNIT_DIP)
 
-                    val sunBoxDp = 82f * unitScale * iconScale.coerceIn(0.8f, 1.35f)
+                    // Scale sun rays cleanly in sync with enlarged/shrunken 3D weather icon & prevent top-edge clip
+                    val sunBoxDp = (84f * iconScale.coerceIn(0.75f, 1.45f) * unitScale)
+                        .coerceAtMost(((rawCenterR - wCyOffsetRaw) * 1.95f) * unitScale)
                     views.setViewLayoutWidth(R.id.prog_sun_rays, sunBoxDp, TypedValue.COMPLEX_UNIT_DIP)
                     views.setViewLayoutHeight(R.id.prog_sun_rays, sunBoxDp, TypedValue.COMPLEX_UNIT_DIP)
-                    views.setViewLayoutMargin(R.id.prog_sun_rays, RemoteViews.MARGIN_BOTTOM, 52f * unitScale, TypedValue.COMPLEX_UNIT_DIP)
+                    views.setViewLayoutMargin(R.id.prog_sun_rays, RemoteViews.MARGIN_BOTTOM, wCyOffsetRaw * unitScale, TypedValue.COMPLEX_UNIT_DIP)
 
+                    // Scale battery charging / low-battery orbit ring in sync with enlarged 3D battery icon
                     val battOffsetX = (rawSideOffset + rawSideR * 0.44f) * unitScale
-                    val battOrbitDp = (27f * iconScale + 18f) * unitScale
+                    val battOrbitDp = ((battIconRaw + 16f) / 0.8125f) * unitScale
                     views.setViewLayoutWidth(R.id.prog_battery_orbit, battOrbitDp, TypedValue.COMPLEX_UNIT_DIP)
                     views.setViewLayoutHeight(R.id.prog_battery_orbit, battOrbitDp, TypedValue.COMPLEX_UNIT_DIP)
                     views.setViewLayoutMargin(R.id.prog_battery_orbit, RemoteViews.MARGIN_START, battOffsetX, TypedValue.COMPLEX_UNIT_DIP)
-                    views.setViewLayoutMargin(R.id.prog_battery_orbit, RemoteViews.MARGIN_BOTTOM, 12f * unitScale, TypedValue.COMPLEX_UNIT_DIP)
+                    views.setViewLayoutMargin(R.id.prog_battery_orbit, RemoteViews.MARGIN_BOTTOM, battCenterYOffsetRaw * unitScale, TypedValue.COMPLEX_UNIT_DIP)
 
                     views.setViewLayoutWidth(R.id.prog_battery_low_orbit, battOrbitDp, TypedValue.COMPLEX_UNIT_DIP)
                     views.setViewLayoutHeight(R.id.prog_battery_low_orbit, battOrbitDp, TypedValue.COMPLEX_UNIT_DIP)
                     views.setViewLayoutMargin(R.id.prog_battery_low_orbit, RemoteViews.MARGIN_START, battOffsetX, TypedValue.COMPLEX_UNIT_DIP)
-                    views.setViewLayoutMargin(R.id.prog_battery_low_orbit, RemoteViews.MARGIN_BOTTOM, 12f * unitScale, TypedValue.COMPLEX_UNIT_DIP)
+                    views.setViewLayoutMargin(R.id.prog_battery_low_orbit, RemoteViews.MARGIN_BOTTOM, battCenterYOffsetRaw * unitScale, TypedValue.COMPLEX_UNIT_DIP)
+
+                    // Sync interactive pin, palette & bottom-bar hitboxes to exact circle coordinates
+                    views.setViewLayoutWidth(R.id.btn_toggle_sides, 68f * unitScale, TypedValue.COMPLEX_UNIT_DIP)
+                    views.setViewLayoutHeight(R.id.btn_toggle_sides, 28f * unitScale, TypedValue.COMPLEX_UNIT_DIP)
+                    views.setViewLayoutMargin(R.id.btn_toggle_sides, RemoteViews.MARGIN_TOP, (rawCenterR - 12f) * unitScale, TypedValue.COMPLEX_UNIT_DIP)
+
+                    val sideHitSize = maxOf(34f, paletteIconRaw + 16f) * unitScale
+                    views.setViewLayoutWidth(R.id.btn_location_pin, sideHitSize, TypedValue.COMPLEX_UNIT_DIP)
+                    views.setViewLayoutHeight(R.id.btn_location_pin, sideHitSize, TypedValue.COMPLEX_UNIT_DIP)
+                    views.setViewLayoutMargin(R.id.btn_location_pin, RemoteViews.MARGIN_END, pinShiftFromCenterRaw * unitScale, TypedValue.COMPLEX_UNIT_DIP)
+                    views.setViewLayoutMargin(R.id.btn_location_pin, RemoteViews.MARGIN_TOP, btnOffsetYRaw * unitScale, TypedValue.COMPLEX_UNIT_DIP)
+
+                    views.setViewLayoutWidth(R.id.btn_cycle_palette, sideHitSize, TypedValue.COMPLEX_UNIT_DIP)
+                    views.setViewLayoutHeight(R.id.btn_cycle_palette, sideHitSize, TypedValue.COMPLEX_UNIT_DIP)
+                    views.setViewLayoutMargin(R.id.btn_cycle_palette, RemoteViews.MARGIN_START, pinShiftFromCenterRaw * unitScale, TypedValue.COMPLEX_UNIT_DIP)
+                    views.setViewLayoutMargin(R.id.btn_cycle_palette, RemoteViews.MARGIN_TOP, btnOffsetYRaw * unitScale, TypedValue.COMPLEX_UNIT_DIP)
                 }
 
-                views.setCharSequence(R.id.widget_time, "setFormat12Hour", timeFormat)
-                views.setCharSequence(R.id.widget_time, "setFormat24Hour", timeFormat)
-                views.setTextViewTextSize(R.id.widget_time, TypedValue.COMPLEX_UNIT_SP, clockSp)
-                views.setTextColor(R.id.widget_time, textColor)
+                for (cid in allClockIds) {
+                    val isSelected = cid == activeClockId
+                    views.setViewVisibility(cid, if (isSelected) View.VISIBLE else View.GONE)
+                    if (isSelected) {
+                        views.setCharSequence(cid, "setFormat12Hour", timeFormat)
+                        views.setCharSequence(cid, "setFormat24Hour", timeFormat)
+                        views.setTextViewTextSize(cid, TypedValue.COMPLEX_UNIT_SP, clockSp)
+                        views.setTextColor(cid, textColor)
+                    }
+                }
+
+                views.setViewVisibility(R.id.widget_seconds, if (s.showSeconds) View.VISIBLE else View.GONE)
+                if (s.showSeconds) {
+                    views.setTextViewTextSize(R.id.widget_seconds, TypedValue.COMPLEX_UNIT_SP, secSp)
+                    views.setTextColor(R.id.widget_seconds, secTextColor)
+                }
 
                 views.setViewVisibility(R.id.widget_date, if (s.showDate) View.VISIBLE else View.GONE)
                 views.setTextViewTextSize(R.id.widget_date, TypedValue.COMPLEX_UNIT_SP, dateSp)
                 views.setTextColor(R.id.widget_date, textColor)
 
-                // IMPORTANT: ONLY tapping the CENTER circle opens the customization studio!
-                val intent = Intent(context, MainActivity::class.java).apply {
+                // Center circle & location pin open HoraWidget Studio
+                val studioIntent = Intent(context, MainActivity::class.java).apply {
                     action = AppWidgetManager.ACTION_APPWIDGET_CONFIGURE
                     putExtra(AppWidgetManager.EXTRA_APPWIDGET_ID, id)
                     flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP
                 }
-                val pending = PendingIntent.getActivity(
+                val studioPending = PendingIntent.getActivity(
                     context,
                     id,
-                    intent,
+                    studioIntent,
                     PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
                 )
-                views.setOnClickPendingIntent(R.id.circle_center_hit, pending)
-                views.setOnClickPendingIntent(R.id.widget_time, pending)
-                views.setOnClickPendingIntent(R.id.widget_date, pending)
+                views.setOnClickPendingIntent(R.id.circle_center_hit, studioPending)
+                views.setOnClickPendingIntent(activeClockId, studioPending)
+                views.setOnClickPendingIntent(R.id.widget_date, studioPending)
+                views.setOnClickPendingIntent(R.id.btn_location_pin, studioPending)
+
+                // Bottom center bar toggles 3-circle vs 1-circle directly on the home screen
+                val toggleSidesIntent = Intent(context, ClockWidgetProvider::class.java).apply {
+                    action = ACTION_TOGGLE_SIDES
+                }
+                val toggleSidesPending = PendingIntent.getBroadcast(
+                    context,
+                    4411,
+                    toggleSidesIntent,
+                    PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
+                )
+                views.setOnClickPendingIntent(R.id.btn_toggle_sides, toggleSidesPending)
+
+                // 3D palette cycles dial theme directly on the home screen
+                val cyclePaletteIntent = Intent(context, ClockWidgetProvider::class.java).apply {
+                    action = ACTION_CYCLE_PALETTE
+                }
+                val cyclePalettePending = PendingIntent.getBroadcast(
+                    context,
+                    4412,
+                    cyclePaletteIntent,
+                    PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
+                )
+                views.setOnClickPendingIntent(R.id.btn_cycle_palette, cyclePalettePending)
 
                 manager.updateAppWidget(id, views)
             }
@@ -302,6 +410,25 @@ class ClockWidgetProvider : AppWidgetProvider() {
     override fun onReceive(context: Context, intent: Intent) {
         super.onReceive(context, intent)
         when (intent.action) {
+            ACTION_TOGGLE_SIDES -> {
+                val cur = WidgetPrefs.load(context)
+                WidgetPrefs.save(context, cur.copy(showSides = !cur.showSides))
+                updateAllWidgets(context)
+            }
+            ACTION_CYCLE_PALETTE -> {
+                val cur = WidgetPrefs.load(context)
+                val idx = WidgetPrefs.DIAL_SWATCHES.indexOfFirst { it.fillHex.equals(cur.fillHex, ignoreCase = true) }
+                val nextSwatch = WidgetPrefs.DIAL_SWATCHES[(idx + 1) % WidgetPrefs.DIAL_SWATCHES.size]
+                WidgetPrefs.save(
+                    context,
+                    cur.copy(
+                        fillHex = nextSwatch.fillHex,
+                        bezelHex = nextSwatch.bezelHex,
+                        textHex = nextSwatch.textHex
+                    )
+                )
+                updateAllWidgets(context)
+            }
             ACTION_TICK,
             Intent.ACTION_POWER_CONNECTED,
             Intent.ACTION_POWER_DISCONNECTED,

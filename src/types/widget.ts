@@ -4,6 +4,7 @@ export type RingMetric = 'battery' | 'seconds' | 'day';
 export type TempUnit = 'C' | 'F';
 export type WidgetSize = 'small' | 'medium' | 'large';
 export type WeatherEffectMode = 'auto' | 'sun' | 'rain';
+export type CityPosition = 'inside' | 'below';
 export type ActiveTab = 'studio' | 'presets' | 'export';
 
 export interface SavedCity {
@@ -51,8 +52,10 @@ export interface WidgetConfig {
   bezelColor: string; // Outer ring frame
   bezelWidth: number; // 0 to 7 dp
   bgOpacity: number; // 0 to 100
-  clockScale: number; // 75 to 125 (%)
+  clockScale: number; // 75 to 165 (%)
   iconScale: number; // 60 to 160 (%)
+  sideSpread: number; // 0 to 48 px separation between side circles and center circle
+  cityPosition: CityPosition; // 'inside' top of center circle or 'below' outside after date
   previewBattery: number; // Used only when browser does not expose Battery API
   city: SavedCity;
 }

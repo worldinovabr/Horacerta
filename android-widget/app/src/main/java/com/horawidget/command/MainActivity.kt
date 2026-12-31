@@ -132,6 +132,8 @@ class MainActivity : AppCompatActivity() {
                 .put("opacityPercent", s.opacityPercent)
                 .put("clockScalePercent", s.clockScalePercent)
                 .put("iconScalePercent", s.iconScalePercent)
+                .put("sideSpread", s.sideSpread)
+                .put("cityPosition", s.cityPosition)
                 .put("widgetSize", s.widgetSize)
                 .put("weatherEffectMode", s.weatherEffectMode)
                 .put("previewChargingAnim", s.previewChargingAnim)
@@ -140,6 +142,9 @@ class MainActivity : AppCompatActivity() {
                 .put("animWeatherFx", s.animWeatherFx)
                 .put("animCharging3d", s.animCharging3d)
                 .put("ringMode", s.ringMode)
+                .put("fontId", s.fontId)
+                .put("thinDigits", s.thinDigits)
+                .put("showSeconds", s.showSeconds)
                 .put("showSides", s.showSides)
                 .put("showWeather", s.showWeather)
                 .put("showDate", s.showDate)
@@ -170,8 +175,10 @@ class MainActivity : AppCompatActivity() {
                     textHex = obj.optString("textHex", current.textHex),
                     accentHex = obj.optString("accentHex", current.accentHex),
                     opacityPercent = obj.optInt("opacityPercent", current.opacityPercent).coerceIn(0, 100),
-                    clockScalePercent = obj.optInt("clockScalePercent", current.clockScalePercent).coerceIn(75, 125),
+                    clockScalePercent = obj.optInt("clockScalePercent", current.clockScalePercent).coerceIn(75, 165),
                     iconScalePercent = obj.optInt("iconScalePercent", current.iconScalePercent).coerceIn(60, 160),
+                    sideSpread = obj.optInt("sideSpread", current.sideSpread).coerceIn(0, 48),
+                    cityPosition = obj.optString("cityPosition", current.cityPosition),
                     widgetSize = obj.optString("widgetSize", current.widgetSize),
                     weatherEffectMode = obj.optString("weatherEffectMode", current.weatherEffectMode),
                     previewChargingAnim = obj.optBoolean("previewChargingAnim", current.previewChargingAnim),
@@ -180,6 +187,9 @@ class MainActivity : AppCompatActivity() {
                     animWeatherFx = obj.optBoolean("animWeatherFx", current.animWeatherFx),
                     animCharging3d = obj.optBoolean("animCharging3d", current.animCharging3d),
                     ringMode = obj.optString("ringMode", current.ringMode),
+                    fontId = obj.optString("fontId", current.fontId),
+                    thinDigits = obj.optBoolean("thinDigits", current.thinDigits),
+                    showSeconds = obj.optBoolean("showSeconds", current.showSeconds),
                     showSides = obj.optBoolean("showSides", current.showSides),
                     showWeather = obj.optBoolean("showWeather", current.showWeather),
                     showDate = obj.optBoolean("showDate", current.showDate),

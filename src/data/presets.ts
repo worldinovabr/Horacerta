@@ -37,6 +37,8 @@ export const DEFAULT_CONFIG: WidgetConfig = {
   bgOpacity: 96,
   clockScale: 100,
   iconScale: 100,
+  sideSpread: 0,
+  cityPosition: 'inside',
   previewBattery: 43,
   city: DEFAULT_CITY,
 };

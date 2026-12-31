@@ -52,7 +52,11 @@ class ClockPreviewView @JvmOverloads constructor(
         val cal = Calendar.getInstance()
         val rawHour = cal.get(Calendar.HOUR_OF_DAY)
         val displayHour = if (settings.use24Hour) rawHour else (if (rawHour % 12 == 0) 12 else rawHour % 12)
-        val timeText = String.format(Locale.getDefault(), "%d:%02d", displayHour, cal.get(Calendar.MINUTE))
+        val timeText = if (settings.showSeconds) {
+            String.format(Locale.getDefault(), "%d:%02d:%02d", displayHour, cal.get(Calendar.MINUTE), cal.get(Calendar.SECOND))
+        } else {
+            String.format(Locale.getDefault(), "%d:%02d", displayHour, cal.get(Calendar.MINUTE))
+        }
         val dateText = dateFmt.format(cal.time).uppercase(Locale.getDefault()).replace(".", "")
 
         WidgetArtworkRenderer.render(

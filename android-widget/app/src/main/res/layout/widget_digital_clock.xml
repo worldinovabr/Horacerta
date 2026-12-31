@@ -525,26 +525,111 @@
     <!-- ONLY this centered target opens HoraWidget Studio settings on tap -->
     <LinearLayout
         android:id="@+id/circle_center_hit"
-        android:layout_width="138dp"
-        android:layout_height="138dp"
+        android:layout_width="184dp"
+        android:layout_height="140dp"
         android:layout_gravity="center"
+        android:layout_marginBottom="8dp"
         android:gravity="center"
         android:orientation="vertical"
         android:paddingTop="14dp">
 
-        <TextClock
-            android:id="@+id/widget_time"
+        <LinearLayout
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
-            android:fontFamily="sans-serif-thin"
-            android:format12Hour="H:mm"
-            android:format24Hour="H:mm"
-            android:includeFontPadding="false"
-            android:shadowColor="#B0000000"
-            android:shadowDy="1"
-            android:shadowRadius="6"
-            android:textColor="#FFF8FAFC"
-            android:textSize="36sp" />
+            android:gravity="center_horizontal|bottom"
+            android:orientation="horizontal">
+
+            <TextClock
+                android:id="@+id/widget_time"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:fontFamily="sans-serif-thin"
+                android:format12Hour="H:mm"
+                android:format24Hour="H:mm"
+                android:includeFontPadding="false"
+                android:shadowColor="#B0000000"
+                android:shadowDy="1"
+                android:shadowRadius="6"
+                android:textColor="#FFF8FAFC"
+                android:textSize="36sp" />
+
+            <TextClock
+                android:id="@+id/widget_time_regular"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:fontFamily="sans-serif-light"
+                android:format12Hour="H:mm"
+                android:format24Hour="H:mm"
+                android:includeFontPadding="false"
+                android:shadowColor="#B0000000"
+                android:shadowDy="1"
+                android:shadowRadius="6"
+                android:textColor="#FFF8FAFC"
+                android:textSize="36sp"
+                android:visibility="gone" />
+
+            <TextClock
+                android:id="@+id/widget_time_mono"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:fontFamily="monospace"
+                android:format12Hour="H:mm"
+                android:format24Hour="H:mm"
+                android:includeFontPadding="false"
+                android:shadowColor="#B0000000"
+                android:shadowDy="1"
+                android:shadowRadius="6"
+                android:textColor="#FFF8FAFC"
+                android:textSize="34sp"
+                android:visibility="gone" />
+
+            <TextClock
+                android:id="@+id/widget_time_cond"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:fontFamily="sans-serif-condensed"
+                android:format12Hour="H:mm"
+                android:format24Hour="H:mm"
+                android:includeFontPadding="false"
+                android:shadowColor="#B0000000"
+                android:shadowDy="1"
+                android:shadowRadius="6"
+                android:textColor="#FFF8FAFC"
+                android:textSize="36sp"
+                android:visibility="gone" />
+
+            <TextClock
+                android:id="@+id/widget_time_serif"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:fontFamily="serif"
+                android:format12Hour="H:mm"
+                android:format24Hour="H:mm"
+                android:includeFontPadding="false"
+                android:shadowColor="#B0000000"
+                android:shadowDy="1"
+                android:shadowRadius="6"
+                android:textColor="#FFF8FAFC"
+                android:textSize="34sp"
+                android:visibility="gone" />
+
+            <TextClock
+                android:id="@+id/widget_seconds"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_marginStart="3dp"
+                android:layout_marginBottom="4dp"
+                android:fontFamily="sans-serif-light"
+                android:format12Hour="ss"
+                android:format24Hour="ss"
+                android:includeFontPadding="false"
+                android:shadowColor="#B0000000"
+                android:shadowDy="1"
+                android:shadowRadius="4"
+                android:textColor="#C8F8FAFC"
+                android:textSize="14sp"
+                android:visibility="gone" />
+        </LinearLayout>
 
         <TextClock
             android:id="@+id/widget_date"
@@ -561,5 +646,34 @@
             android:textColor="#D8F8FAFC"
             android:textSize="10sp" />
     </LinearLayout>
+
+    <!-- Bottom semicircle bar inside center circle: tap directly on home screen to collapse/expand side circles -->
+    <FrameLayout
+        android:id="@+id/btn_toggle_sides"
+        android:layout_width="64dp"
+        android:layout_height="26dp"
+        android:layout_gravity="center"
+        android:layout_marginTop="74dp"
+        android:contentDescription="Mostrar ou ocultar círculos laterais" />
+
+    <!-- Bottom-left location pin: tap to open location & settings in Studio -->
+    <FrameLayout
+        android:id="@+id/btn_location_pin"
+        android:layout_width="34dp"
+        android:layout_height="34dp"
+        android:layout_gravity="center"
+        android:layout_marginTop="42dp"
+        android:layout_marginEnd="110dp"
+        android:contentDescription="Trocar cidade" />
+
+    <!-- Bottom-right 3D palette icon: tap directly on home screen to cycle dial color -->
+    <FrameLayout
+        android:id="@+id/btn_cycle_palette"
+        android:layout_width="34dp"
+        android:layout_height="34dp"
+        android:layout_gravity="center"
+        android:layout_marginTop="42dp"
+        android:layout_marginStart="110dp"
+        android:contentDescription="Trocar cor do mostrador" />
 
 </FrameLayout>
