@@ -71,6 +71,117 @@ object WidgetArtworkRenderer {
         }
     }
 
+    data class WidgetLayoutMetrics(
+        val dpScale: Float,
+        val centerGrow: Float,
+        val iconScale: Float,
+        val cityFontFactor: Float,
+        val cx: Float,
+        val cy: Float,
+        val cityShiftUp: Float,
+        val centerR: Float,
+        val sideR: Float,
+        val sideOffset: Float,
+        val lx: Float,
+        val rx: Float,
+        val overlapsCenter: Boolean,
+        val leftCrescentX: Float,
+        val rightCrescentX: Float,
+        val crescentW: Float,
+        val pinX: Float,
+        val palX: Float,
+        val btnOffsetY: Float,
+        val btnY: Float,
+        val wCyOffset: Float,
+        val paletteIconBase: Float,
+        val cityTextPx: Float
+    )
+
+    fun computeLayout(
+        width: Float,
+        height: Float,
+        settings: StudioSettings
+    ): WidgetLayoutMetrics {
+        val sizeFactor = settings.sizeScale()
+        val effW = width * sizeFactor
+        val effH = height * sizeFactor
+        val dpScale = (effH / 190f).coerceAtLeast(0.1f)
+
+        val iconScale = settings.iconScalePercent.coerceIn(60, 160) / 100f
+        val clockFactor = settings.clockScalePercent.coerceIn(75, 165) / 100f
+        val cityFontFactor = settings.cityFontScalePercent.coerceIn(80, 180) / 100f
+        val spread = settings.sideSpread.coerceIn(0, 48).toFloat()
+        val cityBelow = settings.showWeather && settings.cityPosition == "below"
+
+        val outerPad = (settings.bezelWidthDp * 0.65f + 2.5f) * dpScale
+        val cityTextPx = (12.8f * cityFontFactor * dpScale)
+        val cityReserve = if (cityBelow) cityTextPx * 1.18f else 0f
+        val cityShiftUp = cityReserve * 0.5f
+        val usableHalfH = (effH * 0.5f - outerPad - cityReserve * 0.5f).coerceAtLeast(16f)
+
+        // Center circle fills height generously and scales cleanly with clockScale!
+        val centerFillFraction = (0.76f + ((clockFactor - 0.75f) / 0.90f) * 0.24f).coerceIn(0.76f, 1.00f)
+        val maxCenterW = if (settings.showSides) effW * 0.34f else (effW * 0.5f - outerPad)
+        val centerR = min(usableHalfH * centerFillFraction, maxCenterW).coerceAtLeast(16f)
+        val centerGrow = (centerR / (90f * dpScale)).coerceIn(0.72f, 1.55f)
+
+        // Side circles stay LARGE and FULL height independently of centerR!
+        val sideFillFraction = (0.72f + ((iconScale - 0.60f) / 1.00f) * 0.26f).coerceIn(0.72f, 0.98f)
+        val sideR = min(usableHalfH * sideFillFraction, effW * 0.26f).coerceAtLeast(14f)
+
+        // Push side circles all the way to the left/right edges of the widget block (zero wasted margins!)
+        val maxOuterX = (effW * 0.5f - outerPad).coerceAtLeast(centerR + 8f)
+        val edgeOffset = (maxOuterX - sideR).coerceAtLeast(centerR * 0.58f)
+        val maxSnugOffset = centerR + sideR * (0.62f + (spread / 48f) * 0.65f)
+        val sideOffset = if (settings.showSides) min(edgeOffset, maxSnugOffset) else 0f
+
+        val cx = width * 0.5f
+        val cy = height * 0.5f - cityShiftUp
+        val lx = cx - sideOffset
+        val rx = cx + sideOffset
+        val overlapsCenter = (rx - sideR) < (cx + centerR - 4f * dpScale)
+
+        val leftCrescentX = if (overlapsCenter) ((lx - sideR) + (cx - centerR)) * 0.5f else lx
+        val rightCrescentX = cx + (cx - leftCrescentX)
+        val crescentW = if (overlapsCenter) ((cx - centerR) - (lx - sideR)).coerceAtLeast(40f * dpScale) else sideR * 1.85f
+
+        val paletteIconBase = (19f * dpScale * iconScale).coerceIn(12f * dpScale, 32f * dpScale)
+        val btnOffsetY = (sideR - maxOf(16f * dpScale, paletteIconBase * 0.85f)).coerceAtLeast(0f)
+        val leftOuterXAtBtn = lx - sqrt((sideR * sideR - btnOffsetY * btnOffsetY).coerceAtLeast(0f))
+        val centerLeftXAtBtn = cx - sqrt((centerR * centerR - btnOffsetY * btnOffsetY).coerceAtLeast(0f))
+        val pinX = if (overlapsCenter) (leftOuterXAtBtn + centerLeftXAtBtn) * 0.5f else lx
+        val palX = cx + (cx - pinX)
+        val btnY = cy + btnOffsetY
+
+        val wCyOffset = (centerR * 0.58f - (iconScale - 1f).coerceAtLeast(0f) * 3f * dpScale).coerceAtLeast(14f * dpScale)
+
+        return WidgetLayoutMetrics(
+            dpScale = dpScale,
+            centerGrow = centerGrow,
+            iconScale = iconScale,
+            cityFontFactor = cityFontFactor,
+            cx = cx,
+            cy = cy,
+            cityShiftUp = cityShiftUp,
+            centerR = centerR,
+            sideR = sideR,
+            sideOffset = sideOffset,
+            lx = lx,
+            rx = rx,
+            overlapsCenter = overlapsCenter,
+            leftCrescentX = leftCrescentX,
+            rightCrescentX = rightCrescentX,
+            crescentW = crescentW,
+            pinX = pinX,
+            palX = palX,
+            btnOffsetY = btnOffsetY,
+            btnY = btnY,
+            wCyOffset = wCyOffset,
+            paletteIconBase = paletteIconBase,
+            cityTextPx = cityTextPx
+        )
+    }
+
     fun render(
         context: Context,
         canvas: Canvas,
@@ -93,42 +204,17 @@ object WidgetArtworkRenderer {
         drawProgressArc: Boolean = true,
         currentTempC: Float = 24f
     ) {
-        val iconScale = (settings.iconScalePercent.coerceIn(60, 160) / 100f)
-        val clockFactor = (settings.clockScalePercent.coerceIn(75, 165) / 100f)
-        val cityFontFactor = (settings.cityFontScalePercent.coerceIn(80, 180) / 100f)
-        // Center circle expands nearly 1:1 with clock font size so hours always stay comfortably inside!
-        val centerGrow = if (clockFactor > 1f) {
-            1f + (clockFactor - 1f) * 0.95f
-        } else {
-            1f - (1f - clockFactor) * 0.30f
-        }
-        // Side circles stay compact so the center circle dominates and crescents never clip labels!
-        val sideGrow = if (iconScale > 1f) {
-            1f + (iconScale - 1f) * 0.50f
-        } else {
-            1f - (1f - iconScale) * 0.14f
-        }
-        val spread = settings.sideSpread.coerceIn(0, 48).toFloat()
-        val cityBelow = settings.showWeather && settings.cityPosition == "below"
-        val rawCenterR = 92f * centerGrow
-        val rawSideR = 62f * sideGrow
-        val rawSideOffset = 98f + (rawCenterR - 92f) * 0.98f + (rawSideR - 62f) * 0.72f + spread
-        val cityExtraH = if (cityBelow) (20f * cityFontFactor + 6f) else 2f
-        val requiredHalfW = if (settings.showSides) rawSideOffset + rawSideR + 2f else rawCenterR + 2f
-        val requiredHalfH = (if (settings.showSides) maxOf(rawCenterR, rawSideR) else rawCenterR) + cityExtraH
-
-        val baseScale = min(width / (requiredHalfW * 2f), height / (requiredHalfH * 2f))
-        val sizeFactor = settings.sizeScale()
-        val scale = baseScale * sizeFactor
-
-        val cx = width / 2f
-        val cy = height / 2f
-
-        val centerR = rawCenterR * scale
-        val sideR = rawSideR * scale
-        val sideOffset = rawSideOffset * scale
-        val lx = cx - sideOffset
-        val rx = cx + sideOffset
+        val m = computeLayout(width, height, settings)
+        val scale = m.dpScale
+        val iconScale = m.iconScale
+        val centerGrow = m.centerGrow
+        val cityFontFactor = m.cityFontFactor
+        val cx = m.cx
+        val cy = m.cy
+        val centerR = m.centerR
+        val sideR = m.sideR
+        val lx = m.lx
+        val rx = m.rx
 
         val fillColor = settings.resolvedFillColor()
         val bezelColor = settings.resolvedBezelColor()
@@ -212,7 +298,7 @@ object WidgetArtworkRenderer {
         val condition = WidgetPrefs.resolveWeatherCondition(settings.weatherEffectMode, weatherCode)
         if (settings.showWeather && settings.animWeatherFx && (condition == "sun" || condition == "rain")) {
             drawCenterWeatherEffect(
-                canvas, cx, cy, centerR - 4f * scale, scale, iconScale, centerGrow, condition, animTimeSeconds,
+                canvas, cx, cy, centerR - 4f * scale, scale, iconScale, m.wCyOffset, condition, animTimeSeconds,
                 drawStaticBackdropOnly = useNativeLauncherAnims
             )
         }
@@ -321,32 +407,53 @@ object WidgetArtworkRenderer {
 
         // 5. Side circles contents (Temperature + Pin & Battery + 3D Palette + Charging / Low-Battery Animation)
         if (settings.showSides) {
-            val overlapsCenter = (rx - sideR) < (cx + centerR - 4f * scale)
-            val paletteIconBase = (19f * scale * iconScale).coerceIn(12f * scale, 32f * scale)
-            val btnOffsetY = (sideR - maxOf(16f * scale, paletteIconBase * 0.85f)).coerceAtLeast(0f)
-            val leftOuterXAtBtn = lx - sqrt((sideR * sideR - btnOffsetY * btnOffsetY).coerceAtLeast(0f))
-            val centerLeftXAtBtn = cx - sqrt((centerR * centerR - btnOffsetY * btnOffsetY).coerceAtLeast(0f))
-            val pinX = if (overlapsCenter) (leftOuterXAtBtn + centerLeftXAtBtn) / 2f else lx
-            val palX = cx + (cx - pinX)
-            val btnY = cy + btnOffsetY
+            val overlapsCenter = m.overlapsCenter
+            val paletteIconBase = m.paletteIconBase
+            val pinX = m.pinX
+            val palX = m.palX
+            val btnY = m.btnY
 
-            // Compute exact visible crescent horizontal midpoint so side-by-side icons+labels stay centered & unclipped
-            val leftCrescentX = if (overlapsCenter) ((lx - sideR) + (cx - centerR)) / 2f else lx
-            val rightCrescentX = cx + (cx - leftCrescentX)
-            val crescentW = if (overlapsCenter) ((cx - centerR) - (lx - sideR)).coerceAtLeast(44f * scale) else sideR * 1.85f
+            // Exact visible crescent horizontal midpoint from shared layout metrics
+            val leftCrescentX = m.leftCrescentX
+            val rightCrescentX = m.rightCrescentX
+            val crescentW = m.crescentW
 
-            // Left circle (Animated Thermometer + Max/Min side-by-side)
+            // Left circle (Animated Thermometer + Max/Min side-by-side with exact colored triangles matching studio preview)
+            val cleanMax = maxText.replace("▲", "").trim()
+            val cleanMin = minText.replace("▼", "").trim()
             val tempFloat = if (settings.animIcons3d) (sin(animTimeSeconds * 1.8 + 1.1) * 1.5 * scale).toFloat() else 0f
             val tempCy = cy - 4f * scale + tempFloat
-            val tempTextSize = (11.8f * scale).coerceAtMost(crescentW * 0.17f)
+            val tempTextSize = (12.2f * scale).coerceAtMost(crescentW * 0.175f)
             sideTextPaint.textSize = tempTextSize
-            val maxW = sideTextPaint.measureText(maxText)
-            val minW = sideTextPaint.measureText(minText)
+            val triSize = 5.4f * scale
+            val triGap = 3.2f * scale
+            val maxW = sideTextPaint.measureText(cleanMax) + triGap + triSize
+            val minW = sideTextPaint.measureText(cleanMin) + triGap + triSize
             val tempTextColW = maxOf(maxW, minW)
 
+            fun drawTempTriangle(tx: Float, ty: Float, isUp: Boolean, colorHex: String) {
+                val p = Path().apply {
+                    if (isUp) {
+                        moveTo(tx + triSize * 0.5f, ty - triSize * 0.72f)
+                        lineTo(tx + triSize, ty + triSize * 0.14f)
+                        lineTo(tx, ty + triSize * 0.14f)
+                    } else {
+                        moveTo(tx + triSize * 0.5f, ty + triSize * 0.14f)
+                        lineTo(tx, ty - triSize * 0.72f)
+                        lineTo(tx + triSize, ty - triSize * 0.72f)
+                    }
+                    close()
+                }
+                val triPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+                    style = Paint.Style.FILL
+                    color = Color.parseColor(colorHex)
+                }
+                canvas.drawPath(p, triPaint)
+            }
+
             if (settings.showIcons3d) {
-                val maxThermoH = (crescentW * 0.56f).coerceAtLeast(24f * scale)
-                val thermoH = (44f * scale * iconScale).coerceIn(26f * scale, min(62f * scale, maxThermoH))
+                val maxThermoH = (crescentW * 0.64f).coerceAtLeast(28f * scale)
+                val thermoH = (48f * scale * iconScale).coerceIn(30f * scale, min(68f * scale, maxThermoH))
                 val thermoW = thermoH * 0.58f
                 val gap = 3.5f * scale
                 val totalGroupW = thermoW + gap + tempTextColW
@@ -374,9 +481,14 @@ object WidgetArtworkRenderer {
                 val labelX = groupLeft + thermoW + gap
                 sideTextPaint.textAlign = Paint.Align.LEFT
                 sideTextPaint.alpha = 255
-                canvas.drawText(maxText, labelX, cy - 5.5f * scale, sideTextPaint)
-                sideTextPaint.alpha = 212
-                canvas.drawText(minText, labelX, cy + 10.5f * scale, sideTextPaint)
+                val maxBaseY = cy - 5.5f * scale
+                canvas.drawText(cleanMax, labelX, maxBaseY, sideTextPaint)
+                drawTempTriangle(labelX + sideTextPaint.measureText(cleanMax) + triGap, maxBaseY - tempTextSize * 0.16f, true, "#FBBF24")
+
+                sideTextPaint.alpha = 218
+                val minBaseY = cy + 10.5f * scale
+                canvas.drawText(cleanMin, labelX, minBaseY, sideTextPaint)
+                drawTempTriangle(labelX + sideTextPaint.measureText(cleanMin) + triGap, minBaseY - tempTextSize * 0.16f, false, "#38BDF8")
                 sideTextPaint.alpha = 255
             } else {
                 sideTextPaint.textAlign = Paint.Align.CENTER
@@ -425,8 +537,8 @@ object WidgetArtworkRenderer {
 
             val battCenterY = cy - 4f * scale
             if (settings.showIcons3d) {
-                val maxBattH = (crescentW * 0.56f).coerceAtLeast(24f * scale)
-                val battH = (42f * scale * iconScale).coerceIn(26f * scale, min(60f * scale, maxBattH))
+                val maxBattH = (crescentW * 0.64f).coerceAtLeast(28f * scale)
+                val battH = (46f * scale * iconScale).coerceIn(30f * scale, min(66f * scale, maxBattH))
                 val battW = battH * 0.62f
                 val gap = 3.5f * scale
                 val totalGroupW = pctW + gap + battW
@@ -538,8 +650,7 @@ object WidgetArtworkRenderer {
         if (settings.showWeather) {
             val weatherIconBase = (26f * scale * iconScale).coerceIn(14f * scale, 48f * scale)
             val wFloat = if (settings.animIcons3d) (sin(animTimeSeconds * 1.6) * 2.1 * scale).toFloat() else 0f
-            val wCyOffset = 52f * centerGrow - (iconScale - 1f).coerceAtLeast(0f) * 5f
-            val wCy = cy - wCyOffset * scale + wFloat
+            val wCy = cy - m.wCyOffset + wFloat
             if (settings.showIcons3d) {
                 if (condition == "sun") {
                     val haloR = weatherIconBase * (0.95f + (sin(animTimeSeconds * 2.2) * 0.08).toFloat())
@@ -570,16 +681,30 @@ object WidgetArtworkRenderer {
             textPaint.typeface = Typeface.create("sans-serif-medium", Typeface.NORMAL)
             textPaint.setShadowLayer(7f * scale, 0f, 1.5f * scale, Color.argb(215, 0, 0, 0))
             if (settings.cityPosition == "below") {
-                textPaint.textSize = 13.5f * cityFontFactor * scale
+                var drawSize = m.cityTextPx
+                textPaint.textSize = drawSize
+                val measured = textPaint.measureText(cityText)
+                val maxCityW = width * 0.92f
+                if (measured > maxCityW && measured > 1f) {
+                    drawSize *= maxCityW / measured
+                    textPaint.textSize = drawSize
+                }
                 canvas.drawText(
                     cityText,
                     cx,
-                    cy + centerR + 14f * cityFontFactor * scale,
+                    cy + centerR + m.cityTextPx * 1.02f,
                     textPaint
                 )
             } else {
-                val cityY = cy - (if (settings.showIcons3d) (23f * centerGrow - (iconScale - 1f).coerceAtLeast(0f) * 3f) else (36f * centerGrow)) * scale
-                textPaint.textSize = 12.2f * cityFontFactor * scale
+                val cityY = cy - (if (settings.showIcons3d) (centerR * 0.27f) else (centerR * 0.40f))
+                var drawSize = 12.0f * cityFontFactor * scale
+                textPaint.textSize = drawSize
+                val measured = textPaint.measureText(cityText)
+                val maxCityW = centerR * 1.54f
+                if (measured > maxCityW && measured > 1f) {
+                    drawSize *= maxCityW / measured
+                    textPaint.textSize = drawSize
+                }
                 canvas.drawText(
                     cityText,
                     cx,
@@ -622,7 +747,7 @@ object WidgetArtworkRenderer {
         clipR: Float,
         scale: Float,
         iconScale: Float,
-        centerGrow: Float,
+        wCyOffset: Float,
         condition: String,
         animT: Double,
         drawStaticBackdropOnly: Boolean = false
@@ -635,8 +760,8 @@ object WidgetArtworkRenderer {
 
         if (condition == "sun") {
             val sunX = cx
-            val sunY = cy - (52f * centerGrow - (iconScale - 1f).coerceAtLeast(0f) * 5f) * scale
-            val sunSizeMult = iconScale.coerceIn(0.75f, 1.45f) * centerGrow
+            val sunY = cy - wCyOffset
+            val sunSizeMult = iconScale.coerceIn(0.75f, 1.45f) * (clipR / (88f * scale)).coerceIn(0.75f, 1.35f)
             val glowR = (clipR * 0.92f * iconScale.coerceIn(0.75f, 1.45f)) * (1.0f + (sin(animT * 1.4) * 0.06).toFloat())
             val sunGlow = Paint(Paint.ANTI_ALIAS_FLAG).apply {
                 shader = RadialGradient(

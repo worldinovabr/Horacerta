@@ -126,7 +126,7 @@ export const TripleCircleWidget: React.FC<TripleCircleWidgetProps> = React.memo(
         : Math.max(0, Math.min(100, batteryLevel)) / 100;
 
   const sizeMultiplier =
-    config.widgetSize === 'small' ? 0.88 : config.widgetSize === 'large' ? 1.04 : 0.96;
+    config.widgetSize === 'small' ? 0.92 : config.widgetSize === 'large' ? 1.06 : 1.0;
   const iconFactor = Math.max(0.6, Math.min(1.6, config.iconScale / 100));
   const clockFactor = Math.max(0.75, Math.min(1.65, config.clockScale / 100));
   const cityFontFactor = Math.max(0.8, Math.min(1.8, (config.cityFontScale ?? 100) / 100));
@@ -134,25 +134,25 @@ export const TripleCircleWidget: React.FC<TripleCircleWidgetProps> = React.memo(
   const spread = Math.max(0, Math.min(48, config.sideSpread ?? 0));
   const cityBelow = config.showWeather && config.cityPosition === 'below';
 
-  // Center circle grows nearly 1:1 with clock font size so hours always stay comfortably inside!
+  // Center circle grows smoothly with clock font size while keeping hours comfortably inside!
   const centerGrow =
-    clockFactor > 1 ? 1 + (clockFactor - 1) * 0.95 : 1 - (1 - clockFactor) * 0.3;
+    clockFactor > 1 ? 1 + (clockFactor - 1) * 0.72 : 1 - (1 - clockFactor) * 0.22;
   const centerR = Math.round(98 * centerGrow);
   const centerSize = centerR * 2;
 
-  // Side circles stay compact so the center circle dominates and crescents never clip labels!
+  // Side circles stay large and bold independently of center circle growth!
   const sideGrow =
-    iconFactor > 1 ? 1 + (iconFactor - 1) * 0.5 : 1 - (1 - iconFactor) * 0.14;
-  const sideSize = Math.round(138 * sideGrow);
+    iconFactor > 1 ? 1 + (iconFactor - 1) * 0.42 : 1 - (1 - iconFactor) * 0.14;
+  const sideSize = Math.round(158 * sideGrow);
   const sideR = sideSize / 2;
   const sideCenterOffset = Math.round(
-    98 + (centerR - 98) * 0.98 + (sideSize - 138) * 0.36 + spread
+    98 + (centerR - 98) * 0.78 + (sideSize - 158) * 0.36 + spread
   );
 
-  const cityExtraH = cityBelow ? Math.round(22 * cityFontFactor) + 8 : 4;
+  const cityExtraH = cityBelow ? Math.round(20 * cityFontFactor) + 4 : 2;
   const maxCircleR = config.showSideCircles ? Math.max(centerR, sideR) : centerR;
-  const baseW = 340;
-  const centerY = maxCircleR + 4;
+  const baseW = 368;
+  const centerY = maxCircleR + 2;
   const baseH = centerY + maxCircleR + cityExtraH;
   const centerX = baseW / 2;
   const leftCx = centerX - sideCenterOffset;
@@ -161,8 +161,8 @@ export const TripleCircleWidget: React.FC<TripleCircleWidgetProps> = React.memo(
   const rightCircleX = rightCx - sideR;
 
   const requiredWidth = config.showSideCircles
-    ? (sideCenterOffset + sideR) * 2 + 6
-    : centerSize + 8;
+    ? (sideCenterOffset + sideR) * 2 + 4
+    : centerSize + 4;
   const fitFactor = requiredWidth > baseW ? baseW / requiredWidth : 1;
   const finalScale = scale * sizeMultiplier * fitFactor;
 

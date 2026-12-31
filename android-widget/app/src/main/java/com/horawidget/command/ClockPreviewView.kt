@@ -23,6 +23,7 @@ class ClockPreviewView @JvmOverloads constructor(
     var batteryPercent: Int = 49
     var isCharging: Boolean = false
     var tempText: String = "27°"
+    var currentTempC: Float = 27f
     var maxText: String = "29° ▲"
     var minText: String = "24° ▼"
     var weatherCode: Int = 2
@@ -73,7 +74,8 @@ class ClockPreviewView @JvmOverloads constructor(
             weatherCode = weatherCode,
             drawClockTimeAndDate = true,
             formattedTime = timeText,
-            formattedDate = dateText
+            formattedDate = dateText,
+            currentTempC = currentTempC
         )
     }
 }

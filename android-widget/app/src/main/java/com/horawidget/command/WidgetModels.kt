@@ -67,9 +67,8 @@ data class StudioSettings(
     fun resolvedAccentColor(): Int = safeColor(accentHex, "#5AC8FA")
 
     fun sizeScale(): Float = when (widgetSize) {
-        "small" -> 0.88f
-        "large" -> 1.00f
-        else -> 0.96f
+        "small" -> 0.90f
+        else -> 1.00f
     }
 
     private fun safeColor(hex: String, fallback: String): Int =
