@@ -232,6 +232,57 @@ input[type='range'].studio-range:focus-visible::-webkit-slider-thumb {
   will-change: opacity;
 }
 
+@keyframes radarSweepSpin {
+  from { transform: rotate(0deg); }
+  to { transform: rotate(360deg); }
+}
+
+@keyframes gaugeGlowPulse {
+  0%, 100% { opacity: 0.72; }
+  50% { opacity: 1; }
+}
+
+@keyframes waveDriftX {
+  0%, 100% { transform: translate3d(0, 0, 0); }
+  50% { transform: translate3d(0, -2.5px, 0); }
+}
+
+@keyframes sparkFloatTiny {
+  0% { transform: translate3d(0, 4px, 0) scale(0.7); opacity: 0; }
+  30% { opacity: 0.95; }
+  100% { transform: translate3d(0, -14px, 0) scale(1.1); opacity: 0; }
+}
+
+@keyframes needleBreathe {
+  0%, 100% { transform: rotate(-1.2deg); }
+  50% { transform: rotate(1.2deg); }
+}
+
+.anim-radar-sweep {
+  animation: radarSweepSpin 6.5s linear infinite;
+  will-change: transform;
+}
+
+.anim-gauge-pulse {
+  animation: gaugeGlowPulse 2.6s ease-in-out infinite;
+  will-change: opacity;
+}
+
+.anim-wave-drift {
+  animation: waveDriftX 4.5s ease-in-out infinite;
+  will-change: transform;
+}
+
+.anim-spark-tiny {
+  animation: sparkFloatTiny 2.8s ease-out infinite;
+  will-change: transform, opacity;
+}
+
+.anim-needle-breathe {
+  animation: needleBreathe 3.8s ease-in-out infinite;
+  will-change: transform;
+}
+
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after {
     animation-duration: 0.01ms !important;

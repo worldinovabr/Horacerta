@@ -10,6 +10,7 @@ import {
   getBatteryZoneColor,
 } from './DynamicSideIcons';
 import { Icon3D } from './Icon3D';
+import { ShowcaseWidget } from './ShowcaseWidgets';
 
 interface TripleCircleWidgetProps {
   config: WidgetConfig;
@@ -99,6 +100,21 @@ export const TripleCircleWidget: React.FC<TripleCircleWidgetProps> = React.memo(
   onRefreshWeather,
 }) => {
   const uid = useId().replace(/:/g, '');
+  if (config.styleMode !== 'triple' && config.styleMode !== 'compact') {
+    return (
+      <ShowcaseWidget
+        config={config}
+        now={now}
+        weather={weather}
+        batteryLevel={batteryLevel}
+        batteryCharging={batteryCharging}
+        scale={scale}
+        interactive={interactive}
+        onOpenLocation={onOpenLocation}
+        onRefreshWeather={onRefreshWeather}
+      />
+    );
+  }
   const maskId = `hw-punch-${uid}`;
   const gradId = `hw-grad-${uid}`;
 
@@ -128,31 +144,41 @@ export const TripleCircleWidget: React.FC<TripleCircleWidgetProps> = React.memo(
   const sizeMultiplier =
     config.widgetSize === 'small' ? 0.76 : config.widgetSize === 'large' ? 1.04 : 0.9;
   const iconFactor = Math.max(0.6, Math.min(1.6, config.iconScale / 100));
-  const clockFactor = Math.max(0.75, Math.min(1.65, config.clockScale / 100));
+  const clockAbove = config.clockPosition === 'above';
+  const clockMaxFactor = clockAbove ? 2.4 : 1.65;
+  const clockFactor = Math.max(0.75, Math.min(clockMaxFactor, config.clockScale / 100));
   const cityFontFactor = Math.max(0.8, Math.min(1.8, (config.cityFontScale ?? 100) / 100));
 
   const spread = Math.max(0, Math.min(48, config.sideSpread ?? 0));
   const cityBelow = config.showWeather && config.cityPosition === 'below';
 
-  // Center circle grows smoothly with clock font size while keeping hours comfortably inside!
-  const centerGrow =
-    clockFactor > 1 ? 1 + (clockFactor - 1) * 0.72 : 1 - (1 - clockFactor) * 0.22;
-  const centerR = Math.round(98 * centerGrow);
+  // Center circle grows smoothly with clock font size ONLY when clock is inside!
+  const centerGrow = clockAbove
+    ? 1
+    : clockFactor > 1
+      ? 1 + (clockFactor - 1) * 0.72
+      : 1 - (1 - clockFactor) * 0.22;
+  const centerR = Math.round((clockAbove ? 88 : 98) * centerGrow);
   const centerSize = centerR * 2;
 
   // Side circles stay large and bold independently of center circle growth!
   const sideGrow =
     iconFactor > 1 ? 1 + (iconFactor - 1) * 0.42 : 1 - (1 - iconFactor) * 0.14;
-  const sideSize = Math.round(158 * sideGrow);
+  const sideSize = Math.round((clockAbove ? 148 : 158) * sideGrow);
   const sideR = sideSize / 2;
+  const baseSideOffset = clockAbove ? 90 : 98;
+  const baseSideSize = clockAbove ? 148 : 158;
+  const baseCenterR = clockAbove ? 88 : 98;
   const sideCenterOffset = Math.round(
-    98 + (centerR - 98) * 0.78 + (sideSize - 158) * 0.36 + spread
+    baseSideOffset + (centerR - baseCenterR) * 0.78 + (sideSize - baseSideSize) * 0.36 + spread
   );
 
+  const topClockFontPx = Math.round((config.showSeconds ? 36 : 46) * clockFactor);
+  const topClockExtraH = clockAbove ? Math.round(topClockFontPx * 0.94 + 10) : 0;
   const cityExtraH = cityBelow ? Math.round(20 * cityFontFactor) + 4 : 2;
   const maxCircleR = config.showSideCircles ? Math.max(centerR, sideR) : centerR;
   const baseW = 368;
-  const centerY = maxCircleR + 2;
+  const centerY = topClockExtraH + maxCircleR + 2;
   const baseH = centerY + maxCircleR + cityExtraH;
   const centerX = baseW / 2;
   const leftCx = centerX - sideCenterOffset;
@@ -235,11 +261,11 @@ export const TripleCircleWidget: React.FC<TripleCircleWidgetProps> = React.memo(
   const chargeColor = batteryCharging || config.previewChargingAnim ? battZone.main : '#FB7185';
   const battIconHeight = Math.round(46 * iconFactor);
   const thermoHeight = Math.round(48 * iconFactor);
-  const weatherIconSize = Math.round(28 * iconFactor);
+  const weatherIconSize = Math.round((clockAbove ? 38 : 28) * iconFactor);
   const paletteIconSize = Math.round(20 * iconFactor);
   const sunGlowSize = Math.round(142 * Math.max(0.75, Math.min(1.45, iconFactor)) * centerGrow);
   const sunRaysSize = Math.round(124 * Math.max(0.75, Math.min(1.45, iconFactor)) * centerGrow);
-  const weatherTopPx = Math.round(14 * centerGrow);
+  const weatherTopPx = clockAbove ? Math.round(28 * centerGrow) : Math.round(14 * centerGrow);
   const weatherIconCenterY = weatherTopPx + weatherIconSize / 2;
   const sunGlowTop = Math.round(weatherIconCenterY - sunGlowSize / 2 + 12);
   const sunRaysTop = Math.round(weatherIconCenterY - sunRaysSize / 2 + 4);
@@ -305,6 +331,38 @@ export const TripleCircleWidget: React.FC<TripleCircleWidgetProps> = React.memo(
           transform: `translate3d(0, 0, 0) scale(${finalScale})`,
         }}
       >
+        {/* OPTIONAL EXTERNAL GIANT CLOCK ABOVE THE TRIPLE CIRCLES */}
+        {clockAbove && (
+          <div
+            className="pointer-events-none absolute left-0 top-0 z-30 flex w-full items-end justify-center whitespace-nowrap"
+            style={{
+              height: `${topClockExtraH}px`,
+              paddingBottom: '4px',
+              color: config.textColor,
+              textShadow: '0 2px 14px rgba(0, 0, 0, 0.72)',
+            }}
+          >
+            <div
+              className={`${fontClass} ${digitWeightClass} flex items-baseline justify-center leading-[0.88] tracking-[-0.03em] tabular-nums`}
+              style={{ fontSize: `${topClockFontPx}px` }}
+            >
+              <span>{displayHours}</span>
+              <span
+                className="mx-[0.03em] transition-opacity duration-150"
+                style={{ opacity: colonVisible ? 0.94 : 0.22 }}
+              >
+                :
+              </span>
+              <span>{minutes}</span>
+              {config.showSeconds && (
+                <span className="ml-[0.08em] opacity-80" style={{ fontSize: '0.42em' }}>
+                  {seconds}
+                </span>
+              )}
+            </div>
+          </div>
+        )}
+
         {/* LAYER 1: SINGLE STATIC SVG BACKDROP (zero backdrop-filter, zero per-frame mask cost!) */}
         <svg
           className="pointer-events-none absolute overflow-visible"
@@ -840,34 +898,44 @@ export const TripleCircleWidget: React.FC<TripleCircleWidgetProps> = React.memo(
               <div className="h-[28px]" />
             )}
 
-            <div
-              className={`${fontClass} ${digitWeightClass} flex items-baseline justify-center leading-none tracking-[-0.02em] tabular-nums -mt-1`}
-              style={{
-                fontSize: `${Math.round(
-                  (config.showSeconds ? 38 : 54) * (config.clockScale / 100)
-                )}px`,
-              }}
-            >
-              <span>{displayHours}</span>
-              <span
-                className="mx-[0.03em] transition-opacity duration-150"
-                style={{ opacity: colonVisible ? 0.92 : 0.2 }}
+            {!clockAbove && (
+              <div
+                className={`${fontClass} ${digitWeightClass} flex items-baseline justify-center leading-none tracking-[-0.02em] tabular-nums -mt-1`}
+                style={{
+                  fontSize: `${Math.round(
+                    (config.showSeconds ? 38 : 54) * (config.clockScale / 100)
+                  )}px`,
+                }}
               >
-                :
-              </span>
-              <span>{minutes}</span>
-              {config.showSeconds && (
-                <span className="ml-[0.08em] opacity-75" style={{ fontSize: '0.45em' }}>
-                  {seconds}
+                <span>{displayHours}</span>
+                <span
+                  className="mx-[0.03em] transition-opacity duration-150"
+                  style={{ opacity: colonVisible ? 0.92 : 0.2 }}
+                >
+                  :
                 </span>
-              )}
-            </div>
+                <span>{minutes}</span>
+                {config.showSeconds && (
+                  <span className="ml-[0.08em] opacity-75" style={{ fontSize: '0.45em' }}>
+                    {seconds}
+                  </span>
+                )}
+              </div>
+            )}
 
             <div className="flex flex-col items-center w-full">
               {config.showDate && (
-                <div className="flex items-baseline gap-1.5 text-[10px] tracking-[0.06em] opacity-85 mb-2">
+                <div
+                  className={`flex items-baseline gap-1.5 tracking-[0.06em] opacity-90 ${
+                    clockAbove ? 'text-[11.5px] mb-3' : 'text-[10px] mb-2'
+                  }`}
+                >
                   <span>{weekdayShort}</span>
-                  <span className="text-[16px] font-light leading-none tabular-nums">
+                  <span
+                    className={`${
+                      clockAbove ? 'text-[22px]' : 'text-[16px]'
+                    } font-light leading-none tabular-nums`}
+                  >
                     {dayNum}
                   </span>
                   <span>{monthShort}</span>

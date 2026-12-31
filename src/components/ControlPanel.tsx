@@ -519,9 +519,46 @@ export const ControlPanel: React.FC<ControlPanelProps> = React.memo(({
           />
         </div>
 
+        <div className="flex items-center justify-between gap-2 pt-1">
+          <span className="text-xs font-medium text-slate-300">Posição da hora</span>
+          <div className="flex items-center gap-1 rounded-lg bg-[#161B24] p-1">
+            {[
+              { id: 'inside' as const, label: 'Dentro' },
+              { id: 'above' as const, label: 'Acima' },
+            ].map((opt) => (
+              <button
+                key={opt.id}
+                type="button"
+                onClick={() => {
+                  if (opt.id === 'above') {
+                    onChange({
+                      clockPosition: 'above',
+                      clockScale: config.clockScale < 130 ? 160 : config.clockScale,
+                    });
+                  } else {
+                    onChange({
+                      clockPosition: 'inside',
+                      clockScale: Math.min(config.clockScale, 165),
+                    });
+                  }
+                }}
+                className={`min-h-[32px] rounded-md px-3 text-xs font-medium transition-colors whitespace-nowrap shrink-0 ${
+                  config.clockPosition === opt.id
+                    ? 'bg-sky-400 text-[#0D1015]'
+                    : 'text-slate-300 hover:text-white'
+                }`}
+              >
+                {opt.label}
+              </button>
+            ))}
+          </div>
+        </div>
+
         <div className="space-y-2 pt-1">
           <div className="flex items-center justify-between text-xs">
-            <span className="text-slate-300">Tamanho da hora</span>
+            <span className="text-slate-300">
+              Tamanho da hora{config.clockPosition === 'above' ? ' (externa)' : ''}
+            </span>
             <span className="font-mono tabular-nums text-slate-200">
               {config.clockScale}%
             </span>
@@ -529,8 +566,8 @@ export const ControlPanel: React.FC<ControlPanelProps> = React.memo(({
           <input
             type="range"
             min={75}
-            max={165}
-            value={config.clockScale}
+            max={config.clockPosition === 'above' ? 240 : 165}
+            value={Math.min(config.clockScale, config.clockPosition === 'above' ? 240 : 165)}
             onChange={(e) => onChange({ clockScale: Number(e.target.value) })}
             className="studio-range"
           />

@@ -522,6 +522,108 @@
         android:indeterminateOnly="true"
         android:visibility="gone" />
 
+    <!-- External giant clock above triple circles (shown only when clockPosition == "above") -->
+    <LinearLayout
+        android:id="@+id/top_clock_hit"
+        android:layout_width="match_parent"
+        android:layout_height="68dp"
+        android:layout_gravity="top|center_horizontal"
+        android:gravity="center_horizontal|bottom"
+        android:orientation="horizontal"
+        android:visibility="gone">
+
+        <TextClock
+            android:id="@+id/top_time"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:fontFamily="sans-serif-thin"
+            android:format12Hour="H:mm"
+            android:format24Hour="H:mm"
+            android:includeFontPadding="false"
+            android:shadowColor="#C0000000"
+            android:shadowDy="2"
+            android:shadowRadius="8"
+            android:textColor="#FFF8FAFC"
+            android:textSize="54dp" />
+
+        <TextClock
+            android:id="@+id/top_time_regular"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:fontFamily="sans-serif-light"
+            android:format12Hour="H:mm"
+            android:format24Hour="H:mm"
+            android:includeFontPadding="false"
+            android:shadowColor="#C0000000"
+            android:shadowDy="2"
+            android:shadowRadius="8"
+            android:textColor="#FFF8FAFC"
+            android:textSize="54dp"
+            android:visibility="gone" />
+
+        <TextClock
+            android:id="@+id/top_time_mono"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:fontFamily="monospace"
+            android:format12Hour="H:mm"
+            android:format24Hour="H:mm"
+            android:includeFontPadding="false"
+            android:shadowColor="#C0000000"
+            android:shadowDy="2"
+            android:shadowRadius="8"
+            android:textColor="#FFF8FAFC"
+            android:textSize="48dp"
+            android:visibility="gone" />
+
+        <TextClock
+            android:id="@+id/top_time_cond"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:fontFamily="sans-serif-condensed"
+            android:format12Hour="H:mm"
+            android:format24Hour="H:mm"
+            android:includeFontPadding="false"
+            android:shadowColor="#C0000000"
+            android:shadowDy="2"
+            android:shadowRadius="8"
+            android:textColor="#FFF8FAFC"
+            android:textSize="58dp"
+            android:visibility="gone" />
+
+        <TextClock
+            android:id="@+id/top_time_serif"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:fontFamily="serif"
+            android:format12Hour="H:mm"
+            android:format24Hour="H:mm"
+            android:includeFontPadding="false"
+            android:shadowColor="#C0000000"
+            android:shadowDy="2"
+            android:shadowRadius="8"
+            android:textColor="#FFF8FAFC"
+            android:textSize="50dp"
+            android:visibility="gone" />
+
+        <TextClock
+            android:id="@+id/top_seconds"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_marginStart="4dp"
+            android:layout_marginBottom="6dp"
+            android:fontFamily="sans-serif-light"
+            android:format12Hour="ss"
+            android:format24Hour="ss"
+            android:includeFontPadding="false"
+            android:shadowColor="#C0000000"
+            android:shadowDy="1"
+            android:shadowRadius="6"
+            android:textColor="#CCF8FAFC"
+            android:textSize="22dp"
+            android:visibility="gone" />
+    </LinearLayout>
+
     <!-- ONLY this centered target opens HoraWidget Studio settings on tap -->
     <LinearLayout
         android:id="@+id/circle_center_hit"

@@ -13,22 +13,30 @@ data class WidgetPreset(
     val textHex: String,
     val accentHex: String,
     val opacityPercent: Int,
-    val showSides: Boolean
+    val showSides: Boolean,
+    val clockPosition: String = "inside",
+    val clockScalePercent: Int? = null,
+    val fontId: String? = null,
+    val cityPosition: String? = null,
+    val thinDigits: Boolean? = null,
+    val styleMode: String = "triple"
 )
 
 data class StudioSettings(
     val modelId: String,
+    val styleMode: String, // "triple", "gauges", "matrix", "waves", "radar", "mesh", "candles"
     val fillHex: String,
     val bezelHex: String,
     val bezelWidthDp: Float,
     val textHex: String,
     val accentHex: String,
     val opacityPercent: Int, // 0..100
-    val clockScalePercent: Int, // 75..165
+    val clockScalePercent: Int, // 75..165 inside, up to 240 above
     val cityFontScalePercent: Int, // 80..180
     val iconScalePercent: Int, // 60..160
     val sideSpread: Int, // 0..48 separation between side circles and center circle
     val cityPosition: String, // "inside", "below"
+    val clockPosition: String, // "inside", "above"
     val widgetSize: String, // "small", "medium", "large"
     val weatherEffectMode: String, // "auto", "sun", "rain"
     val previewChargingAnim: Boolean, // lets user preview 3D charging animation anytime
@@ -90,12 +98,23 @@ object WidgetPrefs {
     const val KEY_WEATHER_CODE = "weather_code"
 
     val PRESETS: List<WidgetPreset> = listOf(
+        WidgetPreset("showcase_gauges", "Mostradores", "Ponteiros analógicos", "#1E242D", "#FFFFFF", 1.5f, "#F8FAFC", "#5AC8FA", 28, true, "inside", 108, "outfit", "below", false, "gauges"),
+        WidgetPreset("showcase_matrix", "Matriz LED", "Gráfico térmico LED", "#161E2B", "#FFFFFF", 1.2f, "#F8FAFC", "#5AC8FA", 32, true, "inside", 112, "outfit", "below", false, "matrix"),
+        WidgetPreset("showcase_waves", "Ondas Vidro", "Ondas térmicas", "#182230", "#FFFFFF", 1.2f, "#F8FAFC", "#5AC8FA", 30, true, "inside", 112, "outfit", "below", true, "waves"),
+        WidgetPreset("showcase_radar", "Radar HUD", "Anel orbital giratório", "#0E141E", "#38BDF8", 2.0f, "#F8FAFC", "#5AC8FA", 0, true, "inside", 108, "outfit", "below", false, "radar"),
+        WidgetPreset("showcase_mesh", "Cristal 3D", "Malha térmica 3D", "#0D1117", "#7DD3FC", 1.5f, "#F8FAFC", "#38BDF8", 0, true, "inside", 114, "outfit", "below", false, "mesh"),
+        WidgetPreset("showcase_candles", "Candle Vidro", "Barras e bateria dupla", "#17202E", "#FFFFFF", 1.2f, "#F8FAFC", "#F59E0B", 32, true, "inside", 112, "outfit", "below", false, "candles"),
         WidgetPreset("classic", "Clássico", "Grafite fosco", "#484B50", "#23262A", 4.0f, "#F8FAFC", "#5AC8FA", 96, true),
         WidgetPreset("glass", "Vidro", "Translúcido", "#1E293B", "#FFFFFF", 1.8f, "#FFFFFF", "#5AC8FA", 28, true),
         WidgetPreset("clear", "Transparente", "Sem fundo", "#000000", "#FFFFFF", 1.5f, "#FFFFFF", "#5AC8FA", 0, true),
         WidgetPreset("solo_glass", "1 Círculo", "Vidro compacto", "#0F172A", "#FFFFFF", 1.8f, "#FFFFFF", "#5AC8FA", 22, false),
         WidgetPreset("oled_amber", "Âmbar OLED", "Preto noturno", "#1A1C20", "#07080A", 4.0f, "#F8FAFC", "#F59E0B", 98, true),
-        WidgetPreset("mint", "Menta", "Verde escuro", "#24302B", "#101714", 3.5f, "#ECFEFF", "#34D399", 94, true)
+        WidgetPreset("mint", "Menta", "Verde escuro", "#24302B", "#101714", 3.5f, "#ECFEFF", "#34D399", 94, true),
+        WidgetPreset("top_giant_clear", "Topo Gigante", "Hora acima · transparente", "#000000", "#FFFFFF", 1.5f, "#FFFFFF", "#5AC8FA", 0, true, "above", 170, "outfit", "below", true),
+        WidgetPreset("top_glass", "Topo Vidro", "Hora acima · translúcido", "#1E293B", "#FFFFFF", 2.0f, "#FFFFFF", "#5AC8FA", 24, true, "above", 155, "outfit", "below", false),
+        WidgetPreset("top_amber_cond", "Topo Âmbar", "Hora acima · condensada", "#1A1C20", "#07080A", 3.5f, "#F8FAFC", "#F59E0B", 96, true, "above", 180, "antonio", "below", false),
+        WidgetPreset("top_mint_mono", "Topo Menta", "Hora acima · mono", "#24302B", "#101714", 3.0f, "#ECFEFF", "#34D399", 92, true, "above", 145, "mono", "inside", true),
+        WidgetPreset("top_solo_glass", "Topo 1 Círculo", "Hora acima · compacto", "#0F172A", "#FFFFFF", 2.0f, "#FFFFFF", "#5AC8FA", 18, false, "above", 185, "outfit", "below", true)
     )
 
     val ACCENT_COLORS = listOf(
@@ -134,6 +153,7 @@ object WidgetPrefs {
         val p = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
         return StudioSettings(
             modelId = p.getString("model_id", "classic") ?: "classic",
+            styleMode = p.getString("style_mode", "triple") ?: "triple",
             fillHex = p.getString("fill_hex", "#484B50") ?: "#484B50",
             bezelHex = p.getString("bezel_hex", "#23262A") ?: "#23262A",
             bezelWidthDp = p.getFloat("bezel_w", 4.0f),
@@ -145,6 +165,7 @@ object WidgetPrefs {
             iconScalePercent = p.getInt("icon_scale", 100),
             sideSpread = p.getInt("side_spread", 0),
             cityPosition = p.getString("city_position", "inside") ?: "inside",
+            clockPosition = p.getString("clock_position", "inside") ?: "inside",
             widgetSize = p.getString("widget_size", "medium") ?: "medium",
             weatherEffectMode = p.getString("weather_effect_mode", "auto") ?: "auto",
             previewChargingAnim = p.getBoolean("preview_charging_anim", false),
@@ -176,6 +197,7 @@ object WidgetPrefs {
     fun save(context: Context, s: StudioSettings) {
         context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE).edit()
             .putString("model_id", s.modelId)
+            .putString("style_mode", s.styleMode)
             .putString("fill_hex", s.fillHex)
             .putString("bezel_hex", s.bezelHex)
             .putFloat("bezel_w", s.bezelWidthDp)
@@ -187,6 +209,7 @@ object WidgetPrefs {
             .putInt("icon_scale", s.iconScalePercent)
             .putInt("side_spread", s.sideSpread)
             .putString("city_position", s.cityPosition)
+            .putString("clock_position", s.clockPosition)
             .putString("widget_size", s.widgetSize)
             .putString("weather_effect_mode", s.weatherEffectMode)
             .putBoolean("preview_charging_anim", s.previewChargingAnim)
@@ -215,13 +238,19 @@ object WidgetPrefs {
         val current = load(context)
         val next = current.copy(
             modelId = preset.id,
+            styleMode = preset.styleMode,
             fillHex = preset.fillHex,
             bezelHex = preset.bezelHex,
             bezelWidthDp = preset.bezelWidthDp,
             textHex = preset.textHex,
             accentHex = preset.accentHex,
             opacityPercent = preset.opacityPercent,
-            showSides = preset.showSides
+            showSides = preset.showSides,
+            clockPosition = preset.clockPosition,
+            clockScalePercent = preset.clockScalePercent ?: current.clockScalePercent,
+            fontId = preset.fontId ?: current.fontId,
+            cityPosition = preset.cityPosition ?: current.cityPosition,
+            thinDigits = preset.thinDigits ?: current.thinDigits
         )
         save(context, next)
         return next

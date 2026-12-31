@@ -16,6 +16,7 @@ import android.os.Build
 import android.os.Bundle
 import android.util.SizeF
 import android.util.TypedValue
+import android.view.Gravity
 import android.view.View
 import android.widget.RemoteViews
 import org.json.JSONObject
@@ -158,6 +159,19 @@ class ClockWidgetProvider : AppWidgetProvider() {
                 R.id.widget_time_cond,
                 R.id.widget_time_serif
             )
+            val activeTopClockId = when (s.fontId) {
+                "mono" -> R.id.top_time_mono
+                "antonio" -> R.id.top_time_cond
+                "fraunces" -> R.id.top_time_serif
+                else -> if (s.thinDigits) R.id.top_time else R.id.top_time_regular
+            }
+            val allTopClockIds = intArrayOf(
+                R.id.top_time,
+                R.id.top_time_regular,
+                R.id.top_time_mono,
+                R.id.top_time_cond,
+                R.id.top_time_serif
+            )
 
             // Pre-resolve the 60 frame view IDs once per update
             val secViewIds = if (showSecondsRingAnim) {
@@ -228,11 +242,117 @@ class ClockWidgetProvider : AppWidgetProvider() {
                     currentTempC = currentTempC
                 )
 
+                // Dedicated giant-clock RemoteViews branch for the 6 realistic showcase styles
+                if (ShowcaseRenderer.isShowcaseMode(s.styleMode)) {
+                    val u = min(availW / 368f, availH / 216f)
+                    val ox = (availW - 368f * u) * 0.5f
+                    val oy = (availH - 216f * u) * 0.5f
+                    val clockScaleBoost = (s.clockScalePercent.coerceIn(82, 160) / 100f)
+                    val views = RemoteViews(context.packageName, R.layout.widget_digital_clock)
+                    views.setImageViewBitmap(R.id.img_widget_canvas, canvasBmp)
+
+                    // Hide triple-circle overlays not used by showcase layouts
+                    views.setViewVisibility(R.id.flip_rain_fx, View.GONE)
+                    views.setViewVisibility(R.id.prog_sun_rays, View.GONE)
+                    views.setViewVisibility(R.id.prog_battery_orbit, View.GONE)
+                    views.setViewVisibility(R.id.prog_battery_low_orbit, View.GONE)
+                    views.setViewVisibility(R.id.btn_toggle_sides, View.GONE)
+                    views.setViewVisibility(R.id.btn_location_pin, View.GONE)
+                    views.setViewVisibility(R.id.btn_cycle_palette, View.GONE)
+                    views.setViewVisibility(R.id.top_clock_hit, View.GONE)
+                    views.setViewVisibility(R.id.top_seconds, View.GONE)
+                    views.setViewVisibility(R.id.widget_seconds, View.GONE)
+
+                    val isCenterGauge = s.styleMode == "gauges" || s.styleMode == "radar"
+                    val showGaugeRing = s.styleMode == "gauges" && showSecondsRingAnim && secViewIds != null
+                    views.setViewVisibility(R.id.flip_seconds_ring, if (showGaugeRing) View.VISIBLE else View.GONE)
+                    if (showGaugeRing && secViewIds != null) {
+                        views.setDisplayedChild(R.id.flip_seconds_ring, currentSecond)
+                        for (vid in secViewIds) {
+                            if (vid != 0) views.setInt(vid, "setColorFilter", accentColor)
+                        }
+                    }
+
+                    val studioIntent = Intent(context, MainActivity::class.java).apply {
+                        action = AppWidgetManager.ACTION_APPWIDGET_CONFIGURE
+                        putExtra(AppWidgetManager.EXTRA_APPWIDGET_ID, id)
+                        flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP
+                    }
+                    val studioPending = PendingIntent.getActivity(
+                        context, id, studioIntent, PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
+                    )
+
+                    val showClockSizeDp: Float
+                    val showDateSizeDp = (10.5f * u).coerceIn(8.5f, 14f)
+                    if (isCenterGauge) {
+                        showClockSizeDp = (46f * u * clockScaleBoost).coerceIn(24f, 68f)
+                        val cyShiftDp = if (s.styleMode == "gauges") -12f * u else 0f
+                        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+                            views.setViewLayoutWidth(R.id.circle_center_hit, 160f * u, TypedValue.COMPLEX_UNIT_DIP)
+                            views.setViewLayoutHeight(R.id.circle_center_hit, 128f * u, TypedValue.COMPLEX_UNIT_DIP)
+                            views.setViewPadding(R.id.circle_center_hit, 0, 0, 0, 0)
+                            views.setViewLayoutMargin(R.id.circle_center_hit, RemoteViews.MARGIN_TOP, if (cyShiftDp >= 0f) 2f * cyShiftDp else 0f, TypedValue.COMPLEX_UNIT_DIP)
+                            views.setViewLayoutMargin(R.id.circle_center_hit, RemoteViews.MARGIN_BOTTOM, if (cyShiftDp < 0f) -2f * cyShiftDp else 0f, TypedValue.COMPLEX_UNIT_DIP)
+                            if (showGaugeRing) {
+                                val rb = 152f * u
+                                views.setViewLayoutWidth(R.id.flip_seconds_ring, rb, TypedValue.COMPLEX_UNIT_DIP)
+                                views.setViewLayoutHeight(R.id.flip_seconds_ring, rb, TypedValue.COMPLEX_UNIT_DIP)
+                                views.setViewLayoutMargin(R.id.flip_seconds_ring, RemoteViews.MARGIN_TOP, 0f, TypedValue.COMPLEX_UNIT_DIP)
+                                views.setViewLayoutMargin(R.id.flip_seconds_ring, RemoteViews.MARGIN_BOTTOM, 24f * u, TypedValue.COMPLEX_UNIT_DIP)
+                            }
+                        }
+                        views.setInt(R.id.circle_center_hit, "setGravity", Gravity.CENTER)
+                    } else if (s.styleMode == "mesh") {
+                        showClockSizeDp = (60f * u * clockScaleBoost).coerceIn(30f, 82f)
+                        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+                            views.setViewLayoutWidth(R.id.circle_center_hit, availW * 0.92f, TypedValue.COMPLEX_UNIT_DIP)
+                            views.setViewLayoutHeight(R.id.circle_center_hit, 120f * u, TypedValue.COMPLEX_UNIT_DIP)
+                            views.setViewPadding(R.id.circle_center_hit, 0, 0, 0, 0)
+                            views.setViewLayoutMargin(R.id.circle_center_hit, RemoteViews.MARGIN_TOP, 0f, TypedValue.COMPLEX_UNIT_DIP)
+                            views.setViewLayoutMargin(R.id.circle_center_hit, RemoteViews.MARGIN_BOTTOM, (84f * u).coerceAtLeast(0f), TypedValue.COMPLEX_UNIT_DIP)
+                        }
+                        views.setInt(R.id.circle_center_hit, "setGravity", Gravity.CENTER_HORIZONTAL or Gravity.TOP)
+                    } else {
+                        // matrix, waves, candles — giant clock top-left inside glass card
+                        showClockSizeDp = (52f * u * clockScaleBoost).coerceIn(28f, 74f)
+                        val padL = ((ox + 22f * u) * density).roundToInt()
+                        val padT = ((oy + 18f * u) * density).roundToInt()
+                        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+                            views.setViewLayoutWidth(R.id.circle_center_hit, availW, TypedValue.COMPLEX_UNIT_DIP)
+                            views.setViewLayoutHeight(R.id.circle_center_hit, availH, TypedValue.COMPLEX_UNIT_DIP)
+                            views.setViewLayoutMargin(R.id.circle_center_hit, RemoteViews.MARGIN_TOP, 0f, TypedValue.COMPLEX_UNIT_DIP)
+                            views.setViewLayoutMargin(R.id.circle_center_hit, RemoteViews.MARGIN_BOTTOM, 0f, TypedValue.COMPLEX_UNIT_DIP)
+                        }
+                        views.setViewPadding(R.id.circle_center_hit, padL, padT, 0, 0)
+                        views.setInt(R.id.circle_center_hit, "setGravity", Gravity.START or Gravity.TOP)
+                    }
+
+                    for (cid in allClockIds) {
+                        val sel = cid == activeClockId
+                        views.setViewVisibility(cid, if (sel) View.VISIBLE else View.GONE)
+                        if (sel) {
+                            views.setCharSequence(cid, "setFormat12Hour", timeFormat)
+                            views.setCharSequence(cid, "setFormat24Hour", timeFormat)
+                            views.setTextViewTextSize(cid, TypedValue.COMPLEX_UNIT_DIP, showClockSizeDp)
+                            views.setTextColor(cid, textColor)
+                        }
+                    }
+                    views.setViewVisibility(R.id.widget_date, if (s.showDate) View.VISIBLE else View.GONE)
+                    views.setTextViewTextSize(R.id.widget_date, TypedValue.COMPLEX_UNIT_DIP, showDateSizeDp)
+                    views.setTextColor(R.id.widget_date, textColor)
+
+                    views.setOnClickPendingIntent(R.id.circle_center_hit, studioPending)
+                    views.setOnClickPendingIntent(activeClockId, studioPending)
+                    views.setOnClickPendingIntent(R.id.widget_date, studioPending)
+                    manager.updateAppWidget(id, views)
+                    continue
+                }
+
                 val m = WidgetArtworkRenderer.computeLayout(availW, availH, s)
                 val clockDp = (m.centerR * fontClockRatio).coerceIn(18f, 68f)
                 val secDp = (clockDp * 0.42f).coerceIn(9f, 26f)
-                val dateDp = (m.centerR * 0.112f).coerceIn(8.5f, 15f)
-                val shiftY = m.cityShiftUp
+                val dateDp = if (m.clockAbove) (m.centerR * 0.145f).coerceIn(9.5f, 18f) else (m.centerR * 0.112f).coerceIn(8.5f, 15f)
+                val shiftY = m.cityShiftUp - m.clockShiftDown
 
                 val views = RemoteViews(context.packageName, R.layout.widget_digital_clock)
                 views.setImageViewBitmap(R.id.img_widget_canvas, canvasBmp)
@@ -254,35 +374,57 @@ class ClockWidgetProvider : AppWidgetProvider() {
                 views.setViewVisibility(R.id.btn_cycle_palette, if (s.showSides) View.VISIBLE else View.GONE)
 
                 if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
-                    // Scale center hit/clock box along with enlarged center circle so big fonts never wrap or clip
-                    val padTopDp = if (s.showWeather && s.cityPosition == "inside") 16f else 6f
+                    // External giant clock row when clockPosition == "above"
+                    if (m.clockAbove) {
+                        val topBoxH = (m.clockReserve + 8f * m.dpScale).coerceAtLeast(m.topClockFontPx * 1.05f)
+                        val topMarginDp = (m.topClockBottomY - topBoxH + 2f * m.dpScale).coerceAtLeast(0f)
+                        views.setViewLayoutHeight(R.id.top_clock_hit, topBoxH, TypedValue.COMPLEX_UNIT_DIP)
+                        views.setViewLayoutMargin(R.id.top_clock_hit, RemoteViews.MARGIN_TOP, topMarginDp, TypedValue.COMPLEX_UNIT_DIP)
+                    }
+
+                    // Scale center hit/clock box along with center circle; add top pad in clockAbove so date sits below icon
+                    val padTopDp = if (m.clockAbove) {
+                        (m.centerR * (if (s.showWeather && s.cityPosition != "below") 0.88f else 0.72f))
+                    } else if (s.showWeather && s.cityPosition == "inside") {
+                        16f * m.dpScale
+                    } else {
+                        6f * m.dpScale
+                    }
                     views.setViewPadding(
                         R.id.circle_center_hit,
                         0,
-                        (padTopDp * m.dpScale * density).roundToInt(),
+                        (padTopDp * density).roundToInt(),
                         0,
                         0
                     )
                     views.setViewLayoutWidth(R.id.circle_center_hit, m.centerR * 1.92f, TypedValue.COMPLEX_UNIT_DIP)
                     views.setViewLayoutHeight(R.id.circle_center_hit, m.centerR * 1.42f, TypedValue.COMPLEX_UNIT_DIP)
-                    views.setViewLayoutMargin(R.id.circle_center_hit, RemoteViews.MARGIN_BOTTOM, shiftY, TypedValue.COMPLEX_UNIT_DIP)
+                    val centerDelta2x = 2f * (m.clockShiftDown - m.cityShiftUp)
+                    val centerShiftTop = if (m.clockAbove) centerDelta2x.coerceAtLeast(0f) else 0f
+                    val centerShiftBot = if (m.clockAbove) (-centerDelta2x).coerceAtLeast(0f) else m.cityShiftUp
+                    views.setViewLayoutMargin(R.id.circle_center_hit, RemoteViews.MARGIN_TOP, centerShiftTop, TypedValue.COMPLEX_UNIT_DIP)
+                    views.setViewLayoutMargin(R.id.circle_center_hit, RemoteViews.MARGIN_BOTTOM, centerShiftBot, TypedValue.COMPLEX_UNIT_DIP)
 
                     val ringBoxDp = (m.centerR * 0.935f) / 0.45f
                     views.setViewLayoutWidth(R.id.flip_seconds_ring, ringBoxDp, TypedValue.COMPLEX_UNIT_DIP)
                     views.setViewLayoutHeight(R.id.flip_seconds_ring, ringBoxDp, TypedValue.COMPLEX_UNIT_DIP)
-                    views.setViewLayoutMargin(R.id.flip_seconds_ring, RemoteViews.MARGIN_BOTTOM, shiftY, TypedValue.COMPLEX_UNIT_DIP)
+                    views.setViewLayoutMargin(R.id.flip_seconds_ring, RemoteViews.MARGIN_TOP, centerShiftTop, TypedValue.COMPLEX_UNIT_DIP)
+                    views.setViewLayoutMargin(R.id.flip_seconds_ring, RemoteViews.MARGIN_BOTTOM, centerShiftBot, TypedValue.COMPLEX_UNIT_DIP)
 
                     val rainBoxDp = (m.centerR * 0.935f) / 0.43f
                     views.setViewLayoutWidth(R.id.flip_rain_fx, rainBoxDp, TypedValue.COMPLEX_UNIT_DIP)
                     views.setViewLayoutHeight(R.id.flip_rain_fx, rainBoxDp, TypedValue.COMPLEX_UNIT_DIP)
-                    views.setViewLayoutMargin(R.id.flip_rain_fx, RemoteViews.MARGIN_BOTTOM, shiftY, TypedValue.COMPLEX_UNIT_DIP)
+                    views.setViewLayoutMargin(R.id.flip_rain_fx, RemoteViews.MARGIN_TOP, centerShiftTop, TypedValue.COMPLEX_UNIT_DIP)
+                    views.setViewLayoutMargin(R.id.flip_rain_fx, RemoteViews.MARGIN_BOTTOM, centerShiftBot, TypedValue.COMPLEX_UNIT_DIP)
 
                     // Scale sun rays cleanly in sync with enlarged/shrunken 3D weather icon & prevent top-edge clip
                     val sunBoxDp = (84f * m.iconScale.coerceIn(0.75f, 1.45f) * m.centerGrow * m.dpScale)
                         .coerceAtMost((m.centerR - m.wCyOffset) * 1.95f)
                     views.setViewLayoutWidth(R.id.prog_sun_rays, sunBoxDp, TypedValue.COMPLEX_UNIT_DIP)
                     views.setViewLayoutHeight(R.id.prog_sun_rays, sunBoxDp, TypedValue.COMPLEX_UNIT_DIP)
-                    views.setViewLayoutMargin(R.id.prog_sun_rays, RemoteViews.MARGIN_BOTTOM, m.wCyOffset + shiftY, TypedValue.COMPLEX_UNIT_DIP)
+                    val sunDeltaY = if (m.clockAbove) (2f * (m.clockShiftDown - m.cityShiftUp - m.wCyOffset)) else -(m.wCyOffset + m.cityShiftUp)
+                    views.setViewLayoutMargin(R.id.prog_sun_rays, RemoteViews.MARGIN_TOP, if (sunDeltaY >= 0f) sunDeltaY else 0f, TypedValue.COMPLEX_UNIT_DIP)
+                    views.setViewLayoutMargin(R.id.prog_sun_rays, RemoteViews.MARGIN_BOTTOM, if (sunDeltaY < 0f) -sunDeltaY else 0f, TypedValue.COMPLEX_UNIT_DIP)
 
                     // Scale battery charging / low-battery orbit ring in exact sync with WidgetArtworkRenderer dynamic battery icon
                     val maxBattH = (m.crescentW * 0.64f).coerceAtLeast(28f * m.dpScale)
@@ -300,16 +442,21 @@ class ClockWidgetProvider : AppWidgetProvider() {
                     }
                     val battOffsetX = (battGroupLeft + estPctW + 3.5f * m.dpScale + battWRaw * 0.5f) - m.cx
                     val battOrbitDp = (battHRaw + 16f * m.dpScale) / 0.8125f
+                    val battDelta2x = 2f * (m.clockShiftDown - m.cityShiftUp) - 4f * m.dpScale
+                    val battShiftTop = if (m.clockAbove) battDelta2x.coerceAtLeast(0f) else 0f
+                    val battShiftBot = if (m.clockAbove) (-battDelta2x).coerceAtLeast(0f) else (4f * m.dpScale + m.cityShiftUp)
 
                     views.setViewLayoutWidth(R.id.prog_battery_orbit, battOrbitDp, TypedValue.COMPLEX_UNIT_DIP)
                     views.setViewLayoutHeight(R.id.prog_battery_orbit, battOrbitDp, TypedValue.COMPLEX_UNIT_DIP)
                     views.setViewLayoutMargin(R.id.prog_battery_orbit, RemoteViews.MARGIN_START, battOffsetX, TypedValue.COMPLEX_UNIT_DIP)
-                    views.setViewLayoutMargin(R.id.prog_battery_orbit, RemoteViews.MARGIN_BOTTOM, 4f * m.dpScale + shiftY, TypedValue.COMPLEX_UNIT_DIP)
+                    views.setViewLayoutMargin(R.id.prog_battery_orbit, RemoteViews.MARGIN_TOP, battShiftTop, TypedValue.COMPLEX_UNIT_DIP)
+                    views.setViewLayoutMargin(R.id.prog_battery_orbit, RemoteViews.MARGIN_BOTTOM, battShiftBot, TypedValue.COMPLEX_UNIT_DIP)
 
                     views.setViewLayoutWidth(R.id.prog_battery_low_orbit, battOrbitDp, TypedValue.COMPLEX_UNIT_DIP)
                     views.setViewLayoutHeight(R.id.prog_battery_low_orbit, battOrbitDp, TypedValue.COMPLEX_UNIT_DIP)
                     views.setViewLayoutMargin(R.id.prog_battery_low_orbit, RemoteViews.MARGIN_START, battOffsetX, TypedValue.COMPLEX_UNIT_DIP)
-                    views.setViewLayoutMargin(R.id.prog_battery_low_orbit, RemoteViews.MARGIN_BOTTOM, 4f * m.dpScale + shiftY, TypedValue.COMPLEX_UNIT_DIP)
+                    views.setViewLayoutMargin(R.id.prog_battery_low_orbit, RemoteViews.MARGIN_TOP, battShiftTop, TypedValue.COMPLEX_UNIT_DIP)
+                    views.setViewLayoutMargin(R.id.prog_battery_low_orbit, RemoteViews.MARGIN_BOTTOM, battShiftBot, TypedValue.COMPLEX_UNIT_DIP)
 
                     // Sync interactive pin, palette & bottom-bar hitboxes to exact circle coordinates.
                     // In FrameLayout with layout_gravity="center", a single margin shifts the child's center by margin / 2.
@@ -335,8 +482,27 @@ class ClockWidgetProvider : AppWidgetProvider() {
                     views.setViewLayoutMargin(R.id.btn_cycle_palette, RemoteViews.MARGIN_BOTTOM, if (sideOffsetY < 0f) -2f * sideOffsetY else 0f, TypedValue.COMPLEX_UNIT_DIP)
                 }
 
+                // External giant top clock (visible when clockPosition == "above")
+                views.setViewVisibility(R.id.top_clock_hit, if (m.clockAbove) View.VISIBLE else View.GONE)
+                for (tid in allTopClockIds) {
+                    val isSelected = m.clockAbove && tid == activeTopClockId
+                    views.setViewVisibility(tid, if (isSelected) View.VISIBLE else View.GONE)
+                    if (isSelected) {
+                        views.setCharSequence(tid, "setFormat12Hour", timeFormat)
+                        views.setCharSequence(tid, "setFormat24Hour", timeFormat)
+                        views.setTextViewTextSize(tid, TypedValue.COMPLEX_UNIT_DIP, m.topClockFontPx.coerceIn(22f, 110f))
+                        views.setTextColor(tid, textColor)
+                    }
+                }
+                views.setViewVisibility(R.id.top_seconds, if (m.clockAbove && s.showSeconds) View.VISIBLE else View.GONE)
+                if (m.clockAbove && s.showSeconds) {
+                    views.setTextViewTextSize(R.id.top_seconds, TypedValue.COMPLEX_UNIT_DIP, (m.topClockFontPx * 0.42f).coerceIn(12f, 40f))
+                    views.setTextColor(R.id.top_seconds, secTextColor)
+                }
+
+                // Inner center clock (hidden when clockPosition == "above")
                 for (cid in allClockIds) {
-                    val isSelected = cid == activeClockId
+                    val isSelected = !m.clockAbove && cid == activeClockId
                     views.setViewVisibility(cid, if (isSelected) View.VISIBLE else View.GONE)
                     if (isSelected) {
                         views.setCharSequence(cid, "setFormat12Hour", timeFormat)
@@ -346,8 +512,8 @@ class ClockWidgetProvider : AppWidgetProvider() {
                     }
                 }
 
-                views.setViewVisibility(R.id.widget_seconds, if (s.showSeconds) View.VISIBLE else View.GONE)
-                if (s.showSeconds) {
+                views.setViewVisibility(R.id.widget_seconds, if (!m.clockAbove && s.showSeconds) View.VISIBLE else View.GONE)
+                if (!m.clockAbove && s.showSeconds) {
                     views.setTextViewTextSize(R.id.widget_seconds, TypedValue.COMPLEX_UNIT_DIP, secDp)
                     views.setTextColor(R.id.widget_seconds, secTextColor)
                 }
@@ -356,7 +522,7 @@ class ClockWidgetProvider : AppWidgetProvider() {
                 views.setTextViewTextSize(R.id.widget_date, TypedValue.COMPLEX_UNIT_DIP, dateDp)
                 views.setTextColor(R.id.widget_date, textColor)
 
-                // Center circle & location pin open HoraWidget Studio
+                // Center circle, top clock & location pin open HoraWidget Studio
                 val studioIntent = Intent(context, MainActivity::class.java).apply {
                     action = AppWidgetManager.ACTION_APPWIDGET_CONFIGURE
                     putExtra(AppWidgetManager.EXTRA_APPWIDGET_ID, id)
@@ -369,6 +535,8 @@ class ClockWidgetProvider : AppWidgetProvider() {
                     PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
                 )
                 views.setOnClickPendingIntent(R.id.circle_center_hit, studioPending)
+                views.setOnClickPendingIntent(R.id.top_clock_hit, studioPending)
+                views.setOnClickPendingIntent(activeTopClockId, studioPending)
                 views.setOnClickPendingIntent(activeClockId, studioPending)
                 views.setOnClickPendingIntent(R.id.widget_date, studioPending)
                 views.setOnClickPendingIntent(R.id.btn_location_pin, studioPending)

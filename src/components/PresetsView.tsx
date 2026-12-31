@@ -43,7 +43,12 @@ export const PresetsView: React.FC<PresetsViewProps> = ({
             animCharging3d: false,
           };
           const wp = WALLPAPERS.find((w) => w.id === preset.wallpaperId) ?? WALLPAPERS[0];
+          const isShowcase = mergedConfig.styleMode !== 'triple' && mergedConfig.styleMode !== 'compact';
+          const isClockAbove = !isShowcase && (mergedConfig.clockPosition ?? 'inside') === 'above';
           const isMatch =
+            currentConfig.styleMode === mergedConfig.styleMode &&
+            (currentConfig.clockPosition ?? 'inside') === (mergedConfig.clockPosition ?? 'inside') &&
+            currentConfig.fontId === mergedConfig.fontId &&
             currentConfig.bgColor.toLowerCase() === mergedConfig.bgColor.toLowerCase() &&
             currentConfig.accentColor.toLowerCase() ===
               mergedConfig.accentColor.toLowerCase() &&
@@ -62,7 +67,7 @@ export const PresetsView: React.FC<PresetsViewProps> = ({
               }`}
             >
               <div
-                className="relative flex min-h-[196px] items-center justify-center overflow-hidden p-3"
+                className="relative flex min-h-[214px] items-center justify-center overflow-hidden p-3"
                 style={{ background: wp.cssBg }}
               >
                 {wp.src && (
@@ -80,7 +85,7 @@ export const PresetsView: React.FC<PresetsViewProps> = ({
                     weather={weather}
                     batteryLevel={batteryLevel}
                     batteryCharging={batteryCharging}
-                    scale={0.78}
+                    scale={isShowcase ? 0.82 : isClockAbove ? 0.68 : 0.78}
                     interactive={false}
                   />
                 </div>
@@ -105,18 +110,25 @@ export const PresetsView: React.FC<PresetsViewProps> = ({
                 </div>
 
                 <p className="mt-3 text-xs text-slate-500">
-                  {mergedConfig.showSideCircles ? '3 círculos' : '1 círculo'} ·{' '}
-                  {mergedConfig.bgOpacity <= 4
-                    ? 'Totalmente transparente'
-                    : mergedConfig.bgOpacity <= 35
-                      ? `Transparente ${mergedConfig.bgOpacity}%`
-                      : `Opacidade ${mergedConfig.bgOpacity}%`}{' '}
-                  · Anel:{' '}
-                  {mergedConfig.ringMetric === 'seconds'
-                    ? 'minuto'
-                    : mergedConfig.ringMetric === 'battery'
-                      ? 'bateria'
-                      : 'dia'}
+                  {isShowcase
+                    ? 'Modelo realista animado · Hora grande'
+                    : (
+                      <>
+                        {isClockAbove ? 'Hora acima · ' : ''}
+                        {mergedConfig.showSideCircles ? '3 círculos' : '1 círculo'} ·{' '}
+                        {mergedConfig.bgOpacity <= 4
+                          ? 'Totalmente transparente'
+                          : mergedConfig.bgOpacity <= 35
+                            ? `Transparente ${mergedConfig.bgOpacity}%`
+                            : `Opacidade ${mergedConfig.bgOpacity}%`}{' '}
+                        · Anel:{' '}
+                        {mergedConfig.ringMetric === 'seconds'
+                          ? 'minuto'
+                          : mergedConfig.ringMetric === 'battery'
+                            ? 'bateria'
+                            : 'dia'}
+                      </>
+                    )}
                 </p>
               </div>
             </button>

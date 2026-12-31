@@ -1,0 +1,858 @@
+import React, { useId } from 'react';
+import { getFontClass } from '../data/presets';
+import { formatTemp } from '../hooks/useWeather';
+import { WeatherData, WidgetConfig } from '../types/widget';
+import { getBatteryZoneColor, ThermometerIcon } from './DynamicSideIcons';
+import { Icon3D } from './Icon3D';
+
+export interface ShowcaseWidgetProps {
+  config: WidgetConfig;
+  now: Date;
+  weather: WeatherData | null;
+  batteryLevel: number;
+  batteryCharging: boolean;
+  scale?: number;
+  interactive?: boolean;
+  onOpenLocation?: () => void;
+  onRefreshWeather?: () => void;
+}
+
+const WEEKDAYS_SHORT_PT = ['DOM', 'SEG', 'TER', 'QUA', 'QUI', 'SEX', 'SÁB'];
+const MONTHS_SHORT_PT = [
+  'JAN', 'FEV', 'MAR', 'ABR', 'MAI', 'JUN',
+  'JUL', 'AGO', 'SET', 'OUT', 'NOV', 'DEZ',
+];
+
+function lerp(a: number, b: number, t: number): number {
+  return a + (b - a) * t;
+}
+
+function heatColor(t: number): string {
+  const c = Math.max(0, Math.min(1, t));
+  if (c < 0.35) {
+    const k = c / 0.35;
+    return `rgb(${Math.round(lerp(56, 74, k))}, ${Math.round(lerp(189, 222, k))}, ${Math.round(lerp(248, 222, k))})`;
+  }
+  if (c < 0.68) {
+    const k = (c - 0.35) / 0.33;
+    return `rgb(${Math.round(lerp(74, 250, k))}, ${Math.round(lerp(222, 204, k))}, ${Math.round(lerp(222, 92, k))})`;
+  }
+  const k = (c - 0.68) / 0.32;
+  return `rgb(${Math.round(lerp(250, 249, k))}, ${Math.round(lerp(204, 115, k))}, ${Math.round(lerp(92, 68, k))})`;
+}
+
+function describeArc(
+  cx: number,
+  cy: number,
+  r: number,
+  startDeg: number,
+  endDeg: number
+): string {
+  const toRad = (deg: number) => (deg * Math.PI) / 180;
+  const x1 = cx + r * Math.cos(toRad(startDeg));
+  const y1 = cy + r * Math.sin(toRad(startDeg));
+  const x2 = cx + r * Math.cos(toRad(endDeg));
+  const y2 = cy + r * Math.sin(toRad(endDeg));
+  const sweep = endDeg - startDeg;
+  const largeArc = Math.abs(sweep) > 180 ? 1 : 0;
+  const sweepFlag = sweep >= 0 ? 1 : 0;
+  return `M ${x1.toFixed(2)} ${y1.toFixed(2)} A ${r.toFixed(2)} ${r.toFixed(2)} 0 ${largeArc} ${sweepFlag} ${x2.toFixed(2)} ${y2.toFixed(2)}`;
+}
+
+function tempSeries(count: number, minT: number, curT: number, maxT: number): number[] {
+  const span = Math.max(2, maxT - minT);
+  const curNorm = Math.max(0.18, Math.min(0.86, (curT - minT) / span));
+  return Array.from({ length: count }, (_, i) => {
+    const t = i / (count - 1);
+    const rise = 0.14 + 0.72 * Math.pow(t, 1.15);
+    const wave =
+      Math.sin(t * Math.PI * 3.1 - 0.9) * 0.08 +
+      Math.cos(t * Math.PI * 5.2 + 0.3) * 0.035;
+    const blend = Math.abs(t - 0.48) < 0.2 ? (1 - Math.abs(t - 0.48) / 0.2) * 0.28 : 0;
+    return Math.max(0.06, Math.min(0.98, rise * (1 - blend) + curNorm * blend + wave));
+  });
+}
+
+function smoothPath(pts: { x: number; y: number }[]): string {
+  if (pts.length === 0) return '';
+  let d = `M ${pts[0].x.toFixed(1)} ${pts[0].y.toFixed(1)}`;
+  for (let i = 1; i < pts.length; i++) {
+    const prev = pts[i - 1];
+    const curr = pts[i];
+    const midX = (prev.x + curr.x) / 2;
+    d += ` C ${midX.toFixed(1)} ${prev.y.toFixed(1)}, ${midX.toFixed(1)} ${curr.y.toFixed(1)}, ${curr.x.toFixed(1)} ${curr.y.toFixed(1)}`;
+  }
+  return d;
+}
+
+export const ShowcaseWidget: React.FC<ShowcaseWidgetProps> = React.memo(({
+  config,
+  now,
+  weather,
+  batteryLevel,
+  batteryCharging,
+  scale = 1,
+  interactive = true,
+  onOpenLocation,
+  onRefreshWeather,
+}) => {
+  const uid = useId().replace(/:/g, '');
+  const rawHours = now.getHours();
+  const displayHours = config.use24Hour
+    ? rawHours.toString()
+    : (rawHours % 12 || 12).toString();
+  const minutes = now.getMinutes().toString().padStart(2, '0');
+  const secondsNum = now.getSeconds();
+  const seconds = secondsNum.toString().padStart(2, '0');
+  const colonVisible = !config.blinkColon || secondsNum % 2 === 0;
+  const dateLabel = `${WEEKDAYS_SHORT_PT[now.getDay()]}. ${now.getDate()} ${MONTHS_SHORT_PT[now.getMonth()]}.`;
+
+  const clampedBatt = Math.max(0, Math.min(100, Math.round(batteryLevel)));
+  const battZone = getBatteryZoneColor(clampedBatt);
+  const battFrac = clampedBatt / 100;
+
+  const minC = weather?.minTemp ?? 24;
+  const curC = weather?.temp ?? 28;
+  const maxC = weather?.maxTemp ?? 30;
+  const midC = Math.round((minC + maxC) / 2);
+  const tempText = weather ? formatTemp(curC, config.tempUnit) : '28°';
+  const maxText = weather ? formatTemp(maxC, config.tempUnit) : '30°';
+  const minText = weather ? formatTemp(minC, config.tempUnit) : '24°';
+  const midText = weather ? formatTemp(midC, config.tempUnit) : '26°';
+  const cityLabel = weather?.cityName || config.city.name;
+
+  const tempFrac = Math.max(0.05, Math.min(0.95, (curC - minC) / Math.max(1, maxC - minC)));
+
+  const sizeMultiplier =
+    config.widgetSize === 'small' ? 0.78 : config.widgetSize === 'large' ? 1.06 : 0.94;
+  const finalScale = scale * sizeMultiplier;
+  const fontClass = getFontClass(config.fontId);
+  const digitWeight = config.thinDigits ? 'font-light' : 'font-normal';
+  const clockScaleBoost = Math.max(0.82, Math.min(1.45, (config.clockScale ?? 100) / 100));
+  const cityFontFactor = Math.max(0.85, Math.min(1.6, (config.cityFontScale ?? 100) / 100));
+  const animOn = config.animIcons3d || config.animWeatherFx || config.animRing;
+
+  const baseW = 368;
+  const baseH = 216;
+  const glassOpacity = Math.max(0.06, Math.min(0.82, (config.bgOpacity ?? 26) / 100));
+
+  const renderClock = (fontSizePx: number, extraStyle?: React.CSSProperties) => (
+    <div
+      className={`${fontClass} ${digitWeight} flex items-baseline leading-none tracking-[-0.03em] tabular-nums select-none whitespace-nowrap`}
+      style={{
+        fontSize: `${Math.round(fontSizePx)}px`,
+        color: config.textColor || '#F8FAFC',
+        textShadow: '0 2px 14px rgba(0, 0, 0, 0.55)',
+        ...extraStyle,
+      }}
+    >
+      <span>{displayHours}</span>
+      <span style={{ opacity: colonVisible ? 0.94 : 0.2 }} className="mx-[0.025em]">
+        :
+      </span>
+      <span>{minutes}</span>
+      {config.showSeconds && (
+        <span className="ml-[0.08em] opacity-75" style={{ fontSize: '0.4em' }}>
+          {seconds}
+        </span>
+      )}
+    </div>
+  );
+
+  const renderWeatherPill = (size = 30, textPx = 13.5, stackVertical = false) => {
+    const content = (
+      <div
+        className={`flex ${
+          stackVertical ? 'flex-col items-center gap-0.5' : 'flex-row items-center gap-2'
+        }`}
+      >
+        {config.showIcons3d && (
+          <Icon3D name="weather" size={size} animate={config.animIcons3d} />
+        )}
+        <span
+          className="font-medium tracking-tight whitespace-nowrap"
+          style={{
+            fontSize: `${Math.round(textPx * cityFontFactor)}px`,
+            color: config.textColor || '#F8FAFC',
+            textShadow: '0 1px 8px rgba(0, 0, 0, 0.72)',
+          }}
+        >
+          {cityLabel} | {tempText}
+        </span>
+      </div>
+    );
+    if (!interactive) return content;
+    return (
+      <button
+        type="button"
+        onClick={onRefreshWeather ?? onOpenLocation}
+        className="cursor-pointer transition-opacity hover:opacity-100 opacity-95"
+      >
+        {content}
+      </button>
+    );
+  };
+
+  // Frosted glass card shell shared by matrix, waves, candles
+  const renderGlassCard = (children: React.ReactNode, accentEdges = true) => (
+    <div
+      className="relative h-full w-full overflow-hidden rounded-[22px]"
+      style={{
+        background: `linear-gradient(145deg, rgba(160, 185, 210, ${(glassOpacity * 0.36).toFixed(2)}) 0%, rgba(16, 22, 32, ${Math.min(0.76, glassOpacity * 0.92).toFixed(2)}) 58%, rgba(22, 26, 36, ${Math.min(0.78, glassOpacity * 0.95).toFixed(2)}) 100%)`,
+        border: '1px solid rgba(255, 255, 255, 0.22)',
+        boxShadow: '0 14px 36px rgba(0, 0, 0, 0.45), inset 0 1px 0 rgba(255, 255, 255, 0.24)',
+        backdropFilter: 'blur(12px)',
+      }}
+    >
+      {accentEdges && (
+        <>
+          <div
+            className="pointer-events-none absolute -left-8 -top-8 h-24 w-44 rounded-full blur-2xl"
+            style={{ background: 'rgba(56, 189, 248, 0.26)' }}
+          />
+          <div
+            className="pointer-events-none absolute -bottom-10 right-2 h-24 w-44 rounded-full blur-2xl"
+            style={{ background: 'rgba(251, 191, 36, 0.24)' }}
+          />
+        </>
+      )}
+      {children}
+    </div>
+  );
+
+  let body: React.ReactNode;
+
+  if (config.styleMode === 'gauges') {
+    const tempDeg = 228 - tempFrac * 150;
+    const battDeg = -48 + battFrac * 150;
+    const secSweep = (secondsNum / 60) * 360;
+    const tColor = heatColor(tempFrac);
+    const bColor = clampedBatt <= 25 ? '#F87171' : clampedBatt <= 60 ? '#FACC15' : '#34D399';
+    body = (
+      <div className="relative h-full w-full">
+        <svg className="h-full w-full overflow-visible" viewBox="0 0 368 216">
+          <defs>
+            <linearGradient id={`tg-${uid}`} x1="0" y1="1" x2="0" y2="0">
+              <stop offset="0%" stopColor="#38BDF8" />
+              <stop offset="55%" stopColor="#FDE68A" />
+              <stop offset="100%" stopColor="#FB7185" />
+            </linearGradient>
+            <linearGradient id={`bg-${uid}`} x1="0" y1="0" x2="0" y2="1">
+              <stop offset="0%" stopColor="#FDE047" />
+              <stop offset="65%" stopColor="#F59E0B" />
+              <stop offset="100%" stopColor="#22C55E" />
+            </linearGradient>
+            <radialGradient id={`gc-${uid}`} cx="50%" cy="28%" r="72%">
+              <stop offset="0%" stopColor="rgba(160,175,195,0.28)" />
+              <stop offset="65%" stopColor="rgba(26,31,40,0.68)" />
+              <stop offset="100%" stopColor="rgba(12,15,22,0.82)" />
+            </radialGradient>
+            <mask id={`gm-${uid}`}>
+              <rect x="0" y="0" width="368" height="216" fill="white" />
+              <circle cx="184" cy="96" r="72" fill="black" />
+            </mask>
+          </defs>
+
+          <g mask={`url(#gm-${uid})`}>
+            {/* Left Temperature Gauge Dial */}
+            <circle cx="76" cy="96" r="68" fill={`url(#gc-${uid})`} stroke="rgba(255,255,255,0.22)" strokeWidth="1.3" />
+            <path d={describeArc(76, 96, 56, 112, 248)} fill="none" stroke={`url(#tg-${uid})`} strokeWidth="4.2" strokeLinecap="round" opacity="0.28" />
+            <path d={describeArc(76, 96, 56, 112, 112 + tempFrac * 136)} fill="none" stroke={`url(#tg-${uid})`} strokeWidth="4.4" strokeLinecap="round" />
+            {Array.from({ length: 24 }, (_, i) => {
+              const a = ((112 + (i / 23) * 136) * Math.PI) / 180;
+              const major = i % 6 === 0;
+              const r1 = major ? 45 : 49;
+              const r2 = 53;
+              return (
+                <line
+                  key={i}
+                  x1={76 + r1 * Math.cos(a)}
+                  y1={96 + r1 * Math.sin(a)}
+                  x2={76 + r2 * Math.cos(a)}
+                  y2={96 + r2 * Math.sin(a)}
+                  stroke="rgba(255,255,255,0.5)"
+                  strokeWidth={major ? 1.4 : 0.7}
+                />
+              );
+            })}
+            <text x="63" y="49" fill="#FCA5A5" fontSize="10" fontWeight="600" textAnchor="middle">{maxText} ▲</text>
+            <text x="48" y="99" fill="#E2E8F0" fontSize="9.5" textAnchor="middle">{midText}</text>
+            <text x="62" y="143" fill="#7DD3FC" fontSize="10" fontWeight="500" textAnchor="middle">{minText}</text>
+            <g className={animOn ? 'anim-needle-breathe' : ''} style={{ transformOrigin: '76px 96px' }}>
+              <g transform={`rotate(${tempDeg - 90} 76 96)`}>
+                <line x1="76" y1="96" x2="76" y2="46" stroke={tColor} strokeWidth="3.2" strokeLinecap="round" />
+                <line x1="76" y1="96" x2="76" y2="46" stroke="#FFFFFF" strokeWidth="1.1" strokeLinecap="round" opacity="0.8" />
+              </g>
+            </g>
+            <circle cx="76" cy="96" r="7" fill={tColor} opacity="0.32" className={animOn ? 'anim-gauge-pulse' : ''} />
+            <circle cx="76" cy="96" r="4" fill="#FFFFFF" stroke={tColor} strokeWidth="2" />
+
+            {/* Right Battery Gauge Dial */}
+            <circle cx="292" cy="96" r="68" fill={`url(#gc-${uid})`} stroke="rgba(255,255,255,0.22)" strokeWidth="1.3" />
+            <path d={describeArc(292, 96, 56, -68, 68)} fill="none" stroke={`url(#bg-${uid})`} strokeWidth="4.2" strokeLinecap="round" opacity="0.25" />
+            <path d={describeArc(292, 96, 56, -68, -68 + battFrac * 136)} fill="none" stroke={bColor} strokeWidth="4.4" strokeLinecap="round" />
+            {Array.from({ length: 24 }, (_, i) => {
+              const a = ((-68 + (i / 23) * 136) * Math.PI) / 180;
+              const major = i % 6 === 0;
+              const r1 = major ? 45 : 49;
+              const r2 = 53;
+              return (
+                <line
+                  key={i}
+                  x1={292 + r1 * Math.cos(a)}
+                  y1={96 + r1 * Math.sin(a)}
+                  x2={292 + r2 * Math.cos(a)}
+                  y2={96 + r2 * Math.sin(a)}
+                  stroke="rgba(255,255,255,0.5)"
+                  strokeWidth={major ? 1.4 : 0.7}
+                />
+              );
+            })}
+            <text x="303" y="48" fill="#E2E8F0" fontSize="9" textAnchor="middle">0%</text>
+            <text x="322" y="99" fill="#E2E8F0" fontSize="9" textAnchor="middle">50%</text>
+            <text x="302" y="143" fill="#E2E8F0" fontSize="9" textAnchor="middle">100%</text>
+            <text x="292" y="81" fill="#FDE047" fontSize="14.5" fontWeight="600" textAnchor="middle">{clampedBatt}%{batteryCharging ? '⚡' : ''}</text>
+            <g className={animOn ? 'anim-needle-breathe' : ''} style={{ transformOrigin: '292px 96px', animationDelay: '-1.2s' }}>
+              <g transform={`rotate(${battDeg + 90} 292 96)`}>
+                <line x1="292" y1="96" x2="292" y2="46" stroke={bColor} strokeWidth="3.2" strokeLinecap="round" />
+                <line x1="292" y1="96" x2="292" y2="46" stroke="#FFFFFF" strokeWidth="1.1" strokeLinecap="round" opacity="0.85" />
+              </g>
+            </g>
+            <circle cx="292" cy="96" r="7" fill={bColor} opacity="0.32" className={animOn ? 'anim-gauge-pulse' : ''} />
+            <circle cx="292" cy="96" r="4" fill="#FFFFFF" stroke={bColor} strokeWidth="2" />
+          </g>
+
+          {/* Center Analog-Digital Chronometer Ring */}
+          <circle cx="184" cy="96" r="72" fill={`url(#gc-${uid})`} stroke="rgba(255,255,255,0.45)" strokeWidth="1.8" />
+          <path d={describeArc(184, 96, 67.5, -90, -90 + secSweep)} fill="none" stroke={config.accentColor} strokeWidth="2.8" strokeLinecap="round" />
+          {Array.from({ length: 48 }, (_, i) => {
+            const a = ((i / 48) * 360 * Math.PI) / 180;
+            const major = i % 12 === 0;
+            const r1 = major ? 58 : 62;
+            const r2 = 66;
+            return (
+              <line
+                key={i}
+                x1={184 + r1 * Math.cos(a)}
+                y1={96 + r1 * Math.sin(a)}
+                x2={184 + r2 * Math.cos(a)}
+                y2={96 + r2 * Math.sin(a)}
+                stroke={major ? 'rgba(255,255,255,0.85)' : 'rgba(255,255,255,0.34)'}
+                strokeWidth={major ? 1.8 : 0.8}
+              />
+            );
+          })}
+        </svg>
+
+        <div className="pointer-events-none absolute left-1/2 top-[94px] -translate-x-1/2 -translate-y-1/2 flex flex-col items-center">
+          {renderClock(Math.min(54, 44 * clockScaleBoost), { fontWeight: 500 })}
+          {config.showDate && (
+            <span className="mt-1.5 text-[10.5px] font-medium tracking-[0.09em] text-slate-200/90">
+              {dateLabel}
+            </span>
+          )}
+        </div>
+
+        <div className="absolute bottom-1 left-1/2 -translate-x-1/2 flex items-center justify-center">
+          {renderWeatherPill(28, 14.5, false)}
+        </div>
+      </div>
+    );
+  } else if (config.styleMode === 'matrix') {
+    const cols = 30;
+    const rows = 9;
+    const vals = tempSeries(cols, minC, curC, maxC);
+    const minIdx = vals.indexOf(Math.min(...vals));
+    const maxIdx = vals.indexOf(Math.max(...vals));
+    const midIdx = Math.round(cols * 0.48);
+    body = renderGlassCard(
+      <div className="relative z-10 flex h-full w-full p-4 gap-3">
+        <div className="flex flex-1 flex-col justify-between min-w-0">
+          <div className="flex items-start justify-between gap-2">
+            <div>
+              {renderClock(Math.min(62, 52 * clockScaleBoost), { fontWeight: 500, letterSpacing: '-0.03em' })}
+              {config.showDate && (
+                <div className="mt-1 text-[11px] font-medium tracking-[0.08em] text-slate-200/90">
+                  {dateLabel}
+                </div>
+              )}
+            </div>
+            <div className="pt-0.5">{renderWeatherPill(40, 12.5, true)}</div>
+          </div>
+
+          <div className="relative flex-1 pt-2">
+            <svg className="h-full w-full overflow-visible" viewBox="0 0 280 98">
+              <text x="2" y="22" fill="rgba(226,232,240,0.55)" fontSize="8">{maxText}</text>
+              <text x="2" y="54" fill="rgba(226,232,240,0.55)" fontSize="8">{midText}</text>
+              <text x="2" y="86" fill="rgba(226,232,240,0.55)" fontSize="8">{minText}</text>
+              {Array.from({ length: cols }, (_, c) => {
+                const filled = Math.max(1, Math.round(vals[c] * rows));
+                const colColor = heatColor(c / (cols - 1));
+                return Array.from({ length: rows }, (_, r) => {
+                  const active = r < filled;
+                  const x = 22 + c * 8.5;
+                  const y = 84 - r * 7.8;
+                  return (
+                    <rect
+                      key={`${c}-${r}`}
+                      x={x}
+                      y={y}
+                      width="6.2"
+                      height="5.6"
+                      rx="1.2"
+                      fill={active ? colColor : 'rgba(255,255,255,0.06)'}
+                      opacity={active ? 0.35 + (r / rows) * 0.65 : 1}
+                    />
+                  );
+                });
+              })}
+              {[
+                { idx: minIdx, label: `${minText} ▼`, color: '#38BDF8' },
+                { idx: midIdx, label: tempText, color: '#FDE047' },
+                { idx: maxIdx, label: `${maxText} ▲`, color: '#FB923C' },
+              ].map((m) => {
+                const px = 25 + m.idx * 8.5;
+                const py = 86 - Math.round(vals[m.idx] * rows) * 7.8;
+                return (
+                  <g key={m.label}>
+                    <circle cx={px} cy={py} r="4.8" fill={m.color} opacity="0.32" className={animOn ? 'anim-gauge-pulse' : ''} />
+                    <circle cx={px} cy={py} r="2.6" fill="#FFFFFF" stroke={m.color} strokeWidth="1.5" />
+                    <text x={px} y={Math.max(10, py - 9)} fill={m.color} fontSize="10" fontWeight="600" textAnchor="middle">
+                      {m.label}
+                    </text>
+                  </g>
+                );
+              })}
+            </svg>
+          </div>
+        </div>
+
+        {/* Right glowing vertical battery capsule */}
+        <div className="flex w-10 shrink-0 flex-col items-center justify-between border-l border-white/15 pl-3">
+          <div className="text-[11px] font-semibold tabular-nums text-slate-100">
+            {clampedBatt}%
+          </div>
+          <div className="relative h-32 w-3.5 overflow-hidden rounded-full border border-white/25 bg-black/35 p-0.5">
+            <div
+              className={`absolute bottom-0.5 left-0.5 right-0.5 rounded-full ${animOn ? 'anim-batt-liquid' : ''}`}
+              style={{
+                height: `calc(${Math.max(8, clampedBatt)}% - 4px)`,
+                background: `linear-gradient(180deg, ${battZone.main} 0%, #F59E0B 65%, #EF4444 100%)`,
+                boxShadow: `0 0 12px ${battZone.main}`,
+              }}
+            />
+          </div>
+          <div className="text-[9px] text-slate-300/80">{batteryCharging ? '⚡' : 'BAT'}</div>
+        </div>
+      </div>
+    );
+  } else if (config.styleMode === 'waves') {
+    const pts = tempSeries(18, minC, curC, maxC);
+    const makeWave = (offsetY: number, amp: number) =>
+      pts.map((v, i) => ({ x: 50 + (i / (pts.length - 1)) * 224, y: 84 - v * amp + offsetY }));
+    const w1 = makeWave(-8, 48);
+    const w2 = makeWave(4, 38);
+    const w3 = makeWave(14, 28);
+    const d1 = smoothPath(w1);
+    const d2 = smoothPath(w2);
+    const d3 = smoothPath(w3);
+    const segs = 22;
+    const filledSegs = Math.round(battFrac * segs);
+    body = renderGlassCard(
+      <div className="relative z-10 flex h-full w-full p-4 gap-3">
+        <div className="flex flex-1 flex-col justify-between min-w-0">
+          <div className="flex items-start justify-between gap-2">
+            <div>
+              {renderClock(Math.min(62, 52 * clockScaleBoost), { fontWeight: 400 })}
+              {config.showDate && (
+                <div className="mt-1 text-[11px] font-medium tracking-[0.08em] text-slate-200/90">
+                  {dateLabel}
+                </div>
+              )}
+            </div>
+            <div className="pt-0.5">{renderWeatherPill(40, 12.5, true)}</div>
+          </div>
+
+          <div className="relative flex items-end gap-2 pt-2">
+            <div className="flex flex-col items-center gap-1 pb-2 shrink-0">
+              {config.showIcons3d && (
+                <ThermometerIcon tempC={curC} height={34} animate={config.animIcons3d} />
+              )}
+              <div className="text-[10px] font-semibold leading-tight text-amber-300">{maxText} ▲</div>
+              <div className="text-[10px] font-medium leading-tight text-sky-300">{minText} ▼</div>
+            </div>
+            <svg className={`h-[94px] flex-1 overflow-visible ${animOn ? 'anim-wave-drift' : ''}`} viewBox="48 16 232 82">
+              <defs>
+                <linearGradient id={`wg1-${uid}`} x1="0" y1="0" x2="1" y2="0">
+                  <stop offset="0%" stopColor="#FB7185" />
+                  <stop offset="55%" stopColor="#F59E0B" />
+                  <stop offset="100%" stopColor="#FDE047" />
+                </linearGradient>
+                <linearGradient id={`wf1-${uid}`} x1="0" y1="0" x2="0" y2="1">
+                  <stop offset="0%" stopColor="rgba(251,146,60,0.34)" />
+                  <stop offset="100%" stopColor="rgba(251,146,60,0)" />
+                </linearGradient>
+                <linearGradient id={`wf2-${uid}`} x1="0" y1="0" x2="0" y2="1">
+                  <stop offset="0%" stopColor="rgba(52,211,153,0.28)" />
+                  <stop offset="100%" stopColor="rgba(52,211,153,0)" />
+                </linearGradient>
+                <linearGradient id={`wf3-${uid}`} x1="0" y1="0" x2="0" y2="1">
+                  <stop offset="0%" stopColor="rgba(56,189,248,0.32)" />
+                  <stop offset="100%" stopColor="rgba(56,189,248,0)" />
+                </linearGradient>
+              </defs>
+              <line x1="50" y1="32" x2="274" y2="32" stroke="rgba(255,255,255,0.08)" />
+              <line x1="50" y1="58" x2="274" y2="58" stroke="rgba(255,255,255,0.08)" />
+              <line x1="50" y1="84" x2="274" y2="84" stroke="rgba(255,255,255,0.1)" />
+
+              <path d={`${d1} L 274 96 L 50 96 Z`} fill={`url(#wf1-${uid})`} />
+              <path d={d1} fill="none" stroke={`url(#wg1-${uid})`} strokeWidth="2.6" strokeLinecap="round" />
+
+              <path d={`${d2} L 274 96 L 50 96 Z`} fill={`url(#wf2-${uid})`} />
+              <path d={d2} fill="none" stroke="#34D399" strokeWidth="2.1" strokeLinecap="round" opacity="0.9" />
+
+              <path d={`${d3} L 274 96 L 50 96 Z`} fill={`url(#wf3-${uid})`} />
+              <path d={d3} fill="none" stroke="#38BDF8" strokeWidth="2.1" strokeLinecap="round" />
+
+              <circle cx={w1[w1.length - 3].x} cy={w1[w1.length - 3].y} r="3.4" fill="#FDE047" />
+              <text x={w1[w1.length - 3].x} y={w1[w1.length - 3].y - 8} fill="#FDBA74" fontSize="9.5" fontWeight="600" textAnchor="middle">{maxText} ▲</text>
+              <circle cx={w3[2].x} cy={w3[2].y} r="3.2" fill="#38BDF8" />
+              <text x={w3[2].x} y={w3[2].y + 13} fill="#7DD3FC" fontSize="9.5" fontWeight="500" textAnchor="middle">{minText} ▼</text>
+            </svg>
+          </div>
+        </div>
+
+        {/* Right vertical segmented LED battery bar */}
+        <div className="flex w-9 shrink-0 flex-col items-center justify-between pl-1">
+          <div className="text-[10.5px] font-semibold tabular-nums text-slate-100">{clampedBatt}%</div>
+          <div className="flex h-[138px] w-5 flex-col-reverse gap-[2.5px] rounded-md border border-white/20 bg-black/30 p-1">
+            {Array.from({ length: segs }, (_, i) => {
+              const on = i < filledSegs;
+              const segCol = i < 7 ? '#F97316' : i < 14 ? '#FACC15' : '#34D399';
+              return (
+                <div
+                  key={i}
+                  className="flex-1 rounded-[1px]"
+                  style={{
+                    backgroundColor: on ? segCol : 'rgba(255,255,255,0.1)',
+                    boxShadow: on && i === filledSegs - 1 ? `0 0 8px ${segCol}` : undefined,
+                  }}
+                />
+              );
+            })}
+          </div>
+        </div>
+      </div>
+    );
+  } else if (config.styleMode === 'radar') {
+    const wavePts = Array.from({ length: 64 }, (_, i) => {
+      const a = (i / 64) * Math.PI * 2;
+      const rad = 52 + Math.sin(a * 5 + 0.5) * 6 + Math.cos(a * 8) * 3.5;
+      return `${(184 + rad * Math.cos(a)).toFixed(1)},${(108 + rad * Math.sin(a)).toFixed(1)}`;
+    }).join(' ');
+    const segs = 16;
+    const filledSegs = Math.round(battFrac * segs);
+    body = (
+      <div className="relative h-full w-full">
+        <svg className="h-full w-full overflow-visible" viewBox="0 0 368 216">
+          <defs>
+            <linearGradient id={`rg-${uid}`} x1="0" y1="0" x2="1" y2="1">
+              <stop offset="0%" stopColor="#38BDF8" />
+              <stop offset="55%" stopColor="#5EEAD4" />
+              <stop offset="100%" stopColor="#F59E0B" />
+            </linearGradient>
+            <linearGradient id={`rt-${uid}`} x1="0" y1="1" x2="0" y2="0">
+              <stop offset="0%" stopColor="#38BDF8" />
+              <stop offset="55%" stopColor="#FBBF24" />
+              <stop offset="100%" stopColor="#FB7185" />
+            </linearGradient>
+          </defs>
+
+          {/* Left curved vertical thermal arc */}
+          <path d={describeArc(152, 108, 108, 152, 208)} fill="none" stroke={`url(#rt-${uid})`} strokeWidth="5.5" strokeLinecap="round" opacity="0.28" />
+          <path d={describeArc(152, 108, 108, 208 - tempFrac * 56, 208)} fill="none" stroke={`url(#rt-${uid})`} strokeWidth="5.5" strokeLinecap="round" />
+          <text x="64" y="47" fill="#FCA5A5" fontSize="11" fontWeight="600" textAnchor="middle">{maxText} ▲</text>
+          <text x="64" y="177" fill="#7DD3FC" fontSize="11" fontWeight="600" textAnchor="middle">{minText} ▼</text>
+
+          {/* Center Orbital HUD Dial */}
+          <circle cx="184" cy="108" r="82" fill="rgba(12,18,28,0.45)" stroke={`url(#rg-${uid})`} strokeWidth="2.2" />
+          <circle cx="184" cy="108" r="72" fill="none" stroke="rgba(255,255,255,0.22)" strokeWidth="1" />
+          <circle cx="184" cy="108" r="42" fill="none" stroke="rgba(56,189,248,0.25)" strokeWidth="0.9" strokeDasharray="3 3" />
+          <polygon points={wavePts} fill="rgba(56,189,248,0.08)" stroke={`url(#rg-${uid})`} strokeWidth="1.9" />
+          {Array.from({ length: 60 }, (_, i) => {
+            const a = ((i / 60) * 360 * Math.PI) / 180;
+            const major = i % 5 === 0;
+            const r1 = major ? 74 : 77;
+            const r2 = 81;
+            return (
+              <line
+                key={i}
+                x1={184 + r1 * Math.cos(a)}
+                y1={108 + r1 * Math.sin(a)}
+                x2={184 + r2 * Math.cos(a)}
+                y2={108 + r2 * Math.sin(a)}
+                stroke={major ? 'rgba(253,224,71,0.75)' : 'rgba(255,255,255,0.28)'}
+                strokeWidth={major ? 1.2 : 0.7}
+              />
+            );
+          })}
+          {/* Rotating radar sweep beam */}
+          <g className={animOn ? 'anim-radar-sweep' : ''} style={{ transformOrigin: '184px 108px' }}>
+            <path d="M 184 108 L 184 30 A 78 78 0 0 1 242 56 Z" fill="rgba(253, 224, 71, 0.2)" />
+            <line x1="184" y1="108" x2="242" y2="56" stroke="#FDE047" strokeWidth="1.8" opacity="0.9" />
+            <circle cx="242" cy="56" r="3.6" fill="#FDE047" />
+          </g>
+        </svg>
+
+        {/* Left thermometer icon */}
+        {config.showIcons3d && (
+          <div className="absolute left-3 top-1/2 -translate-y-1/2">
+            <ThermometerIcon tempC={curC} height={36} animate={config.animIcons3d} />
+          </div>
+        )}
+
+        {/* Center GIANT clock */}
+        <div className="pointer-events-none absolute left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2 flex flex-col items-center">
+          {renderClock(Math.min(58, 46 * clockScaleBoost), {
+            fontWeight: 600,
+            textShadow: '0 0 18px rgba(56,189,248,0.55), 0 2px 10px rgba(0,0,0,0.7)',
+          })}
+          {config.showDate && (
+            <span className="mt-1.5 text-[10.5px] font-medium tracking-[0.09em] text-slate-200/95">
+              {dateLabel}
+            </span>
+          )}
+        </div>
+
+        {/* Right vertical LED battery + 3D weather */}
+        <div className="absolute right-2 top-3 bottom-3 flex w-[78px] flex-col items-center justify-between">
+          <div className="flex flex-col items-center gap-1">
+            <span className="text-[11px] font-semibold text-amber-300 tabular-nums">{clampedBatt}%</span>
+            <div className="flex h-[84px] w-6 flex-col-reverse gap-[2px] rounded border border-amber-300/35 bg-black/45 p-1">
+              {Array.from({ length: segs }, (_, i) => (
+                <div
+                  key={i}
+                  className="flex-1 rounded-[1px]"
+                  style={{
+                    backgroundColor:
+                      i < filledSegs
+                        ? i < 5
+                          ? '#F97316'
+                          : i < 11
+                            ? '#FACC15'
+                            : '#34D399'
+                        : 'rgba(255,255,255,0.08)',
+                  }}
+                />
+              ))}
+            </div>
+          </div>
+          {renderWeatherPill(38, 10.5, true)}
+        </div>
+      </div>
+    );
+  } else if (config.styleMode === 'mesh') {
+    body = (
+      <div className="relative h-full w-full">
+        <svg className="h-full w-full overflow-visible" viewBox="0 0 368 216">
+          <defs>
+            <linearGradient id={`mt-${uid}`} x1="0" y1="1" x2="0" y2="0">
+              <stop offset="0%" stopColor="#38BDF8" />
+              <stop offset="55%" stopColor="#FDE047" />
+              <stop offset="100%" stopColor="#FB7185" />
+            </linearGradient>
+            <linearGradient id={`mm-${uid}`} x1="0" y1="0" x2="1" y2="0">
+              <stop offset="0%" stopColor="#38BDF8" />
+              <stop offset="50%" stopColor="#7DD3FC" />
+              <stop offset="100%" stopColor="#FBBF24" />
+            </linearGradient>
+          </defs>
+
+          {/* Left curved glowing thermal arc */}
+          <path d={describeArc(166, 102, 118, 152, 208)} fill="none" stroke={`url(#mt-${uid})`} strokeWidth="7" strokeLinecap="round" opacity="0.25" />
+          <path d={describeArc(166, 102, 118, 208 - tempFrac * 56, 208)} fill="none" stroke={`url(#mt-${uid})`} strokeWidth="6.5" strokeLinecap="round" />
+          <text x="86" y="88" fill="#FCA5A5" fontSize="11.5" fontWeight="600">{maxText} ▲</text>
+          <text x="86" y="108" fill="#7DD3FC" fontSize="11.5" fontWeight="600">{minText} ▼</text>
+
+          {/* 3D wireframe undulating mesh wave along bottom */}
+          <g className={animOn ? 'anim-wave-drift' : ''}>
+            {Array.from({ length: 7 }, (_, row) => {
+              const yBase = 166 + row * 4.5;
+              const amp = 14 - row * 1.1;
+              const pts = Array.from({ length: 24 }, (_, c) => {
+                const t = c / 23;
+                const x = 44 + t * 238;
+                const y =
+                  yBase -
+                  Math.sin(t * Math.PI * 2.1 - 0.5) * amp -
+                  t * 16 +
+                  Math.cos(t * Math.PI * 4 + row * 0.4) * 3.5;
+                return { x, y };
+              });
+              return (
+                <path
+                  key={row}
+                  d={smoothPath(pts)}
+                  fill="none"
+                  stroke={`url(#mm-${uid})`}
+                  strokeWidth={row === 0 ? 2.1 : 0.9}
+                  opacity={row === 0 ? 0.95 : 0.35 + (7 - row) * 0.06}
+                />
+              );
+            })}
+            <circle cx="96" cy="176" r="4.2" fill="#38BDF8" />
+            <text x="96" y="156" fill="#7DD3FC" fontSize="11" fontWeight="600" textAnchor="middle">{minText} ▼</text>
+            <circle cx="242" cy="144" r="4.5" fill="#FDE047" />
+            <text x="242" y="128" fill="#FDBA74" fontSize="11" fontWeight="600" textAnchor="middle">{maxText} ▲</text>
+          </g>
+        </svg>
+
+        {/* Left thermometer icon */}
+        {config.showIcons3d && (
+          <div className="absolute left-3 top-[66px]">
+            <ThermometerIcon tempC={curC} height={36} animate={config.animIcons3d} />
+          </div>
+        )}
+
+        {/* Center GIANT glass/chrome clock + pill date badge */}
+        <div className="pointer-events-none absolute left-1/2 top-[30px] -translate-x-1/2 flex flex-col items-center">
+          {renderClock(Math.min(72, 62 * clockScaleBoost), {
+            fontWeight: 600,
+            backgroundImage: 'linear-gradient(180deg, #FFFFFF 0%, #BAE6FD 48%, #E2E8F0 72%, #94A3B8 100%)',
+            WebkitBackgroundClip: 'text',
+            WebkitTextFillColor: 'transparent',
+            filter: 'drop-shadow(0 0 12px rgba(125,211,252,0.45))',
+          })}
+          {config.showDate && (
+            <div className="mt-1.5 rounded-full border border-white/25 bg-slate-900/50 px-3.5 py-0.5 text-[10.5px] font-medium tracking-[0.09em] text-slate-100 shadow-md">
+              {dateLabel}
+            </div>
+          )}
+        </div>
+
+        {/* Right 3D liquid glass battery + weather */}
+        <div className="absolute right-3 top-[68px] flex items-center gap-2">
+          <span className="text-[13px] font-semibold tabular-nums text-amber-300">{clampedBatt}%</span>
+          <div className="relative h-14 w-8 overflow-hidden rounded-lg border border-amber-200/50 bg-black/35 p-0.5 shadow-[0_0_18px_rgba(251,191,36,0.28)]">
+            <div
+              className={`absolute bottom-0.5 left-0.5 right-0.5 rounded-[5px] ${animOn ? 'anim-batt-liquid' : ''}`}
+              style={{
+                height: `calc(${Math.max(10, clampedBatt)}% - 4px)`,
+                background: `linear-gradient(180deg, #FEF08A 0%, ${battZone.main} 70%, #F59E0B 100%)`,
+              }}
+            />
+          </div>
+        </div>
+        <div className="absolute bottom-2 right-2">
+          {renderWeatherPill(38, 12, true)}
+        </div>
+      </div>
+    );
+  } else {
+    // 'candles' — frosted glass candlestick thermal chart + dual LED battery bars
+    const count = 18;
+    const vals = tempSeries(count, minC, curC, maxC);
+    const linePts = vals.map((v, i) => ({ x: 16 + i * 14.5, y: 84 - v * 58 }));
+    const curveD = smoothPath(linePts);
+    const segs = 14;
+    const filledSegs = Math.round(battFrac * segs);
+    body = renderGlassCard(
+      <div className="relative z-10 flex h-full w-full p-4 gap-3">
+        <div className="flex flex-1 flex-col justify-between min-w-0">
+          <div className="flex items-start justify-between gap-2">
+            <div>
+              {renderClock(Math.min(62, 52 * clockScaleBoost), { fontWeight: 500 })}
+              {config.showDate && (
+                <div className="mt-1 text-[11px] font-medium tracking-[0.08em] text-slate-200/90">
+                  {dateLabel}
+                </div>
+              )}
+            </div>
+            <div className="pt-0.5">{renderWeatherPill(36, 12.5, false)}</div>
+          </div>
+
+          <div className="relative flex-1 pt-2">
+            <svg className="h-full w-full overflow-visible" viewBox="0 10 278 86">
+              <defs>
+                <linearGradient id={`cl-${uid}`} x1="0" y1="0" x2="1" y2="0">
+                  <stop offset="0%" stopColor="#38BDF8" />
+                  <stop offset="50%" stopColor="#FDE047" />
+                  <stop offset="100%" stopColor="#FB923C" />
+                </linearGradient>
+              </defs>
+              {[28, 48, 68, 86].map((y) => (
+                <line key={y} x1="8" y1={y} x2="268" y2={y} stroke="rgba(255,255,255,0.08)" />
+              ))}
+              {vals.map((v, i) => {
+                const cx = 16 + i * 14.5;
+                const cy = 84 - v * 58;
+                const barH = 8 + (i % 3) * 4.5;
+                const col = heatColor(i / (count - 1));
+                return (
+                  <g key={i}>
+                    <line x1={cx} y1={cy - barH * 0.9} x2={cx} y2={cy + barH * 0.9} stroke={col} strokeWidth="1" opacity="0.7" />
+                    <rect x={cx - 2.6} y={cy - barH * 0.5} width="5.2" height={barH} rx="1" fill={col} opacity="0.62" />
+                  </g>
+                );
+              })}
+              <path d={curveD} fill="none" stroke={`url(#cl-${uid})`} strokeWidth="2.4" strokeLinecap="round" />
+              <circle cx={linePts[1].x} cy={linePts[1].y} r="3.4" fill="#38BDF8" />
+              <text x={linePts[1].x} y={94} fill="#7DD3FC" fontSize="9.5" fontWeight="600" textAnchor="middle">{minText} ▼</text>
+              <circle cx={linePts[8].x} cy={linePts[8].y} r="3.4" fill="#FDE047" />
+              <text x={linePts[8].x} y={linePts[8].y - 9} fill="#FDE047" fontSize="9.5" fontWeight="600" textAnchor="middle">{tempText}</text>
+              <circle cx={linePts[count - 1].x} cy={linePts[count - 1].y} r="3.8" fill="#FB923C" className={animOn ? 'anim-gauge-pulse' : ''} />
+              <text x={linePts[count - 1].x - 2} y={Math.max(12, linePts[count - 1].y - 10)} fill="#FDBA74" fontSize="10" fontWeight="600" textAnchor="end">{maxText} ▲</text>
+            </svg>
+          </div>
+        </div>
+
+        {/* Right dual-column LED equalizer battery bar */}
+        <div className="flex w-12 shrink-0 flex-col items-center justify-between pl-1">
+          <span className="text-[11px] font-semibold tabular-nums text-slate-100">{clampedBatt}%</span>
+          <div className="flex h-[126px] gap-1.5">
+            {[0, 1].map((col) => (
+              <div key={col} className="flex w-4 flex-col-reverse gap-[2.5px]">
+                {Array.from({ length: segs }, (_, i) => {
+                  const on = i < filledSegs;
+                  const segCol = i < 4 ? '#EF4444' : i < 9 ? '#F59E0B' : '#FDE047';
+                  return (
+                    <div
+                      key={i}
+                      className="flex-1 rounded-[1.5px]"
+                      style={{
+                        backgroundColor: on ? segCol : 'rgba(255,255,255,0.12)',
+                        boxShadow: on && i === filledSegs - 1 ? `0 0 8px ${segCol}` : undefined,
+                      }}
+                    />
+                  );
+                })}
+              </div>
+            ))}
+          </div>
+          <span className="text-[9px] text-amber-300/90">{batteryCharging ? '⚡' : 'BAT'}</span>
+        </div>
+      </div>
+    );
+  }
+
+  return (
+    <div
+      className="relative flex shrink-0 items-center justify-center select-none"
+      style={{
+        width: `${Math.round(baseW * finalScale)}px`,
+        height: `${Math.round(baseH * finalScale)}px`,
+      }}
+    >
+      <div
+        className="relative shrink-0 origin-center"
+        style={{
+          width: `${baseW}px`,
+          height: `${baseH}px`,
+          transform: `translate3d(0, 0, 0) scale(${finalScale})`,
+        }}
+      >
+        {body}
+      </div>
+    </div>
+  );
+});

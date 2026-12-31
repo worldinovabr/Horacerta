@@ -52,6 +52,7 @@ export function getNativeSettingsPatch(): Partial<WidgetConfig> | null {
     const raw = window.HoraWidgetBridge?.getSettingsJson();
     if (!raw) return null;
     const p = JSON.parse(raw) as {
+      styleMode?: WidgetConfig['styleMode'];
       fillHex?: string;
       bezelHex?: string;
       bezelWidthDp?: number;
@@ -63,6 +64,7 @@ export function getNativeSettingsPatch(): Partial<WidgetConfig> | null {
       iconScalePercent?: number;
       sideSpread?: number;
       cityPosition?: 'inside' | 'below';
+      clockPosition?: 'inside' | 'above';
       widgetSize?: 'small' | 'medium' | 'large';
       weatherEffectMode?: 'auto' | 'sun' | 'rain';
       previewChargingAnim?: boolean;
@@ -86,6 +88,7 @@ export function getNativeSettingsPatch(): Partial<WidgetConfig> | null {
       longitude?: number;
     };
     return {
+      styleMode: p.styleMode,
       bgColor: p.fillHex,
       bezelColor: p.bezelHex,
       bezelWidth: typeof p.bezelWidthDp === 'number' ? p.bezelWidthDp : undefined,
@@ -97,6 +100,7 @@ export function getNativeSettingsPatch(): Partial<WidgetConfig> | null {
       iconScale: typeof p.iconScalePercent === 'number' ? p.iconScalePercent : undefined,
       sideSpread: typeof p.sideSpread === 'number' ? p.sideSpread : undefined,
       cityPosition: p.cityPosition === 'below' ? 'below' : p.cityPosition === 'inside' ? 'inside' : undefined,
+      clockPosition: p.clockPosition === 'above' ? 'above' : p.clockPosition === 'inside' ? 'inside' : undefined,
       widgetSize: p.widgetSize,
       weatherEffectMode: p.weatherEffectMode,
       previewChargingAnim: typeof p.previewChargingAnim === 'boolean' ? p.previewChargingAnim : undefined,
@@ -129,6 +133,7 @@ export function syncNativeSettings(config: WidgetConfig, weather?: WeatherData |
   try {
     if (!window.HoraWidgetBridge) return;
     const payload = {
+      styleMode: config.styleMode,
       fillHex: config.bgColor,
       bezelHex: config.bezelColor,
       bezelWidthDp: config.bezelWidth,
@@ -140,6 +145,7 @@ export function syncNativeSettings(config: WidgetConfig, weather?: WeatherData |
       iconScalePercent: Math.round(config.iconScale),
       sideSpread: Math.round(config.sideSpread),
       cityPosition: config.cityPosition,
+      clockPosition: config.clockPosition,
       widgetSize: config.widgetSize,
       weatherEffectMode: config.weatherEffectMode,
       previewChargingAnim: config.previewChargingAnim,

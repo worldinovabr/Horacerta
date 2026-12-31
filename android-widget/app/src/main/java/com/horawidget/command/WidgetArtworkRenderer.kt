@@ -45,6 +45,9 @@ object WidgetArtworkRenderer {
         return created
     }
 
+    internal fun getWeatherIcon(context: Context): Bitmap =
+        getIcon(context, "weather", R.drawable.ic_3d_weather, 96)
+
     private fun makeCircularIcon(context: Context, resId: Int, size: Int): Bitmap {
         return try {
             val opts = BitmapFactory.Options().apply { inSampleSize = 4 }
@@ -94,7 +97,12 @@ object WidgetArtworkRenderer {
         val btnY: Float,
         val wCyOffset: Float,
         val paletteIconBase: Float,
-        val cityTextPx: Float
+        val cityTextPx: Float,
+        val clockAbove: Boolean,
+        val clockShiftDown: Float,
+        val clockReserve: Float,
+        val topClockFontPx: Float,
+        val topClockBottomY: Float
     )
 
     fun computeLayout(
@@ -107,8 +115,9 @@ object WidgetArtworkRenderer {
         val effH = height * sizeFactor
         val dpScale = (effH / 190f).coerceAtLeast(0.1f)
 
+        val clockAbove = settings.clockPosition == "above"
         val iconScale = settings.iconScalePercent.coerceIn(60, 160) / 100f
-        val clockFactor = settings.clockScalePercent.coerceIn(75, 165) / 100f
+        val clockFactor = settings.clockScalePercent.coerceIn(75, if (clockAbove) 240 else 165) / 100f
         val cityFontFactor = settings.cityFontScalePercent.coerceIn(80, 180) / 100f
         val spread = settings.sideSpread.coerceIn(0, 48).toFloat()
         val cityBelow = settings.showWeather && settings.cityPosition == "below"
@@ -117,13 +126,25 @@ object WidgetArtworkRenderer {
         val cityTextPx = (12.8f * cityFontFactor * dpScale)
         val cityReserve = if (cityBelow) cityTextPx * 1.18f else 0f
         val cityShiftUp = cityReserve * 0.5f
-        val usableHalfH = (effH * 0.5f - outerPad - cityReserve * 0.5f).coerceAtLeast(16f)
 
-        // Center circle fills height generously and scales cleanly with clockScale!
-        val centerFillFraction = (0.76f + ((clockFactor - 0.75f) / 0.90f) * 0.24f).coerceIn(0.76f, 1.00f)
+        val rawTopClockPx = (if (settings.showSeconds) 28f else 36f) * dpScale * clockFactor
+        val maxTopByW = effW * 0.94f / (if (settings.showSeconds) 4.4f else 2.85f)
+        val maxTopByH = effH * 0.36f
+        val topClockFontPx = if (clockAbove) min(rawTopClockPx, min(maxTopByW, maxTopByH)).coerceAtLeast(18f * dpScale) else 0f
+        val clockReserve = if (clockAbove) (topClockFontPx * 0.88f + 4f * dpScale).coerceAtMost(effH * 0.40f) else 0f
+        val clockShiftDown = clockReserve * 0.5f
+
+        val usableHalfH = (effH * 0.5f - outerPad - (cityReserve + clockReserve) * 0.5f).coerceAtLeast(16f)
+
+        // Center circle grows with clockScale ONLY when clock is inside!
+        val centerFillFraction = if (clockAbove) {
+            0.88f
+        } else {
+            (0.76f + ((clockFactor - 0.75f) / 0.90f) * 0.24f).coerceIn(0.76f, 1.00f)
+        }
         val maxCenterW = if (settings.showSides) effW * 0.34f else (effW * 0.5f - outerPad)
         val centerR = min(usableHalfH * centerFillFraction, maxCenterW).coerceAtLeast(16f)
-        val centerGrow = (centerR / (90f * dpScale)).coerceIn(0.72f, 1.55f)
+        val centerGrow = (centerR / (90f * dpScale)).coerceIn(0.62f, 1.55f)
 
         // Side circles stay LARGE and FULL height independently of centerR!
         val sideFillFraction = (0.72f + ((iconScale - 0.60f) / 1.00f) * 0.26f).coerceIn(0.72f, 0.98f)
@@ -136,7 +157,7 @@ object WidgetArtworkRenderer {
         val sideOffset = if (settings.showSides) min(edgeOffset, maxSnugOffset) else 0f
 
         val cx = width * 0.5f
-        val cy = height * 0.5f - cityShiftUp
+        val cy = height * 0.5f + clockShiftDown - cityShiftUp
         val lx = cx - sideOffset
         val rx = cx + sideOffset
         val overlapsCenter = (rx - sideR) < (cx + centerR - 4f * dpScale)
@@ -153,7 +174,14 @@ object WidgetArtworkRenderer {
         val palX = cx + (cx - pinX)
         val btnY = cy + btnOffsetY
 
-        val wCyOffset = (centerR * 0.58f - (iconScale - 1f).coerceAtLeast(0f) * 3f * dpScale).coerceAtLeast(14f * dpScale)
+        val cityInside = settings.showWeather && settings.cityPosition != "below"
+        val wCyOffset = if (clockAbove) {
+            if (cityInside || settings.showDate) centerR * 0.28f else 0f
+        } else {
+            (centerR * 0.58f - (iconScale - 1f).coerceAtLeast(0f) * 3f * dpScale).coerceAtLeast(14f * dpScale)
+        }
+        val maxCircleR = maxOf(centerR, if (settings.showSides) sideR else 0f)
+        val topClockBottomY = (cy - maxCircleR - 2f * dpScale).coerceAtLeast(topClockFontPx * 0.82f)
 
         return WidgetLayoutMetrics(
             dpScale = dpScale,
@@ -178,7 +206,12 @@ object WidgetArtworkRenderer {
             btnY = btnY,
             wCyOffset = wCyOffset,
             paletteIconBase = paletteIconBase,
-            cityTextPx = cityTextPx
+            cityTextPx = cityTextPx,
+            clockAbove = clockAbove,
+            clockShiftDown = clockShiftDown,
+            clockReserve = clockReserve,
+            topClockFontPx = topClockFontPx,
+            topClockBottomY = topClockBottomY
         )
     }
 
@@ -204,6 +237,24 @@ object WidgetArtworkRenderer {
         drawProgressArc: Boolean = true,
         currentTempC: Float = 24f
     ) {
+        if (ShowcaseRenderer.isShowcaseMode(settings.styleMode)) {
+            ShowcaseRenderer.render(
+                context = context,
+                canvas = canvas,
+                width = width,
+                height = height,
+                settings = settings,
+                batteryPercent = batteryPercent,
+                isCharging = isCharging,
+                tempText = tempText,
+                maxText = maxText,
+                minText = minText,
+                currentTempC = currentTempC,
+                secProgress = timeSecProgress ?: ((Calendar.getInstance().get(Calendar.SECOND)) / 60f),
+                weatherBmp = if (settings.showIcons3d) getWeatherIcon(context) else null
+            )
+            return
+        }
         val m = computeLayout(width, height, settings)
         val scale = m.dpScale
         val iconScale = m.iconScale
@@ -648,7 +699,8 @@ object WidgetArtworkRenderer {
         canvas.restore()
 
         if (settings.showWeather) {
-            val weatherIconBase = (26f * scale * iconScale).coerceIn(14f * scale, 48f * scale)
+            val baseWeatherDp = if (m.clockAbove) 34f else 26f
+            val weatherIconBase = (baseWeatherDp * scale * iconScale).coerceIn(14f * scale, (if (m.clockAbove) 58f else 48f) * scale)
             val wFloat = if (settings.animIcons3d) (sin(animTimeSeconds * 1.6) * 2.1 * scale).toFloat() else 0f
             val wCy = cy - m.wCyOffset + wFloat
             if (settings.showIcons3d) {
@@ -696,7 +748,11 @@ object WidgetArtworkRenderer {
                     textPaint
                 )
             } else {
-                val cityY = cy - (if (settings.showIcons3d) (centerR * 0.27f) else (centerR * 0.40f))
+                val cityY = if (m.clockAbove) {
+                    cy + (if (settings.showIcons3d) (centerR * 0.14f) else (-centerR * 0.08f))
+                } else {
+                    cy - (if (settings.showIcons3d) (centerR * 0.27f) else (centerR * 0.40f))
+                }
                 var drawSize = 12.0f * cityFontFactor * scale
                 textPaint.textSize = drawSize
                 val measured = textPaint.measureText(cityText)
@@ -718,7 +774,6 @@ object WidgetArtworkRenderer {
 
         // 7. Optional canvas time & date (used by ClockPreviewView; home-screen widget uses live TextClock!)
         if (drawClockTimeAndDate) {
-            val clockSizeFactor = settings.clockScalePercent / 100f
             val baseFontFamily = when (settings.fontId) {
                 "mono" -> "monospace"
                 "antonio" -> "sans-serif-condensed"
@@ -726,16 +781,25 @@ object WidgetArtworkRenderer {
                 else -> if (settings.thinDigits) "sans-serif-thin" else "sans-serif-light"
             }
             textPaint.typeface = Typeface.create(baseFontFamily, Typeface.NORMAL)
-            val baseTimeSp = if (settings.showSeconds) 36f else 46f
-            textPaint.textSize = baseTimeSp * scale * clockSizeFactor
             textPaint.alpha = 255
-            canvas.drawText(formattedTime, cx, cy + 16f * scale, textPaint)
+            if (m.clockAbove) {
+                textPaint.setShadowLayer(10f * scale, 0f, 2f * scale, Color.argb(190, 0, 0, 0))
+                textPaint.textSize = m.topClockFontPx
+                canvas.drawText(formattedTime, cx, m.topClockBottomY - m.topClockFontPx * 0.08f, textPaint)
+                if (!isTransparent) textPaint.clearShadowLayer()
+            } else {
+                val clockSizeFactor = settings.clockScalePercent / 100f
+                val baseTimeSp = if (settings.showSeconds) 36f else 46f
+                textPaint.textSize = baseTimeSp * scale * clockSizeFactor
+                canvas.drawText(formattedTime, cx, cy + 16f * scale, textPaint)
+            }
 
             if (settings.showDate && formattedDate.isNotEmpty()) {
-                textPaint.alpha = 216
+                textPaint.alpha = 224
                 textPaint.typeface = Typeface.create("sans-serif", Typeface.NORMAL)
-                textPaint.textSize = 10.5f * scale
-                canvas.drawText(formattedDate, cx, cy + 44f * scale, textPaint)
+                textPaint.textSize = if (m.clockAbove) (centerR * 0.145f).coerceIn(9.5f * scale, 18f * scale) else 10.5f * scale
+                val dateY = if (m.clockAbove) cy + centerR * 0.46f else cy + 44f * scale
+                canvas.drawText(formattedDate, cx, dateY, textPaint)
             }
         }
     }

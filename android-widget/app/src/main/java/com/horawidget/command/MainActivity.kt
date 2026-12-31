@@ -124,6 +124,7 @@ class MainActivity : AppCompatActivity() {
         fun getSettingsJson(): String {
             val s = WidgetPrefs.load(this@MainActivity)
             return JSONObject()
+                .put("styleMode", s.styleMode)
                 .put("fillHex", s.fillHex)
                 .put("bezelHex", s.bezelHex)
                 .put("bezelWidthDp", s.bezelWidthDp.toDouble())
@@ -135,6 +136,7 @@ class MainActivity : AppCompatActivity() {
                 .put("iconScalePercent", s.iconScalePercent)
                 .put("sideSpread", s.sideSpread)
                 .put("cityPosition", s.cityPosition)
+                .put("clockPosition", s.clockPosition)
                 .put("widgetSize", s.widgetSize)
                 .put("weatherEffectMode", s.weatherEffectMode)
                 .put("previewChargingAnim", s.previewChargingAnim)
@@ -171,17 +173,19 @@ class MainActivity : AppCompatActivity() {
                 val unitChanged = obj.optBoolean("useFahrenheit", current.useFahrenheit) != current.useFahrenheit
 
                 val next = current.copy(
+                    styleMode = obj.optString("styleMode", current.styleMode),
                     fillHex = obj.optString("fillHex", current.fillHex),
                     bezelHex = obj.optString("bezelHex", current.bezelHex),
                     bezelWidthDp = obj.optDouble("bezelWidthDp", current.bezelWidthDp.toDouble()).toFloat(),
                     textHex = obj.optString("textHex", current.textHex),
                     accentHex = obj.optString("accentHex", current.accentHex),
                     opacityPercent = obj.optInt("opacityPercent", current.opacityPercent).coerceIn(0, 100),
-                    clockScalePercent = obj.optInt("clockScalePercent", current.clockScalePercent).coerceIn(75, 165),
+                    clockScalePercent = obj.optInt("clockScalePercent", current.clockScalePercent).coerceIn(75, 240),
                     cityFontScalePercent = obj.optInt("cityFontScalePercent", current.cityFontScalePercent).coerceIn(80, 180),
                     iconScalePercent = obj.optInt("iconScalePercent", current.iconScalePercent).coerceIn(60, 160),
                     sideSpread = obj.optInt("sideSpread", current.sideSpread).coerceIn(0, 48),
                     cityPosition = obj.optString("cityPosition", current.cityPosition),
+                    clockPosition = obj.optString("clockPosition", current.clockPosition),
                     widgetSize = obj.optString("widgetSize", current.widgetSize),
                     weatherEffectMode = obj.optString("weatherEffectMode", current.weatherEffectMode),
                     previewChargingAnim = obj.optBoolean("previewChargingAnim", current.previewChargingAnim),
