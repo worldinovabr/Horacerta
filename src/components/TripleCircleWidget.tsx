@@ -1,10 +1,10 @@
 import React from 'react';
-import { MapPin, Palette, Zap } from 'lucide-react';
+import { MapPin } from 'lucide-react';
 import { getFontClass } from '../data/presets';
 import { formatTemp } from '../hooks/useWeather';
 import { WeatherData, WidgetConfig } from '../types/widget';
 import { getRelativeLuminance, hexToRgb, hexToRgba } from '../utils/color';
-import { WeatherIcon } from './WeatherIcon';
+import { Icon3D } from './Icon3D';
 
 interface TripleCircleWidgetProps {
   config: WidgetConfig;
@@ -12,7 +12,7 @@ interface TripleCircleWidgetProps {
   weather: WeatherData | null;
   batteryLevel: number;
   batteryCharging: boolean;
-  scale?: number; // Visual scale factor for preview / card / fullscreen
+  scale?: number;
   interactive?: boolean;
   onToggleSides?: () => void;
   onOpenLocation?: () => void;
@@ -67,41 +67,90 @@ export const TripleCircleWidget: React.FC<TripleCircleWidgetProps> = ({
   const dayNum = now.getDate().toString();
   const monthShort = MONTHS_SHORT_PT[now.getMonth()];
 
-  // Compute progress arc fraction (0..1)
+  // Compute progress arc fraction (0..1) smoothly
   const dayMinutes = now.getHours() * 60 + now.getMinutes();
+  const smoothMinuteProgress = (now.getSeconds() + now.getMilliseconds() / 1000) / 60;
   const progress =
     config.ringMetric === 'seconds'
-      ? (now.getSeconds() + now.getMilliseconds() / 1000) / 60
+      ? smoothMinuteProgress
       : config.ringMetric === 'day'
         ? dayMinutes / 1440
         : Math.max(0, Math.min(100, batteryLevel)) / 100;
 
-  // Exact base pixel dimensions (matches the attached proportions closely)
-  // Center diameter = 196, Side diameter = 140, overlapping symmetrically
   const baseW = 330;
   const baseH = 204;
 
   const r = 90;
   const circumference = 2 * Math.PI * r;
-  // Sweep starts around bottom-left (just beside the bottom cap) up clockwise to ~316° max
-  const usableSweep = 0.875; // 315 degrees usable track
-  const arcLength = circumference * usableSweep * Math.max(0.02, progress);
+  const isMinuteMode = config.ringMetric === 'seconds';
+  const usableSweep = isMinuteMode ? 1.0 : 0.875;
+  const startRotate = isMinuteMode ? -90 : 112.5;
   const trackLength = circumference * usableSweep;
+  const arcLength = Math.max(
+    isMinuteMode ? 0 : circumference * 0.02,
+    trackLength * progress
+  );
 
-  const isLightDial = getRelativeLuminance(config.bgColor) > 0.55;
-  const innerRim = isLightDial ? 'rgba(0, 0, 0, 0.12)' : 'rgba(255, 255, 255, 0.18)';
-  const capBg = isLightDial
-    ? hexToRgba(lightenOrDarken(config.bgColor, -24), Math.min(100, config.bgOpacity + 4))
-    : 'rgba(62, 65, 70, 0.72)';
+  const isTransparent = config.bgOpacity <= 35;
+  const isFullyClear = config.bgOpacity <= 4;
+  const isLightDial = !isTransparent && getRelativeLuminance(config.bgColor) > 0.55;
+
+  const bezelStroke = isTransparent
+    ? `${isFullyClear ? 1.5 : 2}px solid ${hexToRgba(
+        config.bezelColor,
+        isFullyClear ? 0.35 : 0.3
+      )}`
+    : `5px solid ${config.bezelColor}`;
+  const centerBezelStroke = isTransparent
+    ? `${isFullyClear ? 1.5 : 2.5}px solid ${hexToRgba(
+        config.bezelColor,
+        isFullyClear ? 0.38 : 0.34
+      )}`
+    : `5.5px solid ${config.bezelColor}`;
+
+  const innerRim = isLightDial
+    ? 'rgba(0, 0, 0, 0.12)'
+    : isTransparent
+      ? 'rgba(255, 255, 255, 0.22)'
+      : 'rgba(255, 255, 255, 0.18)';
+
+  const capBg = isFullyClear
+    ? 'rgba(255, 255, 255, 0.08)'
+    : isTransparent
+      ? 'rgba(255, 255, 255, 0.12)'
+      : isLightDial
+        ? hexToRgba(
+            lightenOrDarken(config.bgColor, -24),
+            Math.min(100, config.bgOpacity + 4)
+          )
+        : 'rgba(62, 65, 70, 0.72)';
+
+  const sideFooterBg = isFullyClear
+    ? 'rgba(255, 255, 255, 0.06)'
+    : isTransparent
+      ? 'rgba(255, 255, 255, 0.1)'
+      : isLightDial
+        ? 'rgba(0, 0, 0, 0.08)'
+        : 'rgba(20, 22, 26, 0.28)';
+
   const dialHighlight = lightenOrDarken(config.bgColor, isLightDial ? 8 : 22);
   const dialDeep = lightenOrDarken(config.bgColor, isLightDial ? -12 : -18);
-  const dialGradient = `radial-gradient(circle at 50% 24%, ${hexToRgba(
-    dialHighlight,
-    config.bgOpacity
-  )} 0%, ${hexToRgba(config.bgColor, config.bgOpacity)} 56%, ${hexToRgba(
-    dialDeep,
-    config.bgOpacity
-  )} 100%)`;
+  const dialGradient = isFullyClear
+    ? 'transparent'
+    : `radial-gradient(circle at 50% 24%, ${hexToRgba(
+        dialHighlight,
+        config.bgOpacity
+      )} 0%, ${hexToRgba(config.bgColor, config.bgOpacity)} 56%, ${hexToRgba(
+        dialDeep,
+        config.bgOpacity
+      )} 100%)`;
+
+  const glassBlur =
+    !isFullyClear && config.bgOpacity < 95 ? 'blur(16px)' : undefined;
+
+  const textShadowStyle = isTransparent
+    ? '0 1px 10px rgba(0, 0, 0, 0.55)'
+    : undefined;
 
   const fontClass = getFontClass(config.fontId);
   const digitWeightClass = config.thinDigits ? 'font-extralight' : 'font-normal';
@@ -109,9 +158,10 @@ export const TripleCircleWidget: React.FC<TripleCircleWidgetProps> = ({
   const maxText = weather ? formatTemp(weather.maxTemp, config.tempUnit) : '--°';
   const minText = weather ? formatTemp(weather.minTemp, config.tempUnit) : '--°';
   const cityLabel = weather?.cityName || config.city.name;
-
-  // Battery inner fill height (0..100%)
   const clampedBatt = Math.max(0, Math.min(100, batteryLevel));
+
+  const isWrapping =
+    isMinuteMode && now.getSeconds() === 0 && now.getMilliseconds() < 250;
 
   return (
     <div
@@ -129,7 +179,7 @@ export const TripleCircleWidget: React.FC<TripleCircleWidgetProps> = ({
           transform: `scale(${scale})`,
         }}
       >
-        {/* LEFT CIRCLE: Weather Min / Max + Location pin */}
+        {/* LEFT CIRCLE: 3D Temperature Icon + Max/Min + Location pin */}
         <div
           className={`absolute top-1/2 left-[6px] -translate-y-1/2 z-10 h-[142px] w-[142px] overflow-hidden rounded-full transition-all duration-300 ease-out ${
             config.showSideCircles
@@ -138,25 +188,28 @@ export const TripleCircleWidget: React.FC<TripleCircleWidgetProps> = ({
           }`}
           style={{
             background: dialGradient,
-            border: `5px solid ${config.bezelColor}`,
-            boxShadow: '0 10px 26px rgba(0, 0, 0, 0.34)',
+            border: bezelStroke,
+            boxShadow: isFullyClear ? 'none' : '0 10px 26px rgba(0, 0, 0, 0.3)',
             color: config.textColor,
-            backdropFilter: config.bgOpacity < 95 ? 'blur(14px)' : undefined,
+            backdropFilter: glassBlur,
+            WebkitBackdropFilter: glassBlur,
+            textShadow: textShadowStyle,
           }}
         >
-          {/* Thin inner highlight ring */}
-          <div
-            className="pointer-events-none absolute inset-[2px] rounded-full"
-            style={{ border: `1px solid ${innerRim}` }}
-          />
+          {!isTransparent && (
+            <div
+              className="pointer-events-none absolute inset-[2px] rounded-full"
+              style={{ border: `1px solid ${innerRim}` }}
+            />
+          )}
 
-          {/* Min / Max temps shifted cleanly to visible left half */}
-          <div className="relative z-10 flex h-full flex-col justify-between pt-[36px]">
-            <div className="flex flex-col items-start pl-[24px] gap-1.5 text-[15px] leading-none tabular-nums">
-              <div className="flex items-center gap-2 font-light">
-                <span className="w-[26px] text-right">{maxText}</span>
+          <div className="relative z-10 flex h-full flex-col justify-between pt-[18px]">
+            <div className="flex flex-col items-start pl-[18px] gap-1 text-[13.5px] leading-none tabular-nums">
+              <Icon3D name="temperature" size={24} animate />
+              <div className="mt-0.5 flex items-center gap-1.5 font-light">
+                <span className="w-[24px] text-right">{maxText}</span>
                 <svg
-                  className="h-2 w-2.5 shrink-0"
+                  className="h-2 w-2 shrink-0 text-amber-400"
                   viewBox="0 0 10 8"
                   fill="currentColor"
                   aria-label="Máxima"
@@ -164,10 +217,10 @@ export const TripleCircleWidget: React.FC<TripleCircleWidgetProps> = ({
                   <path d="M5 0L10 8H0L5 0Z" />
                 </svg>
               </div>
-              <div className="flex items-center gap-2 font-light opacity-90">
-                <span className="w-[26px] text-right">{minText}</span>
+              <div className="flex items-center gap-1.5 font-light opacity-90">
+                <span className="w-[24px] text-right">{minText}</span>
                 <svg
-                  className="h-2 w-2.5 shrink-0"
+                  className="h-2 w-2 shrink-0 text-sky-400"
                   viewBox="0 0 10 8"
                   fill="currentColor"
                   aria-label="Mínima"
@@ -177,28 +230,27 @@ export const TripleCircleWidget: React.FC<TripleCircleWidgetProps> = ({
               </div>
             </div>
 
-            {/* Bottom Location Band */}
             <button
               type="button"
               disabled={!interactive}
               onClick={onOpenLocation}
               aria-label="Trocar cidade do clima"
               title="Trocar cidade"
-              className={`flex h-[38px] w-full items-center justify-center pr-[12px] pb-1 transition-colors ${
+              className={`flex h-[34px] w-full items-center justify-center pr-[12px] pb-1 transition-colors ${
                 interactive ? 'hover:bg-black/15 cursor-pointer' : 'cursor-default'
               }`}
-              style={{
-                backgroundColor: isLightDial
-                  ? 'rgba(0,0,0,0.08)'
-                  : 'rgba(20, 22, 26, 0.28)',
-              }}
+              style={{ backgroundColor: sideFooterBg }}
             >
-              <MapPin className="h-[15px] w-[15px] opacity-80" fill="currentColor" strokeWidth={1.6} />
+              <MapPin
+                className="h-[14px] w-[14px] opacity-85"
+                fill="currentColor"
+                strokeWidth={1.6}
+              />
             </button>
           </div>
         </div>
 
-        {/* RIGHT CIRCLE: Battery Level + Palette Switcher */}
+        {/* RIGHT CIRCLE: 3D Glass Battery Icon + Percentage + 3D Palette */}
         <div
           className={`absolute top-1/2 right-[6px] -translate-y-1/2 z-10 h-[142px] w-[142px] overflow-hidden rounded-full transition-all duration-300 ease-out ${
             config.showSideCircles
@@ -207,77 +259,46 @@ export const TripleCircleWidget: React.FC<TripleCircleWidgetProps> = ({
           }`}
           style={{
             background: dialGradient,
-            border: `5px solid ${config.bezelColor}`,
-            boxShadow: '0 10px 26px rgba(0, 0, 0, 0.34)',
+            border: bezelStroke,
+            boxShadow: isFullyClear ? 'none' : '0 10px 26px rgba(0, 0, 0, 0.3)',
             color: config.textColor,
-            backdropFilter: config.bgOpacity < 95 ? 'blur(14px)' : undefined,
+            backdropFilter: glassBlur,
+            WebkitBackdropFilter: glassBlur,
+            textShadow: textShadowStyle,
           }}
         >
-          {/* Thin inner highlight ring */}
-          <div
-            className="pointer-events-none absolute inset-[2px] rounded-full"
-            style={{ border: `1px solid ${innerRim}` }}
-          />
+          {!isTransparent && (
+            <div
+              className="pointer-events-none absolute inset-[2px] rounded-full"
+              style={{ border: `1px solid ${innerRim}` }}
+            />
+          )}
 
-          <div className="relative z-10 flex h-full flex-col justify-between pt-[34px]">
-            {/* Battery Icon & Percentage shifted to visible right half */}
-            <div className="flex flex-col items-end pr-[26px] gap-1.5">
-              <div className="flex flex-col items-center gap-1.5">
-                {/* Crisp vertical battery icon with real level fill */}
-                <div className="relative flex flex-col items-center" aria-label={`Bateria ${clampedBatt}%`}>
-                  <div
-                    className="h-[2.5px] w-[6px] rounded-t-[1px] opacity-80"
-                    style={{ backgroundColor: config.textColor }}
-                  />
-                  <div
-                    className="relative flex h-[18px] w-[11px] flex-col justify-end overflow-hidden rounded-[2px] p-[1.5px]"
-                    style={{ border: `1.2px solid ${hexToRgba(config.textColor, 0.65)}` }}
-                  >
-                    <div
-                      className="w-full rounded-[0.5px] transition-all duration-300"
-                      style={{
-                        height: `${clampedBatt}%`,
-                        backgroundColor:
-                          clampedBatt <= 15 && !batteryCharging
-                            ? '#FB7185'
-                            : batteryCharging
-                              ? config.accentColor
-                              : hexToRgba(config.textColor, 0.88),
-                      }}
-                    />
-                    {batteryCharging && (
-                      <Zap
-                        className="absolute inset-0 m-auto h-3 w-3 text-[#0D1015] drop-shadow"
-                        fill="currentColor"
-                        strokeWidth={1.5}
-                      />
-                    )}
-                  </div>
-                </div>
-
-                <span className="text-[15px] font-light leading-none tabular-nums">
-                  {clampedBatt}%
+          <div className="relative z-10 flex h-full flex-col justify-between pt-[22px]">
+            <div className="flex flex-col items-end pr-[18px] gap-1.5">
+              <div className="flex flex-col items-center gap-1">
+                <Icon3D name="battery" size={32} animate />
+                <span
+                  className="text-[14px] font-light leading-none tabular-nums"
+                  title={batteryCharging ? 'Carregando' : 'Nível da bateria'}
+                >
+                  {clampedBatt}%{batteryCharging ? ' ⚡' : ''}
                 </span>
               </div>
             </div>
 
-            {/* Bottom Palette Band */}
             <button
               type="button"
               disabled={!interactive}
               onClick={onCyclePalette}
               aria-label="Trocar cor do mostrador"
               title="Trocar cor do mostrador"
-              className={`flex h-[38px] w-full items-center justify-center pl-[12px] pb-1 transition-colors ${
+              className={`flex h-[34px] w-full items-center justify-center pl-[12px] pb-1 transition-colors ${
                 interactive ? 'hover:bg-black/15 cursor-pointer' : 'cursor-default'
               }`}
-              style={{
-                backgroundColor: isLightDial
-                  ? 'rgba(0,0,0,0.08)'
-                  : 'rgba(20, 22, 26, 0.28)',
-              }}
+              style={{ backgroundColor: sideFooterBg }}
             >
-              <Palette className="h-[15px] w-[15px] opacity-80" strokeWidth={1.8} />
+              <Icon3D name="palette" size={20} animate />
             </button>
           </div>
         </div>
@@ -287,19 +308,20 @@ export const TripleCircleWidget: React.FC<TripleCircleWidgetProps> = ({
           className="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 z-20 h-[196px] w-[196px] overflow-hidden rounded-full"
           style={{
             background: dialGradient,
-            border: `5.5px solid ${config.bezelColor}`,
-            boxShadow: '0 14px 36px rgba(0, 0, 0, 0.42)',
+            border: centerBezelStroke,
+            boxShadow: isFullyClear ? 'none' : '0 14px 36px rgba(0, 0, 0, 0.36)',
             color: config.textColor,
-            backdropFilter: config.bgOpacity < 95 ? 'blur(16px)' : undefined,
+            backdropFilter: glassBlur,
+            WebkitBackdropFilter: glassBlur,
+            textShadow: textShadowStyle,
           }}
         >
-          {/* SVG Outer Progress Ring (Battery / Seconds / Day) */}
+          {/* SVG Animated Border Progress Ring (Minute / Battery / Day) */}
           <svg
             className="pointer-events-none absolute inset-0 h-full w-full"
             viewBox="0 0 196 196"
             aria-hidden="true"
           >
-            {/* Subtle track circle */}
             <circle
               cx="98"
               cy="98"
@@ -309,31 +331,42 @@ export const TripleCircleWidget: React.FC<TripleCircleWidgetProps> = ({
               strokeWidth="2.5"
               strokeDasharray={`${trackLength} ${circumference}`}
               strokeLinecap="round"
-              transform="rotate(112.5 98 98)"
+              transform={`rotate(${startRotate} 98 98)`}
             />
-            {/* Glowing cyan/accent progress arc */}
             <circle
               cx="98"
               cy="98"
               r={r}
               fill="none"
               stroke={config.accentColor}
-              strokeWidth="3.2"
+              strokeWidth="3.6"
               strokeDasharray={`${arcLength} ${circumference}`}
               strokeLinecap="round"
-              transform="rotate(112.5 98 98)"
+              transform={`rotate(${startRotate} 98 98)`}
               style={{
-                transition:
-                  config.ringMetric === 'seconds'
-                    ? 'stroke-dasharray 300ms linear'
+                filter: `drop-shadow(0 0 5px ${hexToRgba(config.accentColor, 0.55)})`,
+                transition: isWrapping
+                  ? 'none'
+                  : isMinuteMode
+                    ? 'stroke-dasharray 110ms linear'
                     : 'stroke-dasharray 500ms cubic-bezier(0.16, 1, 0.3, 1)',
               }}
             />
+            {isMinuteMode && (
+              <circle
+                cx={98 + r * Math.cos(((progress * 360 - 90) * Math.PI) / 180)}
+                cy={98 + r * Math.sin(((progress * 360 - 90) * Math.PI) / 180)}
+                r="4.2"
+                fill={config.accentColor}
+                style={{
+                  filter: `drop-shadow(0 0 6px ${config.accentColor})`,
+                }}
+              />
+            )}
           </svg>
 
           {/* Inner Content */}
-          <div className="relative z-10 flex h-full flex-col items-center justify-between pt-[18px]">
-            {/* Weather Icon & Location | Temp */}
+          <div className="relative z-10 flex h-full flex-col items-center justify-between pt-[15px]">
             {config.showWeather ? (
               <button
                 type="button"
@@ -344,11 +377,7 @@ export const TripleCircleWidget: React.FC<TripleCircleWidgetProps> = ({
                   interactive ? 'hover:opacity-100 cursor-pointer' : 'cursor-default'
                 }`}
               >
-                <WeatherIcon
-                  code={weather?.weatherCode ?? 2}
-                  isDay={weather?.isDay ?? true}
-                  className="h-[26px] w-[26px] opacity-90"
-                />
+                <Icon3D name="weather" size={30} animate />
                 <span className="max-w-[138px] truncate text-[11px] font-normal tracking-tight opacity-90">
                   {cityLabel} | {tempText}
                 </span>
@@ -357,7 +386,6 @@ export const TripleCircleWidget: React.FC<TripleCircleWidgetProps> = ({
               <div className="h-[28px]" />
             )}
 
-            {/* Main Digital Clock */}
             <div
               className={`${fontClass} ${digitWeightClass} flex items-baseline justify-center leading-none tracking-[-0.02em] tabular-nums -mt-1`}
               style={{
@@ -381,7 +409,6 @@ export const TripleCircleWidget: React.FC<TripleCircleWidgetProps> = ({
               )}
             </div>
 
-            {/* Date Row: SAT 1 APR */}
             <div className="flex flex-col items-center w-full">
               {config.showDate && (
                 <div className="flex items-baseline gap-1.5 text-[10px] tracking-[0.06em] opacity-85 mb-2">
@@ -393,7 +420,6 @@ export const TripleCircleWidget: React.FC<TripleCircleWidgetProps> = ({
                 </div>
               )}
 
-              {/* Bottom Curved Toggle Cap with dash */}
               <button
                 type="button"
                 disabled={!interactive}

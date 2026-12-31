@@ -101,11 +101,17 @@ export const PresetsView: React.FC<PresetsViewProps> = ({
                 </div>
 
                 <p className="mt-3 text-xs text-slate-500">
-                  {mergedConfig.showSideCircles ? '3 círculos' : '1 círculo'} · Anel:{' '}
-                  {mergedConfig.ringMetric === 'battery'
-                    ? 'bateria'
-                    : mergedConfig.ringMetric === 'seconds'
-                      ? 'segundos'
+                  {mergedConfig.showSideCircles ? '3 círculos' : '1 círculo'} ·{' '}
+                  {mergedConfig.bgOpacity <= 4
+                    ? 'Totalmente transparente'
+                    : mergedConfig.bgOpacity <= 35
+                      ? `Transparente ${mergedConfig.bgOpacity}%`
+                      : `Opacidade ${mergedConfig.bgOpacity}%`}{' '}
+                  · Anel:{' '}
+                  {mergedConfig.ringMetric === 'seconds'
+                    ? 'minuto'
+                    : mergedConfig.ringMetric === 'battery'
+                      ? 'bateria'
                       : 'dia'}
                 </p>
               </div>

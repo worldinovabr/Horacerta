@@ -2,6 +2,7 @@ import React from 'react';
 import { MapPin, RefreshCw, RotateCcw } from 'lucide-react';
 import { ACCENT_SWATCHES, DIAL_SWATCHES, FONT_OPTIONS } from '../data/presets';
 import { RingMetric, WidgetConfig } from '../types/widget';
+import { Icon3D } from './Icon3D';
 
 interface ControlPanelProps {
   config: WidgetConfig;
@@ -91,7 +92,10 @@ export const ControlPanel: React.FC<ControlPanelProps> = ({
       {/* Section: Clima e Localização */}
       <section className="space-y-3">
         <div className="flex items-center justify-between gap-2">
-          <h3 className="text-sm font-semibold text-slate-200">Clima e localização</h3>
+          <div className="flex items-center gap-2.5">
+            <Icon3D name="temperature" size={28} animate />
+            <h3 className="text-sm font-semibold text-slate-200">Temperatura e clima</h3>
+          </div>
           <div className="flex items-center gap-1 rounded-lg bg-[#161B24] p-1">
             {(['C', 'F'] as const).map((unit) => (
               <button
@@ -148,7 +152,10 @@ export const ControlPanel: React.FC<ControlPanelProps> = ({
       {/* Section: Arco luminoso e Bateria */}
       <section className="space-y-4 border-t border-[#1F2633] pt-6">
         <div className="flex items-center justify-between gap-2">
-          <h3 className="text-sm font-semibold text-slate-200">Anel de progresso</h3>
+          <div className="flex items-center gap-2.5">
+            <Icon3D name="battery" size={28} animate />
+            <h3 className="text-sm font-semibold text-slate-200">Bateria e anel</h3>
+          </div>
           <div className="flex items-center gap-1 rounded-lg bg-[#161B24] p-1">
             {ringOptions.map((opt) => (
               <button
@@ -235,7 +242,10 @@ export const ControlPanel: React.FC<ControlPanelProps> = ({
 
       {/* Section: Mostrador */}
       <section className="space-y-4 border-t border-[#1F2633] pt-6">
-        <h3 className="text-sm font-semibold text-slate-200">Acabamento do mostrador</h3>
+        <div className="flex items-center gap-2.5">
+          <Icon3D name="palette" size={28} animate />
+          <h3 className="text-sm font-semibold text-slate-200">Acabamento do mostrador</h3>
+        </div>
         <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-3">
           {DIAL_SWATCHES.map((theme) => {
             const active =
@@ -279,7 +289,7 @@ export const ControlPanel: React.FC<ControlPanelProps> = ({
           </div>
           <input
             type="range"
-            min={45}
+            min={0}
             max={100}
             value={config.bgOpacity}
             onChange={(e) => onChange({ bgOpacity: Number(e.target.value) })}
@@ -290,7 +300,10 @@ export const ControlPanel: React.FC<ControlPanelProps> = ({
 
       {/* Section: Tipografia & Hora */}
       <section className="space-y-4 border-t border-[#1F2633] pt-6">
-        <h3 className="text-sm font-semibold text-slate-200">Relógio e tipografia</h3>
+        <div className="flex items-center gap-2.5">
+          <Icon3D name="clock" size={28} animate />
+          <h3 className="text-sm font-semibold text-slate-200">Relógio e tipografia</h3>
+        </div>
         <div className="grid grid-cols-2 gap-2.5">
           {FONT_OPTIONS.map((font) => {
             const active = config.fontId === font.id;

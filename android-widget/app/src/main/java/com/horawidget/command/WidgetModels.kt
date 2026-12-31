@@ -1,0 +1,156 @@
+package com.horawidget.command
+
+import android.content.Context
+import android.graphics.Color
+
+data class WidgetPreset(
+    val id: String,
+    val name: String,
+    val subtitle: String,
+    val fillHex: String,
+    val bezelHex: String,
+    val bezelWidthDp: Float,
+    val textHex: String,
+    val accentHex: String,
+    val opacityPercent: Int,
+    val showSides: Boolean
+)
+
+data class StudioSettings(
+    val modelId: String,
+    val fillHex: String,
+    val bezelHex: String,
+    val bezelWidthDp: Float,
+    val textHex: String,
+    val accentHex: String,
+    val opacityPercent: Int, // 0..100
+    val clockScalePercent: Int, // 75..125
+    val ringMode: String, // "minute", "battery", "day"
+    val showSides: Boolean,
+    val showWeather: Boolean,
+    val showDate: Boolean,
+    val showIcons3d: Boolean,
+    val use24Hour: Boolean,
+    val useFahrenheit: Boolean,
+    val cityName: String,
+    val latitude: Double,
+    val longitude: Double
+) {
+    fun resolvedFillColor(): Int {
+        val base = safeColor(fillHex, "#484B50")
+        val alpha = ((opacityPercent.coerceIn(0, 100) / 100f) * 255f).toInt()
+        return Color.argb(alpha, Color.red(base), Color.green(base), Color.blue(base))
+    }
+
+    fun resolvedBezelColor(): Int {
+        val base = safeColor(bezelHex, "#23262A")
+        val alpha = if (opacityPercent <= 35 && bezelHex.equals("#FFFFFF", ignoreCase = true)) 115 else 255
+        return Color.argb(alpha, Color.red(base), Color.green(base), Color.blue(base))
+    }
+
+    fun resolvedTextColor(): Int = safeColor(textHex, "#F8FAFC")
+    fun resolvedAccentColor(): Int = safeColor(accentHex, "#5AC8FA")
+
+    private fun safeColor(hex: String, fallback: String): Int =
+        try {
+            Color.parseColor(hex)
+        } catch (_: Exception) {
+            Color.parseColor(fallback)
+        }
+}
+
+object WidgetPrefs {
+    const val PREFS_NAME = "horawidget_studio_v3"
+    const val KEY_CITY = "city"
+    const val KEY_TEMP = "temp"
+    const val KEY_MAX = "max"
+    const val KEY_MIN = "min"
+
+    val PRESETS: List<WidgetPreset> = listOf(
+        WidgetPreset("classic", "Clássico", "Grafite fosco", "#484B50", "#23262A", 4.5f, "#F8FAFC", "#5AC8FA", 96, true),
+        WidgetPreset("glass", "Vidro", "Translúcido", "#1E293B", "#FFFFFF", 1.8f, "#FFFFFF", "#5AC8FA", 28, true),
+        WidgetPreset("clear", "Transparente", "Sem fundo", "#000000", "#FFFFFF", 1.4f, "#FFFFFF", "#5AC8FA", 0, true),
+        WidgetPreset("solo_glass", "1 Círculo", "Vidro compacto", "#0F172A", "#FFFFFF", 1.8f, "#FFFFFF", "#5AC8FA", 22, false),
+        WidgetPreset("oled_amber", "Âmbar OLED", "Preto noturno", "#1A1C20", "#07080A", 4.5f, "#F8FAFC", "#F59E0B", 98, true),
+        WidgetPreset("mint", "Menta", "Verde escuro", "#24302B", "#101714", 4.0f, "#ECFEFF", "#34D399", 94, true)
+    )
+
+    val ACCENT_COLORS = listOf(
+        "#5AC8FA", "#F59E0B", "#34D399", "#FFFFFF", "#FB7185", "#A3E635"
+    )
+
+    val DIAL_COLORS = listOf(
+        "#484B50", "#12161E", "#000000", "#283546", "#24342E", "#ECEBE6"
+    )
+
+    val TEXT_COLORS = listOf(
+        "#F8FAFC", "#18181B", "#F59E0B", "#6EE7B7", "#5AC8FA"
+    )
+
+    fun load(context: Context): StudioSettings {
+        val p = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+        return StudioSettings(
+            modelId = p.getString("model_id", "classic") ?: "classic",
+            fillHex = p.getString("fill_hex", "#484B50") ?: "#484B50",
+            bezelHex = p.getString("bezel_hex", "#23262A") ?: "#23262A",
+            bezelWidthDp = p.getFloat("bezel_w", 4.5f),
+            textHex = p.getString("text_hex", "#F8FAFC") ?: "#F8FAFC",
+            accentHex = p.getString("accent_hex", "#5AC8FA") ?: "#5AC8FA",
+            opacityPercent = p.getInt("opacity", 96),
+            clockScalePercent = p.getInt("clock_scale", 100),
+            ringMode = p.getString("ring_mode", "minute") ?: "minute",
+            showSides = p.getBoolean("show_sides", true),
+            showWeather = p.getBoolean("show_weather", true),
+            showDate = p.getBoolean("show_date", true),
+            showIcons3d = p.getBoolean("show_icons3d", true),
+            use24Hour = p.getBoolean("use_24h", true),
+            useFahrenheit = p.getBoolean("use_fahrenheit", false),
+            cityName = p.getString(KEY_CITY, "São Paulo") ?: "São Paulo",
+            latitude = java.lang.Double.longBitsToDouble(
+                p.getLong("lat_bits", java.lang.Double.doubleToRawLongBits(-23.5505))
+            ),
+            longitude = java.lang.Double.longBitsToDouble(
+                p.getLong("lon_bits", java.lang.Double.doubleToRawLongBits(-46.6333))
+            )
+        )
+    }
+
+    fun save(context: Context, s: StudioSettings) {
+        context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE).edit()
+            .putString("model_id", s.modelId)
+            .putString("fill_hex", s.fillHex)
+            .putString("bezel_hex", s.bezelHex)
+            .putFloat("bezel_w", s.bezelWidthDp)
+            .putString("text_hex", s.textHex)
+            .putString("accent_hex", s.accentHex)
+            .putInt("opacity", s.opacityPercent)
+            .putInt("clock_scale", s.clockScalePercent)
+            .putString("ring_mode", s.ringMode)
+            .putBoolean("show_sides", s.showSides)
+            .putBoolean("show_weather", s.showWeather)
+            .putBoolean("show_date", s.showDate)
+            .putBoolean("show_icons3d", s.showIcons3d)
+            .putBoolean("use_24h", s.use24Hour)
+            .putBoolean("use_fahrenheit", s.useFahrenheit)
+            .putString(KEY_CITY, s.cityName)
+            .putLong("lat_bits", java.lang.Double.doubleToRawLongBits(s.latitude))
+            .putLong("lon_bits", java.lang.Double.doubleToRawLongBits(s.longitude))
+            .apply()
+    }
+
+    fun applyPreset(context: Context, preset: WidgetPreset): StudioSettings {
+        val current = load(context)
+        val next = current.copy(
+            modelId = preset.id,
+            fillHex = preset.fillHex,
+            bezelHex = preset.bezelHex,
+            bezelWidthDp = preset.bezelWidthDp,
+            textHex = preset.textHex,
+            accentHex = preset.accentHex,
+            opacityPercent = preset.opacityPercent,
+            showSides = preset.showSides
+        )
+        save(context, next)
+        return next
+    }
+}

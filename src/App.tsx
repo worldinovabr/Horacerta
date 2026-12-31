@@ -3,6 +3,7 @@ import { Download, LayoutGrid, SlidersHorizontal, WifiOff } from 'lucide-react';
 import { ControlPanel } from './components/ControlPanel';
 import { ExportApkView } from './components/ExportApkView';
 import { FullscreenClock } from './components/FullscreenClock';
+import { Icon3D } from './components/Icon3D';
 import { LocationModal } from './components/LocationModal';
 import { PhonePreview } from './components/PhonePreview';
 import { PresetsView } from './components/PresetsView';
@@ -14,8 +15,8 @@ import { useOnlineStatus } from './hooks/useOnlineStatus';
 import { useWeather } from './hooks/useWeather';
 import { ActiveTab, SavedCity, WidgetConfig, WidgetPreset } from './types/widget';
 
-const STORAGE_KEY = 'horawidget_command_v2';
-const WALLPAPER_KEY = 'horawidget_wallpaper_v2';
+const STORAGE_KEY = 'horawidget_command_v3';
+const WALLPAPER_KEY = 'horawidget_wallpaper_v3';
 
 function loadConfig(): WidgetConfig {
   try {
@@ -162,13 +163,16 @@ export default function App() {
         {activeTab === 'studio' && (
           <div className="space-y-10">
             <div className="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
-              <div>
-                <h1 className="font-display text-3xl font-semibold tracking-tight text-white sm:text-4xl [text-wrap:balance]">
-                  Relógio circular com clima e bateria
-                </h1>
-                <p className="mt-2 max-w-xl text-sm leading-relaxed text-slate-400 sm:text-base">
-                  Três mostradores interativos com anel de progresso, temperatura máxima/mínima ao vivo e leitura real da bateria.
-                </p>
+              <div className="flex items-start gap-4">
+                <Icon3D name="clock" size={52} animate className="mt-1 hidden sm:inline-flex" />
+                <div>
+                  <h1 className="font-display text-3xl font-semibold tracking-tight text-white sm:text-4xl [text-wrap:balance]">
+                    Relógio circular com clima e bateria
+                  </h1>
+                  <p className="mt-2 max-w-xl text-sm leading-relaxed text-slate-400 sm:text-base">
+                    Três mostradores interativos com ícones 3D animados, anel preenchido por minuto, temperatura ao vivo e leitura real da bateria.
+                  </p>
+                </div>
               </div>
               <button
                 type="button"

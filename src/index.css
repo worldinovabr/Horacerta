@@ -86,6 +86,51 @@ input[type='range'].studio-range:focus-visible::-webkit-slider-thumb {
   padding-top: max(env(safe-area-inset-top), 0.5rem);
 }
 
+@keyframes float3d {
+  0%, 100% { transform: translateY(0px) scale(1); }
+  50% { transform: translateY(-2.5px) scale(1.04); }
+}
+
+@keyframes pulseEnergy3d {
+  0%, 100% { transform: scale(1); filter: brightness(1); }
+  50% { transform: scale(1.06); filter: brightness(1.18); }
+}
+
+@keyframes glowTemp3d {
+  0%, 100% { transform: translateY(0px) scale(1); filter: brightness(1); }
+  50% { transform: translateY(-1.5px) scale(1.05); filter: brightness(1.14); }
+}
+
+@keyframes slowSpin3d {
+  from { transform: rotate(0deg); }
+  to { transform: rotate(360deg); }
+}
+
+@keyframes clockBreath3d {
+  0%, 100% { transform: scale(1); filter: brightness(1); }
+  50% { transform: scale(1.04); filter: brightness(1.12); }
+}
+
+.anim-3d-weather {
+  animation: float3d 4.2s ease-in-out infinite;
+}
+
+.anim-3d-battery {
+  animation: pulseEnergy3d 2.8s ease-in-out infinite;
+}
+
+.anim-3d-temp {
+  animation: glowTemp3d 3.4s ease-in-out infinite;
+}
+
+.anim-3d-clock {
+  animation: clockBreath3d 3.6s ease-in-out infinite;
+}
+
+.anim-3d-palette {
+  animation: slowSpin3d 18s linear infinite;
+}
+
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after {
     animation-duration: 0.01ms !important;
