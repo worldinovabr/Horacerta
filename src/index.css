@@ -131,6 +131,58 @@ input[type='range'].studio-range:focus-visible::-webkit-slider-thumb {
   animation: slowSpin3d 18s linear infinite;
 }
 
+@keyframes rainFallWidget {
+  0% { transform: translate(0, -18px); opacity: 0; }
+  20% { opacity: 0.85; }
+  85% { opacity: 0.7; }
+  100% { transform: translate(-22px, 210px); opacity: 0; }
+}
+
+@keyframes sunPulseGlow {
+  0%, 100% { transform: scale(0.95); opacity: 0.82; }
+  50% { transform: scale(1.08); opacity: 1; }
+}
+
+@keyframes chargeOrbitSpin {
+  from { transform: rotate(0deg); }
+  to { transform: rotate(360deg); }
+}
+
+@keyframes chargeBattery3d {
+  0%, 100% { transform: perspective(220px) rotateY(0deg) scale(1); filter: brightness(1.08); }
+  50% { transform: perspective(220px) rotateY(14deg) scale(1.1); filter: brightness(1.28); }
+}
+
+@keyframes sparkRise {
+  0% { transform: translateY(10px) scale(0.6); opacity: 0; }
+  30% { opacity: 0.95; }
+  100% { transform: translateY(-24px) scale(1.1); opacity: 0; }
+}
+
+.anim-rain-drop {
+  animation: rainFallWidget linear infinite;
+}
+
+.anim-sun-glow {
+  animation: sunPulseGlow 3.6s ease-in-out infinite;
+}
+
+.anim-sun-rays {
+  animation: slowSpin3d 28s linear infinite;
+}
+
+.anim-charge-orbit {
+  animation: chargeOrbitSpin 2.4s linear infinite;
+}
+
+.anim-charge-battery-3d {
+  animation: chargeBattery3d 1.9s ease-in-out infinite;
+}
+
+.anim-spark-rise {
+  animation: sparkRise 1.6s ease-out infinite;
+}
+
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after {
     animation-duration: 0.01ms !important;

@@ -8,31 +8,31 @@ const ICON_MAP: Record<
   { src: string; alt: string; animClass: string; Fallback: React.FC<{ className?: string }> }
 > = {
   clock: {
-    src: '/src/assets/images/icon_3d_clock_emblem_1798684865215.jpg',
+    src: './src/assets/images/icon_3d_clock_emblem_1798684865215.jpg',
     alt: 'Ícone 3D de relógio',
     animClass: 'anim-3d-clock',
     Fallback: Clock,
   },
   weather: {
-    src: '/src/assets/images/icon_3d_weather_suncloud_1798684863613.jpg',
+    src: './src/assets/images/icon_3d_weather_suncloud_1798684863613.jpg',
     alt: 'Ícone 3D de clima',
     animClass: 'anim-3d-weather',
     Fallback: CloudSun,
   },
   battery: {
-    src: '/src/assets/images/icon_3d_battery_glass_1798684864471.jpg',
+    src: './src/assets/images/icon_3d_battery_glass_1798684864471.jpg',
     alt: 'Ícone 3D de bateria',
     animClass: 'anim-3d-battery',
     Fallback: BatteryCharging,
   },
   temperature: {
-    src: '/src/assets/images/icon_3d_temperature_dial_1798684864298.jpg',
+    src: './src/assets/images/icon_3d_temperature_dial_1798684864298.jpg',
     alt: 'Ícone 3D de temperatura',
     animClass: 'anim-3d-temp',
     Fallback: Thermometer,
   },
   palette: {
-    src: '/src/assets/images/icon_3d_palette_wheel_1798684865829.jpg',
+    src: './src/assets/images/icon_3d_palette_wheel_1798684865829.jpg',
     alt: 'Ícone 3D de paleta',
     animClass: 'anim-3d-palette',
     Fallback: Palette,

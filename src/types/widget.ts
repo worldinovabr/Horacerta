@@ -2,6 +2,8 @@ export type FontId = 'outfit' | 'mono' | 'antonio' | 'fraunces';
 export type WidgetStyleMode = 'triple' | 'compact';
 export type RingMetric = 'battery' | 'seconds' | 'day';
 export type TempUnit = 'C' | 'F';
+export type WidgetSize = 'small' | 'medium' | 'large';
+export type WeatherEffectMode = 'auto' | 'sun' | 'rain';
 export type ActiveTab = 'studio' | 'presets' | 'export';
 
 export interface SavedCity {
@@ -31,16 +33,22 @@ export interface WidgetConfig {
   showDate: boolean;
   showWeather: boolean;
   showSideCircles: boolean;
+  showIcons3d: boolean;
   blinkColon: boolean;
   thinDigits: boolean;
   ringMetric: RingMetric;
   tempUnit: TempUnit;
+  widgetSize: WidgetSize;
+  weatherEffectMode: WeatherEffectMode;
+  previewChargingAnim: boolean;
   textColor: string;
   accentColor: string; // Outer progress arc color (#5AC8FA cyan by default)
   bgColor: string; // Inner circle dial fill
-  bezelColor: string; // Thick outer ring frame
-  bgOpacity: number; // 40 to 100
-  clockScale: number; // 85 to 115 (%)
+  bezelColor: string; // Outer ring frame
+  bezelWidth: number; // 0 to 7 dp
+  bgOpacity: number; // 0 to 100
+  clockScale: number; // 75 to 125 (%)
+  iconScale: number; // 60 to 160 (%)
   previewBattery: number; // Used only when browser does not expose Battery API
   city: SavedCity;
 }

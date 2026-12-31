@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { Download, LayoutGrid, SlidersHorizontal, WifiOff } from 'lucide-react';
+import { Check, Download, LayoutGrid, SlidersHorizontal, WifiOff } from 'lucide-react';
 import { ControlPanel } from './components/ControlPanel';
 import { ExportApkView } from './components/ExportApkView';
 import { FullscreenClock } from './components/FullscreenClock';
@@ -14,19 +14,33 @@ import { useNow } from './hooks/useNow';
 import { useOnlineStatus } from './hooks/useOnlineStatus';
 import { useWeather } from './hooks/useWeather';
 import { ActiveTab, SavedCity, WidgetConfig, WidgetPreset } from './types/widget';
+import {
+  applyNativeWidget,
+  getNativeDeviceInfo,
+  getNativeSettingsPatch,
+  isNativeAndroidApp,
+  isNativeConfigureMode,
+  syncNativeSettings,
+} from './utils/androidBridge';
 
-const STORAGE_KEY = 'horawidget_command_v3';
-const WALLPAPER_KEY = 'horawidget_wallpaper_v3';
+const STORAGE_KEY = 'horawidget_command_v4';
+const WALLPAPER_KEY = 'horawidget_wallpaper_v4';
 
 function loadConfig(): WidgetConfig {
   try {
-    const raw = localStorage.getItem(STORAGE_KEY);
-    if (!raw) return DEFAULT_CONFIG;
-    const parsed = JSON.parse(raw) as Partial<WidgetConfig>;
-    return {
+    const raw = localStorage.getItem(STORAGE_KEY) || localStorage.getItem('horawidget_command_v3');
+    const localParsed = raw ? (JSON.parse(raw) as Partial<WidgetConfig>) : {};
+    const nativePatch = isNativeAndroidApp() ? getNativeSettingsPatch() : null;
+    const merged: WidgetConfig = {
       ...DEFAULT_CONFIG,
-      ...parsed,
-      city: parsed.city?.latitude !== undefined ? parsed.city : DEFAULT_CONFIG.city,
+      ...localParsed,
+      ...(nativePatch
+        ? Object.fromEntries(Object.entries(nativePatch).filter(([, v]) => v !== undefined))
+        : {}),
+    };
+    return {
+      ...merged,
+      city: merged.city?.latitude !== undefined ? merged.city : DEFAULT_CONFIG.city,
     };
   } catch {
     return DEFAULT_CONFIG;
@@ -35,13 +49,16 @@ function loadConfig(): WidgetConfig {
 
 function loadWallpaper(): string {
   try {
-    return localStorage.getItem(WALLPAPER_KEY) || 'travertine';
+    return localStorage.getItem(WALLPAPER_KEY) || localStorage.getItem('horawidget_wallpaper_v3') || 'travertine';
   } catch {
     return 'travertine';
   }
 }
 
 export default function App() {
+  const inNativeApk = isNativeAndroidApp();
+  const configureMode = inNativeApk && isNativeConfigureMode();
+
   const now = useNow();
   const isOnline = useOnlineStatus();
   const [config, setConfig] = useState<WidgetConfig>(loadConfig);
@@ -49,8 +66,16 @@ export default function App() {
   const [activeTab, setActiveTab] = useState<ActiveTab>('studio');
   const [fullscreen, setFullscreen] = useState(false);
   const [locationOpen, setLocationOpen] = useState(false);
+  const [nativeSavedToast, setNativeSavedToast] = useState(false);
+  const [nativeBattery, setNativeBattery] = useState(() =>
+    inNativeApk ? getNativeDeviceInfo() : null
+  );
 
-  const battery = useBattery(config.previewBattery);
+  const webBattery = useBattery(config.previewBattery);
+  const batteryLevel = nativeBattery ? nativeBattery.batteryPercent : webBattery.level;
+  const batteryCharging = nativeBattery ? nativeBattery.isCharging : webBattery.charging;
+  const batterySupported = inNativeApk || webBattery.supported;
+
   const { weather, loading: weatherLoading, refresh: refreshWeather } = useWeather(
     config.city
   );
@@ -70,6 +95,25 @@ export default function App() {
       // Ignore storage errors.
     }
   }, [wallpaperId]);
+
+  // Periodically refresh real Android battery info when inside the APK
+  useEffect(() => {
+    if (!inNativeApk) return;
+    const id = window.setInterval(() => {
+      const info = getNativeDeviceInfo();
+      if (info) setNativeBattery(info);
+    }, 5000);
+    return () => window.clearInterval(id);
+  }, [inNativeApk]);
+
+  // Live sync every adjustment directly to the native Android home-screen widget
+  useEffect(() => {
+    if (!inNativeApk) return;
+    const timer = window.setTimeout(() => {
+      syncNativeSettings(config, weather);
+    }, 90);
+    return () => window.clearTimeout(timer);
+  }, [inNativeApk, config, weather]);
 
   const handleUpdateConfig = (patch: Partial<WidgetConfig>) => {
     setConfig((prev) => ({ ...prev, ...patch }));
@@ -109,17 +153,29 @@ export default function App() {
     setWallpaperId('travertine');
   };
 
-  const navItems: { id: ActiveTab; label: string; Icon: React.FC<{ className?: string }> }[] = [
-    { id: 'studio', label: 'Estúdio', Icon: SlidersHorizontal },
-    { id: 'presets', label: 'Estilos', Icon: LayoutGrid },
-    { id: 'export', label: 'Baixar APK', Icon: Download },
-  ];
+  const handleApplyNative = () => {
+    syncNativeSettings(config, weather);
+    applyNativeWidget();
+    setNativeSavedToast(true);
+    window.setTimeout(() => setNativeSavedToast(false), 2200);
+  };
+
+  const navItems: { id: ActiveTab; label: string; Icon: React.FC<{ className?: string }> }[] = inNativeApk
+    ? [
+        { id: 'studio', label: 'Estúdio', Icon: SlidersHorizontal },
+        { id: 'presets', label: 'Estilos', Icon: LayoutGrid },
+      ]
+    : [
+        { id: 'studio', label: 'Estúdio', Icon: SlidersHorizontal },
+        { id: 'presets', label: 'Estilos', Icon: LayoutGrid },
+        { id: 'export', label: 'Baixar APK', Icon: Download },
+      ];
 
   return (
     <div className="min-h-dvh bg-[#0D1015] text-[#F1F5F9]">
       {/* Top Bar Contract: 3 zones separated by gap-8 */}
       <header className="sticky top-0 z-30 border-b border-[#1E2430] bg-[#0D1015]/90 backdrop-blur-md">
-        <div className="mx-auto flex h-14 max-w-6xl items-center justify-between gap-8 px-4 sm:px-6 lg:h-16">
+        <div className="mx-auto flex h-14 max-w-6xl items-center justify-between gap-4 px-4 sm:px-6 lg:h-16">
           {/* Zone 1: Brand wordmark */}
           <button
             type="button"
@@ -151,37 +207,52 @@ export default function App() {
             })}
           </nav>
 
-          {/* Zone 3: 1 primary action */}
+          {/* Zone 3: Primary action */}
           <div className="flex items-center shrink-0">
-            <PWAInstallButton compact />
+            {inNativeApk ? (
+              <button
+                type="button"
+                onClick={handleApplyNative}
+                className="inline-flex min-h-[38px] items-center gap-1.5 rounded-lg bg-sky-400 px-3.5 text-xs font-semibold text-[#0D1015] hover:bg-sky-300 transition-colors whitespace-nowrap shrink-0"
+              >
+                <Check className="h-3.5 w-3.5 stroke-[2.6]" />
+                {configureMode ? 'Salvar' : 'Aplicar no widget'}
+              </button>
+            ) : (
+              <PWAInstallButton compact />
+            )}
           </div>
         </div>
       </header>
 
       {/* Main Content */}
-      <main className="mx-auto max-w-6xl px-4 pt-8 pb-28 sm:px-6 md:pb-16 lg:pt-10">
+      <main className="mx-auto max-w-6xl px-4 pt-6 pb-28 sm:px-6 md:pb-16 lg:pt-10">
         {activeTab === 'studio' && (
-          <div className="space-y-10">
+          <div className="space-y-8">
             <div className="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
               <div className="flex items-start gap-4">
-                <Icon3D name="clock" size={52} animate className="mt-1 hidden sm:inline-flex" />
+                <Icon3D name="clock" size={48} animate className="mt-1 hidden sm:inline-flex" />
                 <div>
-                  <h1 className="font-display text-3xl font-semibold tracking-tight text-white sm:text-4xl [text-wrap:balance]">
+                  <h1 className="font-display text-2xl font-semibold tracking-tight text-white sm:text-4xl [text-wrap:balance]">
                     Relógio circular com clima e bateria
                   </h1>
-                  <p className="mt-2 max-w-xl text-sm leading-relaxed text-slate-400 sm:text-base">
-                    Três mostradores interativos com ícones 3D animados, anel preenchido por minuto, temperatura ao vivo e leitura real da bateria.
+                  <p className="mt-1.5 max-w-xl text-sm leading-relaxed text-slate-400 sm:text-base">
+                    {inNativeApk
+                      ? 'Cada ajuste abaixo atualiza o widget na sua tela inicial em tempo real.'
+                      : 'Três mostradores interativos com ícones 3D animados, anel preenchido por minuto, temperatura ao vivo e leitura real da bateria.'}
                   </p>
                 </div>
               </div>
-              <button
-                type="button"
-                onClick={() => setActiveTab('export')}
-                className="inline-flex min-h-[44px] w-fit items-center gap-2 rounded-lg border border-[#2A3342] bg-[#141922] px-4 text-sm font-medium text-slate-100 hover:border-sky-400/70 transition-colors whitespace-nowrap shrink-0"
-              >
-                <Download className="h-4 w-4 text-sky-400" />
-                Gerar projeto APK
-              </button>
+              {!inNativeApk && (
+                <button
+                  type="button"
+                  onClick={() => setActiveTab('export')}
+                  className="inline-flex min-h-[44px] w-fit items-center gap-2 rounded-lg border border-[#2A3342] bg-[#141922] px-4 text-sm font-medium text-slate-100 hover:border-sky-400/70 transition-colors whitespace-nowrap shrink-0"
+                >
+                  <Download className="h-4 w-4 text-sky-400" />
+                  Gerar projeto APK
+                </button>
+              )}
             </div>
 
             <div className="grid grid-cols-1 gap-10 lg:grid-cols-12 lg:items-start">
@@ -190,8 +261,8 @@ export default function App() {
                   config={config}
                   now={now}
                   weather={weather}
-                  batteryLevel={battery.level}
-                  batteryCharging={battery.charging}
+                  batteryLevel={batteryLevel}
+                  batteryCharging={batteryCharging}
                   wallpaperId={wallpaperId}
                   onChangeWallpaper={setWallpaperId}
                   onToggleSides={handleToggleSides}
@@ -205,7 +276,7 @@ export default function App() {
               <div className="lg:col-span-7">
                 <ControlPanel
                   config={config}
-                  batterySupported={battery.supported}
+                  batterySupported={batterySupported}
                   weatherLoading={weatherLoading}
                   onChange={handleUpdateConfig}
                   onOpenLocation={() => setLocationOpen(true)}
@@ -222,13 +293,13 @@ export default function App() {
             currentConfig={config}
             now={now}
             weather={weather}
-            batteryLevel={battery.level}
-            batteryCharging={battery.charging}
+            batteryLevel={batteryLevel}
+            batteryCharging={batteryCharging}
             onApplyPreset={handleApplyPreset}
           />
         )}
 
-        {activeTab === 'export' && (
+        {!inNativeApk && activeTab === 'export' && (
           <ExportApkView
             config={config}
             onChange={handleUpdateConfig}
@@ -236,6 +307,13 @@ export default function App() {
           />
         )}
       </main>
+
+      {nativeSavedToast && (
+        <div className="fixed bottom-20 left-1/2 -translate-x-1/2 z-50 flex items-center gap-2 rounded-lg border border-sky-400/50 bg-[#141A24] px-4 py-2 text-xs font-medium text-sky-300 shadow-xl">
+          <Check className="h-3.5 w-3.5" />
+          <span>Widget atualizado!</span>
+        </div>
+      )}
 
       {!isOnline && (
         <div className="fixed bottom-20 md:bottom-5 left-4 z-40 flex items-center gap-2 rounded-lg border border-sky-400/40 bg-[#181D26] px-3.5 py-2 text-xs font-medium text-sky-300 shadow-lg">
@@ -247,7 +325,9 @@ export default function App() {
       {/* Mobile Bottom Tab Bar */}
       <nav
         aria-label="Navegação principal"
-        className="fixed bottom-0 inset-x-0 z-30 grid grid-cols-3 border-t border-[#1E2430] bg-[#0D1015]/95 backdrop-blur-md md:hidden pb-safe"
+        className={`fixed bottom-0 inset-x-0 z-30 grid ${
+          inNativeApk ? 'grid-cols-3' : 'grid-cols-3'
+        } border-t border-[#1E2430] bg-[#0D1015]/95 backdrop-blur-md md:hidden pb-safe`}
       >
         {navItems.map(({ id, label, Icon }) => {
           const active = activeTab === id;
@@ -267,6 +347,18 @@ export default function App() {
             </button>
           );
         })}
+        {inNativeApk && (
+          <button
+            type="button"
+            onClick={handleApplyNative}
+            className="flex min-h-[54px] flex-col items-center justify-center gap-1 text-sky-400 font-semibold"
+          >
+            <Check className="h-5 w-5 stroke-[2.5]" />
+            <span className="text-[11px] whitespace-nowrap">
+              {configureMode ? 'Salvar' : 'Aplicar'}
+            </span>
+          </button>
+        )}
       </nav>
 
       {fullscreen && (
@@ -274,8 +366,8 @@ export default function App() {
           config={config}
           now={now}
           weather={weather}
-          batteryLevel={battery.level}
-          batteryCharging={battery.charging}
+          batteryLevel={batteryLevel}
+          batteryCharging={batteryCharging}
           onToggleSides={handleToggleSides}
           onOpenLocation={() => setLocationOpen(true)}
           onCyclePalette={handleCyclePalette}

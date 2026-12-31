@@ -6,11 +6,14 @@ import {defineConfig} from 'vite';
 import {VitePWA} from 'vite-plugin-pwa';
 
 export default defineConfig(() => {
+  const isAndroidBundle = process.env.VITE_ANDROID_BUNDLE === '1';
   return {
+    base: isAndroidBundle ? './' : '/',
     plugins: [
       react(),
       tailwindcss(),
-      VitePWA({
+      !isAndroidBundle &&
+        VitePWA({
         registerType: 'autoUpdate',
         includeAssets: ['icon.svg', 'apple-touch-icon.png', 'pwa-192x192.png', 'pwa-512x512.png', 'pwa-maskable-512x512.png'],
         manifest: {

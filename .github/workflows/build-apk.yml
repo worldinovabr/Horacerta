@@ -8,12 +8,24 @@ on:
 jobs:
   build-apk:
     runs-on: ubuntu-latest
-    defaults:
-      run:
-        working-directory: android-widget
     steps:
       - name: Baixar codigo
         uses: actions/checkout@v4
+
+      - name: Configurar Node 22
+        uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+
+      - name: Gerar interface web do Estudio (offline para o APK)
+        env:
+          VITE_ANDROID_BUNDLE: '1'
+        run: |
+          npm install --no-audit --no-fund
+          npm run build
+          rm -rf android-widget/app/src/main/assets/www
+          mkdir -p android-widget/app/src/main/assets/www
+          cp -r dist/* android-widget/app/src/main/assets/www/
 
       - name: Configurar Java 17
         uses: actions/setup-java@v4
@@ -22,6 +34,7 @@ jobs:
           java-version: '17'
 
       - name: Preparar Android SDK 34
+        working-directory: android-widget
         run: |
           SDK_ROOT="${ANDROID_HOME:-/usr/local/lib/android/sdk}"
           echo "sdk.dir=$SDK_ROOT" > local.properties
@@ -40,6 +53,7 @@ jobs:
           validate-wrappers: false
 
       - name: Compilar APK Debug
+        working-directory: android-widget
         run: gradle assembleDebug --no-daemon --stacktrace
 
       - name: Enviar APK para Download

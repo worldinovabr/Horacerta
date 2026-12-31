@@ -1,7 +1,7 @@
 import React from 'react';
 import { MapPin, RefreshCw, RotateCcw } from 'lucide-react';
 import { ACCENT_SWATCHES, DIAL_SWATCHES, FONT_OPTIONS } from '../data/presets';
-import { RingMetric, WidgetConfig } from '../types/widget';
+import { RingMetric, WeatherEffectMode, WidgetConfig, WidgetSize } from '../types/widget';
 import { Icon3D } from './Icon3D';
 
 interface ControlPanelProps {
@@ -67,6 +67,18 @@ export const ControlPanel: React.FC<ControlPanelProps> = ({
     { id: 'day', label: 'Dia' },
   ];
 
+  const sizeOptions: { id: WidgetSize; label: string }[] = [
+    { id: 'small', label: 'Pequeno' },
+    { id: 'medium', label: 'Médio' },
+    { id: 'large', label: 'Grande' },
+  ];
+
+  const fxOptions: { id: WeatherEffectMode; label: string }[] = [
+    { id: 'auto', label: 'Auto (Real)' },
+    { id: 'sun', label: 'Sol' },
+    { id: 'rain', label: 'Chuva' },
+  ];
+
   return (
     <div className="space-y-8">
       {/* Header row */}
@@ -76,7 +88,7 @@ export const ControlPanel: React.FC<ControlPanelProps> = ({
             Ajustes do widget circular
           </h2>
           <p className="mt-1 text-sm text-slate-400">
-            Personalize os três mostradores, o anel de progresso e o clima ao vivo.
+            Personalize os três mostradores, tamanhos, efeitos de clima e bateria 3D.
           </p>
         </div>
         <button
@@ -134,6 +146,28 @@ export const ControlPanel: React.FC<ControlPanelProps> = ({
           </button>
         </div>
 
+        <div className="flex items-center justify-between gap-2 pt-1">
+          <span className="text-xs font-medium text-slate-300">Efeito visual do clima</span>
+          <div className="flex items-center gap-1 rounded-lg bg-[#161B24] p-1">
+            {fxOptions.map((opt) => (
+              <button
+                key={opt.id}
+                type="button"
+                onClick={() => onChange({ weatherEffectMode: opt.id })}
+                className={`min-h-[32px] rounded-md px-2.5 text-xs font-medium transition-colors whitespace-nowrap shrink-0 ${
+                  config.weatherEffectMode === opt.id
+                    ? opt.id === 'sun'
+                      ? 'bg-amber-400 text-[#0D1015]'
+                      : 'bg-sky-400 text-[#0D1015]'
+                    : 'text-slate-300 hover:text-white'
+                }`}
+              >
+                {opt.label}
+              </button>
+            ))}
+          </div>
+        </div>
+
         <div className="space-y-1">
           <ToggleRow
             label="Mostrar círculos laterais"
@@ -145,6 +179,11 @@ export const ControlPanel: React.FC<ControlPanelProps> = ({
             label="Mostrar clima no círculo central"
             checked={config.showWeather}
             onToggle={() => onChange({ showWeather: !config.showWeather })}
+          />
+          <ToggleRow
+            label="Mostrar ícones 3D animados"
+            checked={config.showIcons3d}
+            onToggle={() => onChange({ showIcons3d: !config.showIcons3d })}
           />
         </div>
       </section>
@@ -217,6 +256,13 @@ export const ControlPanel: React.FC<ControlPanelProps> = ({
           </div>
         </div>
 
+        <ToggleRow
+          label="Testar animação 3D da bateria"
+          description="Ativa automaticamente ao carregar ou com bateria baixa (≤20%)."
+          checked={config.previewChargingAnim}
+          onToggle={() => onChange({ previewChargingAnim: !config.previewChargingAnim })}
+        />
+
         {!batterySupported && (
           <div className="space-y-2 pt-1">
             <div className="flex items-center justify-between text-xs">
@@ -284,7 +330,7 @@ export const ControlPanel: React.FC<ControlPanelProps> = ({
           <div className="flex items-center justify-between text-xs">
             <span className="text-slate-300">Opacidade dos círculos</span>
             <span className="font-mono tabular-nums text-slate-200">
-              {config.bgOpacity}%
+              {config.bgOpacity === 0 ? '0% (Transparente)' : `${config.bgOpacity}%`}
             </span>
           </div>
           <input
@@ -293,6 +339,78 @@ export const ControlPanel: React.FC<ControlPanelProps> = ({
             max={100}
             value={config.bgOpacity}
             onChange={(e) => onChange({ bgOpacity: Number(e.target.value) })}
+            className="studio-range"
+          />
+        </div>
+
+        <div className="flex items-center justify-between gap-2 pt-1">
+          <span className="text-xs font-medium text-slate-300">Tamanho do widget</span>
+          <div className="flex items-center gap-1 rounded-lg bg-[#161B24] p-1">
+            {sizeOptions.map((opt) => (
+              <button
+                key={opt.id}
+                type="button"
+                onClick={() => onChange({ widgetSize: opt.id })}
+                className={`min-h-[32px] rounded-md px-3 text-xs font-medium transition-colors whitespace-nowrap shrink-0 ${
+                  config.widgetSize === opt.id
+                    ? 'bg-sky-400 text-[#0D1015]'
+                    : 'text-slate-300 hover:text-white'
+                }`}
+              >
+                {opt.label}
+              </button>
+            ))}
+          </div>
+        </div>
+
+        <div className="space-y-2 pt-1">
+          <div className="flex items-center justify-between text-xs">
+            <span className="text-slate-300">Tamanho dos ícones 3D</span>
+            <span className="font-mono tabular-nums text-slate-200">
+              {config.iconScale}%
+            </span>
+          </div>
+          <input
+            type="range"
+            min={60}
+            max={160}
+            value={config.iconScale}
+            onChange={(e) => onChange({ iconScale: Number(e.target.value) })}
+            className="studio-range"
+          />
+        </div>
+
+        <div className="space-y-2 pt-1">
+          <div className="flex items-center justify-between text-xs">
+            <span className="text-slate-300">Tamanho da hora</span>
+            <span className="font-mono tabular-nums text-slate-200">
+              {config.clockScale}%
+            </span>
+          </div>
+          <input
+            type="range"
+            min={75}
+            max={125}
+            value={config.clockScale}
+            onChange={(e) => onChange({ clockScale: Number(e.target.value) })}
+            className="studio-range"
+          />
+        </div>
+
+        <div className="space-y-2 pt-1">
+          <div className="flex items-center justify-between text-xs">
+            <span className="text-slate-300">Espessura da borda</span>
+            <span className="font-mono tabular-nums text-slate-200">
+              {config.bezelWidth.toFixed(1)} dp
+            </span>
+          </div>
+          <input
+            type="range"
+            min={0}
+            max={7}
+            step={0.5}
+            value={config.bezelWidth}
+            onChange={(e) => onChange({ bezelWidth: Number(e.target.value) })}
             className="studio-range"
           />
         </div>
