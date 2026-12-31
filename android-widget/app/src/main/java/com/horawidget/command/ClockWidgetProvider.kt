@@ -198,7 +198,7 @@ class ClockWidgetProvider : AppWidgetProvider() {
                 condition == "rain" ||
                 condition == "sun"
 
-            val delayMs = if (animateFast) 3500L else 15 * 60 * 1000L
+            val delayMs = if (animateFast) 15000L else 15 * 60 * 1000L
             alarmManager.set(AlarmManager.RTC, System.currentTimeMillis() + delayMs, pending)
         }
 

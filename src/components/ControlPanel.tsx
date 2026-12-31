@@ -52,7 +52,7 @@ const ToggleRow: React.FC<ToggleRowProps> = ({
   </button>
 );
 
-export const ControlPanel: React.FC<ControlPanelProps> = ({
+export const ControlPanel: React.FC<ControlPanelProps> = React.memo(({
   config,
   batterySupported,
   weatherLoading,
@@ -504,4 +504,4 @@ export const ControlPanel: React.FC<ControlPanelProps> = ({
       </section>
     </div>
   );
-};
+});

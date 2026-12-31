@@ -11,8 +11,8 @@ android {
         applicationId = "com.horawidget.command"
         minSdk = 24
         targetSdk = 34
-        versionCode = 8
-        versionName = "4.1"
+        versionCode = 10
+        versionName = "4.3"
     }
 
     buildTypes {

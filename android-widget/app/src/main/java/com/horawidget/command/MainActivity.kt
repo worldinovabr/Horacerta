@@ -19,6 +19,7 @@ import android.widget.Toast
 import androidx.appcompat.app.AppCompatActivity
 import androidx.webkit.WebViewAssetLoader
 import org.json.JSONObject
+import kotlin.concurrent.thread
 
 class MainActivity : AppCompatActivity() {
 
@@ -186,7 +187,7 @@ class MainActivity : AppCompatActivity() {
                         .apply()
                 }
 
-                runOnUiThread {
+                thread {
                     ClockWidgetProvider.updateAllWidgets(this@MainActivity)
                 }
 
