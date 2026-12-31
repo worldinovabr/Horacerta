@@ -11,6 +11,8 @@ import android.content.IntentFilter
 import android.graphics.Bitmap
 import android.graphics.Canvas
 import android.os.BatteryManager
+import android.os.Build
+import android.os.Bundle
 import android.util.TypedValue
 import android.view.View
 import android.widget.RemoteViews
@@ -19,6 +21,7 @@ import java.net.HttpURLConnection
 import java.net.URL
 import java.util.Calendar
 import kotlin.concurrent.thread
+import kotlin.math.min
 import kotlin.math.roundToInt
 
 class ClockWidgetProvider : AppWidgetProvider() {
@@ -118,6 +121,13 @@ class ClockWidgetProvider : AppWidgetProvider() {
             val cal = Calendar.getInstance()
             val secProgress = cal.get(Calendar.SECOND) / 60f
 
+            val useNativeSecondHand = Build.VERSION.SDK_INT >= Build.VERSION_CODES.S && s.ringMode == "minute" && s.animRing
+            val condition = WidgetPrefs.resolveWeatherCondition(s.weatherEffectMode, weatherCode)
+            val showRainAnim = s.showWeather && s.animWeatherFx && condition == "rain"
+            val showSunAnim = s.showWeather && s.animWeatherFx && condition == "sun"
+            val showChargeOrbit = s.showSides && s.animCharging3d && (battery.isCharging || s.previewChargingAnim)
+            val showLowOrbit = s.showSides && s.animCharging3d && !battery.isCharging && !s.previewChargingAnim && battery.percent <= 20
+
             WidgetArtworkRenderer.render(
                 context = context,
                 canvas = canvas,
@@ -131,7 +141,9 @@ class ClockWidgetProvider : AppWidgetProvider() {
                 minText = "$min ▼",
                 weatherCode = weatherCode,
                 drawClockTimeAndDate = false,
-                timeSecProgress = secProgress
+                timeSecProgress = secProgress,
+                drawSecondDot = !useNativeSecondHand,
+                useNativeLauncherAnims = true
             )
 
             val sizeScale = s.sizeScale()
@@ -140,9 +152,57 @@ class ClockWidgetProvider : AppWidgetProvider() {
             val clockSp = 39f * sizeScale * (s.clockScalePercent / 100f)
             val dateSp = 10f * sizeScale
 
+            val iconScale = s.iconScalePercent.coerceIn(60, 160) / 100f
+            val sideGrow = if (iconScale > 1f) 1f + (iconScale - 1f) * 0.50f else 1f - (1f - iconScale) * 0.14f
+            val rawCenterR = 92f
+            val rawSideR = 64f * sideGrow
+            val rawSideOffset = 94f + (rawSideR - 64f) * 0.72f
+            val requiredHalfW = rawSideOffset + rawSideR + 6f
+            val requiredHalfH = maxOf(rawCenterR, rawSideR) + 10f
+
             for (id in ids) {
                 val views = RemoteViews(context.packageName, R.layout.widget_digital_clock)
                 views.setImageViewBitmap(R.id.img_widget_canvas, canvasBmp)
+
+                // Toggle real native launcher animations (zero AlarmManager throttling!)
+                views.setViewVisibility(R.id.flip_rain_fx, if (showRainAnim) View.VISIBLE else View.GONE)
+                views.setViewVisibility(R.id.prog_sun_rays, if (showSunAnim) View.VISIBLE else View.GONE)
+                views.setViewVisibility(R.id.prog_battery_orbit, if (showChargeOrbit) View.VISIBLE else View.GONE)
+                views.setViewVisibility(R.id.prog_battery_low_orbit, if (showLowOrbit) View.VISIBLE else View.GONE)
+
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+                    views.setViewVisibility(R.id.widget_second_clock, if (useNativeSecondHand) View.VISIBLE else View.GONE)
+
+                    val opts = manager.getAppWidgetOptions(id)
+                    val minW = opts.getInt(AppWidgetManager.OPTION_APPWIDGET_MIN_WIDTH, 280).toFloat().coerceAtLeast(180f)
+                    val minH = opts.getInt(AppWidgetManager.OPTION_APPWIDGET_MIN_HEIGHT, 160).toFloat().coerceAtLeast(110f)
+                    val unitScale = min(minW / (requiredHalfW * 2f), minH / (requiredHalfH * 2f)) * sizeScale
+
+                    val clockBoxDp = (86f * unitScale) / 0.45f
+                    views.setViewLayoutWidth(R.id.widget_second_clock, clockBoxDp, TypedValue.COMPLEX_UNIT_DIP)
+                    views.setViewLayoutHeight(R.id.widget_second_clock, clockBoxDp, TypedValue.COMPLEX_UNIT_DIP)
+
+                    val rainBoxDp = (86f * unitScale) / 0.43f
+                    views.setViewLayoutWidth(R.id.flip_rain_fx, rainBoxDp, TypedValue.COMPLEX_UNIT_DIP)
+                    views.setViewLayoutHeight(R.id.flip_rain_fx, rainBoxDp, TypedValue.COMPLEX_UNIT_DIP)
+
+                    val sunBoxDp = 82f * unitScale * iconScale.coerceIn(0.8f, 1.35f)
+                    views.setViewLayoutWidth(R.id.prog_sun_rays, sunBoxDp, TypedValue.COMPLEX_UNIT_DIP)
+                    views.setViewLayoutHeight(R.id.prog_sun_rays, sunBoxDp, TypedValue.COMPLEX_UNIT_DIP)
+                    views.setViewLayoutMargin(R.id.prog_sun_rays, RemoteViews.MARGIN_BOTTOM, 52f * unitScale, TypedValue.COMPLEX_UNIT_DIP)
+
+                    val battOffsetX = (rawSideOffset + rawSideR * 0.44f) * unitScale
+                    val battOrbitDp = (27f * iconScale + 18f) * unitScale
+                    views.setViewLayoutWidth(R.id.prog_battery_orbit, battOrbitDp, TypedValue.COMPLEX_UNIT_DIP)
+                    views.setViewLayoutHeight(R.id.prog_battery_orbit, battOrbitDp, TypedValue.COMPLEX_UNIT_DIP)
+                    views.setViewLayoutMargin(R.id.prog_battery_orbit, RemoteViews.MARGIN_START, battOffsetX, TypedValue.COMPLEX_UNIT_DIP)
+                    views.setViewLayoutMargin(R.id.prog_battery_orbit, RemoteViews.MARGIN_BOTTOM, 12f * unitScale, TypedValue.COMPLEX_UNIT_DIP)
+
+                    views.setViewLayoutWidth(R.id.prog_battery_low_orbit, battOrbitDp, TypedValue.COMPLEX_UNIT_DIP)
+                    views.setViewLayoutHeight(R.id.prog_battery_low_orbit, battOrbitDp, TypedValue.COMPLEX_UNIT_DIP)
+                    views.setViewLayoutMargin(R.id.prog_battery_low_orbit, RemoteViews.MARGIN_START, battOffsetX, TypedValue.COMPLEX_UNIT_DIP)
+                    views.setViewLayoutMargin(R.id.prog_battery_low_orbit, RemoteViews.MARGIN_BOTTOM, 12f * unitScale, TypedValue.COMPLEX_UNIT_DIP)
+                }
 
                 views.setCharSequence(R.id.widget_time, "setFormat12Hour", timeFormat)
                 views.setCharSequence(R.id.widget_time, "setFormat24Hour", timeFormat)
@@ -233,6 +293,16 @@ class ClockWidgetProvider : AppWidgetProvider() {
         renderWidgets(context, appWidgetManager, appWidgetIds)
         scheduleNextTick(context)
         fetchWeatherNow(context)
+    }
+
+    override fun onAppWidgetOptionsChanged(
+        context: Context,
+        appWidgetManager: AppWidgetManager,
+        appWidgetId: Int,
+        newOptions: Bundle
+    ) {
+        super.onAppWidgetOptionsChanged(context, appWidgetManager, appWidgetId, newOptions)
+        renderWidgets(context, appWidgetManager, intArrayOf(appWidgetId))
     }
 
     override fun onDisabled(context: Context) {

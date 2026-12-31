@@ -83,7 +83,9 @@ object WidgetArtworkRenderer {
         formattedTime: String = "",
         formattedDate: String = "",
         timeSecProgress: Float? = null,
-        animTimeSeconds: Double = System.currentTimeMillis() / 1000.0
+        animTimeSeconds: Double = System.currentTimeMillis() / 1000.0,
+        drawSecondDot: Boolean = true,
+        useNativeLauncherAnims: Boolean = false
     ) {
         val iconScale = (settings.iconScalePercent.coerceIn(60, 160) / 100f)
         // Side circles expand smoothly along with 3D icon size so icons always have comfortable room!
@@ -161,7 +163,10 @@ object WidgetArtworkRenderer {
         // 3. Weather atmospheric effects inside the center circle (clipped strictly inside centerR)
         val condition = WidgetPrefs.resolveWeatherCondition(settings.weatherEffectMode, weatherCode)
         if (settings.showWeather && settings.animWeatherFx && (condition == "sun" || condition == "rain")) {
-            drawCenterWeatherEffect(canvas, cx, cy, centerR - 4f * scale, scale, condition, animTimeSeconds)
+            drawCenterWeatherEffect(
+                canvas, cx, cy, centerR - 4f * scale, scale, condition, animTimeSeconds,
+                drawStaticBackdropOnly = useNativeLauncherAnims
+            )
         }
 
         // 4. Progress ring arc inside center circle
@@ -194,7 +199,7 @@ object WidgetArtworkRenderer {
         canvas.drawArc(arcRect, startAngle, maxSweep, false, trackPaint)
         canvas.drawArc(arcRect, startAngle, sweep, false, arcPaint)
 
-        if (isMinute) {
+        if (isMinute && drawSecondDot) {
             val rad = Math.toRadians((startAngle + sweep).toDouble())
             val dx = cx + arcPad * cos(rad).toFloat()
             val dy = cy + arcPad * sin(rad).toFloat()
@@ -274,7 +279,8 @@ object WidgetArtworkRenderer {
                     scale = scale,
                     color = energyColor,
                     animT = animTimeSeconds,
-                    isChargingStyle = (isCharging || settings.previewChargingAnim)
+                    isChargingStyle = (isCharging || settings.previewChargingAnim),
+                    drawOrbitArcs = !useNativeLauncherAnims
                 )
             }
 
@@ -374,7 +380,8 @@ object WidgetArtworkRenderer {
         clipR: Float,
         scale: Float,
         condition: String,
-        animT: Double
+        animT: Double,
+        drawStaticBackdropOnly: Boolean = false
     ) {
         val clipPath = Path().apply {
             addCircle(cx, cy, clipR, Path.Direction.CW)
@@ -400,27 +407,29 @@ object WidgetArtworkRenderer {
             }
             canvas.drawCircle(sunX, sunY, glowR, sunGlow)
 
-            // Soft rotating golden sun rays
-            val rayPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-                style = Paint.Style.STROKE
-                strokeCap = Paint.Cap.ROUND
-                strokeWidth = 2.0f * scale
-                color = Color.argb(62, 255, 232, 148)
-            }
-            val rayCount = 10
-            val rotOffset = (animT * 12.0)
-            for (i in 0 until rayCount) {
-                val deg = rotOffset + i * (360.0 / rayCount)
-                val rad = Math.toRadians(deg)
-                val r1 = 22f * scale
-                val r2 = (46f + (sin(animT * 2.5 + i) * 6.0).toFloat()) * scale
-                canvas.drawLine(
-                    sunX + r1 * cos(rad).toFloat(),
-                    sunY + r1 * sin(rad).toFloat(),
-                    sunX + r2 * cos(rad).toFloat(),
-                    sunY + r2 * sin(rad).toFloat(),
-                    rayPaint
-                )
+            // Soft rotating golden sun rays (handled natively by ProgressBar spinner on home-screen widget)
+            if (!drawStaticBackdropOnly) {
+                val rayPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+                    style = Paint.Style.STROKE
+                    strokeCap = Paint.Cap.ROUND
+                    strokeWidth = 2.0f * scale
+                    color = Color.argb(62, 255, 232, 148)
+                }
+                val rayCount = 10
+                val rotOffset = (animT * 12.0)
+                for (i in 0 until rayCount) {
+                    val deg = rotOffset + i * (360.0 / rayCount)
+                    val rad = Math.toRadians(deg)
+                    val r1 = 22f * scale
+                    val r2 = (46f + (sin(animT * 2.5 + i) * 6.0).toFloat()) * scale
+                    canvas.drawLine(
+                        sunX + r1 * cos(rad).toFloat(),
+                        sunY + r1 * sin(rad).toFloat(),
+                        sunX + r2 * cos(rad).toFloat(),
+                        sunY + r2 * sin(rad).toFloat(),
+                        rayPaint
+                    )
+                }
             }
         } else if (condition == "rain") {
             // Soft cool stormy mist at top
@@ -434,24 +443,26 @@ object WidgetArtworkRenderer {
             }
             canvas.drawCircle(cx, cy, clipR, mistPaint)
 
-            // Animated diagonal falling raindrops
-            val dropPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-                style = Paint.Style.STROKE
-                strokeCap = Paint.Cap.ROUND
-            }
-            val drops = 18
-            for (i in 0 until drops) {
-                val seedX = ((i * 53) % 100) / 100f
-                val speed = 0.55 + ((i * 19) % 7) * 0.08
-                val phase = ((animT * speed + i * 0.29) % 1.0).toFloat()
-                val startX = cx - clipR * 0.9f + seedX * clipR * 1.85f
-                val startY = cy - clipR * 1.05f + phase * clipR * 2.15f
-                val len = (10f + (i % 3) * 5f) * scale
-                val slant = len * 0.22f
-                val alpha = (sin(phase * Math.PI).toFloat() * 145f).toInt().coerceIn(25, 160)
-                dropPaint.strokeWidth = (1.15f + (i % 2) * 0.55f) * scale
-                dropPaint.color = Color.argb(alpha, 165, 224, 255)
-                canvas.drawLine(startX, startY, startX - slant, startY + len, dropPaint)
+            // Animated diagonal falling raindrops (handled natively by ViewFlipper on home-screen widget)
+            if (!drawStaticBackdropOnly) {
+                val dropPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+                    style = Paint.Style.STROKE
+                    strokeCap = Paint.Cap.ROUND
+                }
+                val drops = 18
+                for (i in 0 until drops) {
+                    val seedX = ((i * 53) % 100) / 100f
+                    val speed = 0.55 + ((i * 19) % 7) * 0.08
+                    val phase = ((animT * speed + i * 0.29) % 1.0).toFloat()
+                    val startX = cx - clipR * 0.9f + seedX * clipR * 1.85f
+                    val startY = cy - clipR * 1.05f + phase * clipR * 2.15f
+                    val len = (10f + (i % 3) * 5f) * scale
+                    val slant = len * 0.22f
+                    val alpha = (sin(phase * Math.PI).toFloat() * 145f).toInt().coerceIn(25, 160)
+                    dropPaint.strokeWidth = (1.15f + (i % 2) * 0.55f) * scale
+                    dropPaint.color = Color.argb(alpha, 165, 224, 255)
+                    canvas.drawLine(startX, startY, startX - slant, startY + len, dropPaint)
+                }
             }
         }
 
@@ -468,7 +479,8 @@ object WidgetArtworkRenderer {
         scale: Float,
         color: Int,
         animT: Double,
-        isChargingStyle: Boolean
+        isChargingStyle: Boolean,
+        drawOrbitArcs: Boolean = true
     ) {
         val r = Color.red(color)
         val g = Color.green(color)
@@ -487,18 +499,20 @@ object WidgetArtworkRenderer {
         }
         canvas.drawCircle(iconCx, iconCy, auraR, auraPaint)
 
-        // Rotating 3D energy ring orbiting right around the battery icon (never crosses center circle)
-        val orbR = 21f * scale * (0.96f + (sin(animT * 3.0) * 0.05).toFloat())
-        val arcRect = RectF(iconCx - orbR, iconCy - orbR, iconCx + orbR, iconCy + orbR)
-        val sweepStart = ((animT * (if (isChargingStyle) 130.0 else 75.0)) % 360.0).toFloat()
-        val ringPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-            style = Paint.Style.STROKE
-            strokeCap = Paint.Cap.ROUND
-            strokeWidth = 2.6f * scale
-            this.color = Color.argb((140 + (sin(animT * 4.2) * 55).toInt()).coerceIn(75, 225), r, g, b)
+        // Rotating 3D energy ring orbiting right around the battery icon (handled natively by ProgressBar on home screen)
+        if (drawOrbitArcs) {
+            val orbR = 21f * scale * (0.96f + (sin(animT * 3.0) * 0.05).toFloat())
+            val arcRect = RectF(iconCx - orbR, iconCy - orbR, iconCx + orbR, iconCy + orbR)
+            val sweepStart = ((animT * (if (isChargingStyle) 130.0 else 75.0)) % 360.0).toFloat()
+            val ringPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+                style = Paint.Style.STROKE
+                strokeCap = Paint.Cap.ROUND
+                strokeWidth = 2.6f * scale
+                this.color = Color.argb((140 + (sin(animT * 4.2) * 55).toInt()).coerceIn(75, 225), r, g, b)
+            }
+            canvas.drawArc(arcRect, sweepStart, 115f, false, ringPaint)
+            canvas.drawArc(arcRect, (sweepStart + 180f) % 360f, 65f, false, ringPaint)
         }
-        canvas.drawArc(arcRect, sweepStart, 115f, false, ringPaint)
-        canvas.drawArc(arcRect, (sweepStart + 180f) % 360f, 65f, false, ringPaint)
 
         // Rising 3D micro sparks when charging
         val sparkPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {

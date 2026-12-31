@@ -4,15 +4,91 @@
     android:layout_width="match_parent"
     android:layout_height="match_parent">
 
-    <!-- Unified crisp artwork: punched-out triple circles (no inner lines when transparent!),
-         animated minute/battery/day ring, weather effects (rain/sun glow), 3D scaled icons,
-         side circle temperature/battery texts, and 3D charging/low-battery halo animation. -->
+    <!-- Base artwork: triple circles with transparent punch-out, static ring arc,
+         3D icons, temperature/battery labels, and optional static glow. -->
     <ImageView
         android:id="@+id/img_widget_canvas"
         android:layout_width="match_parent"
         android:layout_height="match_parent"
         android:contentDescription="@null"
         android:scaleType="fitCenter" />
+
+    <!-- Native launcher falling rain animation (no AlarmManager throttling!) -->
+    <ViewFlipper
+        android:id="@+id/flip_rain_fx"
+        android:layout_width="156dp"
+        android:layout_height="156dp"
+        android:layout_gravity="center"
+        android:autoStart="true"
+        android:flipInterval="180"
+        android:visibility="gone">
+
+        <ImageView
+            android:layout_width="match_parent"
+            android:layout_height="match_parent"
+            android:contentDescription="@null"
+            android:scaleType="fitCenter"
+            android:src="@drawable/rain_frame_1" />
+
+        <ImageView
+            android:layout_width="match_parent"
+            android:layout_height="match_parent"
+            android:contentDescription="@null"
+            android:scaleType="fitCenter"
+            android:src="@drawable/rain_frame_2" />
+
+        <ImageView
+            android:layout_width="match_parent"
+            android:layout_height="match_parent"
+            android:contentDescription="@null"
+            android:scaleType="fitCenter"
+            android:src="@drawable/rain_frame_3" />
+
+        <ImageView
+            android:layout_width="match_parent"
+            android:layout_height="match_parent"
+            android:contentDescription="@null"
+            android:scaleType="fitCenter"
+            android:src="@drawable/rain_frame_4" />
+    </ViewFlipper>
+
+    <!-- Native 60fps rotating golden sun rays inside center circle -->
+    <ProgressBar
+        android:id="@+id/prog_sun_rays"
+        android:layout_width="96dp"
+        android:layout_height="96dp"
+        android:layout_gravity="center"
+        android:layout_marginBottom="40dp"
+        android:indeterminate="true"
+        android:indeterminateDrawable="@drawable/sun_rays_spinner"
+        android:indeterminateOnly="true"
+        android:visibility="gone" />
+
+    <!-- Native 60fps rotating emerald charging energy orbit around right battery icon -->
+    <ProgressBar
+        android:id="@+id/prog_battery_orbit"
+        android:layout_width="42dp"
+        android:layout_height="42dp"
+        android:layout_gravity="center"
+        android:layout_marginStart="86dp"
+        android:layout_marginBottom="8dp"
+        android:indeterminate="true"
+        android:indeterminateDrawable="@drawable/battery_orbit_spinner"
+        android:indeterminateOnly="true"
+        android:visibility="gone" />
+
+    <!-- Native 60fps rotating coral low-battery alert orbit around right battery icon -->
+    <ProgressBar
+        android:id="@+id/prog_battery_low_orbit"
+        android:layout_width="42dp"
+        android:layout_height="42dp"
+        android:layout_gravity="center"
+        android:layout_marginStart="86dp"
+        android:layout_marginBottom="8dp"
+        android:indeterminate="true"
+        android:indeterminateDrawable="@drawable/battery_low_orbit_spinner"
+        android:indeterminateOnly="true"
+        android:visibility="gone" />
 
     <!-- ONLY this centered target opens HoraWidget Studio settings on tap -->
     <LinearLayout
