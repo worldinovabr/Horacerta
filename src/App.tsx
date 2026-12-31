@@ -15,6 +15,7 @@ import { useOnlineStatus } from './hooks/useOnlineStatus';
 import { useWeather } from './hooks/useWeather';
 import { ActiveTab, SavedCity, WidgetConfig, WidgetPreset } from './types/widget';
 import {
+  applyNativeWallpaper,
   applyNativeWidget,
   getNativeDeviceInfo,
   getNativeSettingsPatch,
@@ -66,7 +67,7 @@ export default function App() {
   const [activeTab, setActiveTab] = useState<ActiveTab>('studio');
   const [fullscreen, setFullscreen] = useState(false);
   const [locationOpen, setLocationOpen] = useState(false);
-  const [nativeSavedToast, setNativeSavedToast] = useState(false);
+  const [nativeToastMsg, setNativeToastMsg] = useState<string | null>(null);
   const [nativeBattery, setNativeBattery] = useState(() =>
     inNativeApk ? getNativeDeviceInfo() : null
   );
@@ -156,8 +157,15 @@ export default function App() {
   const handleApplyNative = () => {
     syncNativeSettings(config, weather);
     applyNativeWidget();
-    setNativeSavedToast(true);
-    window.setTimeout(() => setNativeSavedToast(false), 2200);
+    setNativeToastMsg('Widget atualizado!');
+    window.setTimeout(() => setNativeToastMsg(null), 2200);
+  };
+
+  const handleApplyWallpaper = () => {
+    if (applyNativeWallpaper(wallpaperId)) {
+      setNativeToastMsg('Aplicando fundo na tela inicial…');
+      window.setTimeout(() => setNativeToastMsg(null), 2400);
+    }
   };
 
   const navItems: { id: ActiveTab; label: string; Icon: React.FC<{ className?: string }> }[] = inNativeApk
@@ -264,7 +272,9 @@ export default function App() {
                   batteryLevel={batteryLevel}
                   batteryCharging={batteryCharging}
                   wallpaperId={wallpaperId}
+                  isNativeApk={inNativeApk}
                   onChangeWallpaper={setWallpaperId}
+                  onApplyWallpaper={handleApplyWallpaper}
                   onToggleSides={handleToggleSides}
                   onOpenLocation={() => setLocationOpen(true)}
                   onCyclePalette={handleCyclePalette}
@@ -308,10 +318,10 @@ export default function App() {
         )}
       </main>
 
-      {nativeSavedToast && (
+      {nativeToastMsg && (
         <div className="fixed bottom-20 left-1/2 -translate-x-1/2 z-50 flex items-center gap-2 rounded-lg border border-sky-400/50 bg-[#141A24] px-4 py-2 text-xs font-medium text-sky-300 shadow-xl">
           <Check className="h-3.5 w-3.5" />
-          <span>Widget atualizado!</span>
+          <span>{nativeToastMsg}</span>
         </div>
       )}
 
@@ -368,6 +378,7 @@ export default function App() {
           weather={weather}
           batteryLevel={batteryLevel}
           batteryCharging={batteryCharging}
+          wallpaperId={wallpaperId}
           onToggleSides={handleToggleSides}
           onOpenLocation={() => setLocationOpen(true)}
           onCyclePalette={handleCyclePalette}

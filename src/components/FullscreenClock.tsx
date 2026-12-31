@@ -1,5 +1,6 @@
 import React, { useEffect, useState } from 'react';
 import { Lock, Sun, Unlock, X } from 'lucide-react';
+import { WALLPAPERS } from '../data/presets';
 import { WeatherData, WidgetConfig } from '../types/widget';
 import { TripleCircleWidget } from './TripleCircleWidget';
 
@@ -9,6 +10,7 @@ interface FullscreenClockProps {
   weather: WeatherData | null;
   batteryLevel: number;
   batteryCharging: boolean;
+  wallpaperId: string;
   onToggleSides: () => void;
   onOpenLocation: () => void;
   onCyclePalette: () => void;
@@ -22,12 +24,14 @@ export const FullscreenClock: React.FC<FullscreenClockProps> = ({
   weather,
   batteryLevel,
   batteryCharging,
+  wallpaperId,
   onToggleSides,
   onOpenLocation,
   onCyclePalette,
   onRefreshWeather,
   onClose,
 }) => {
+  const activeWallpaper = WALLPAPERS.find((w) => w.id === wallpaperId) ?? WALLPAPERS[3];
   const [showHud, setShowHud] = useState(true);
   const [brightness, setBrightness] = useState(100);
   const [wakeLockActive, setWakeLockActive] = useState(false);
@@ -98,9 +102,18 @@ export const FullscreenClock: React.FC<FullscreenClockProps> = ({
 
   return (
     <div
-      className="fixed inset-0 z-50 flex flex-col items-center justify-center bg-[#060709] select-none overflow-hidden"
+      className="fixed inset-0 z-50 flex flex-col items-center justify-center bg-[#000000] select-none overflow-hidden"
+      style={{ background: activeWallpaper.cssBg }}
       onClick={() => setShowHud((prev) => !prev)}
     >
+      {activeWallpaper.src && (
+        <img
+          src={activeWallpaper.src}
+          alt=""
+          referrerPolicy="no-referrer"
+          className="pointer-events-none absolute inset-0 h-full w-full object-cover"
+        />
+      )}
       <div
         className="pointer-events-none absolute inset-0 bg-black transition-opacity duration-200"
         style={{ opacity: (100 - brightness) / 100 }}

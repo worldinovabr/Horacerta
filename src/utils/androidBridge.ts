@@ -5,6 +5,7 @@ interface NativeHoraWidgetBridge {
   getDeviceInfoJson: () => string;
   syncSettings: (json: string) => void;
   applyAndClose: () => void;
+  applyWallpaper?: (wallpaperId: string) => void;
   isConfigureMode: () => boolean;
 }
 
@@ -62,6 +63,10 @@ export function getNativeSettingsPatch(): Partial<WidgetConfig> | null {
       widgetSize?: 'small' | 'medium' | 'large';
       weatherEffectMode?: 'auto' | 'sun' | 'rain';
       previewChargingAnim?: boolean;
+      animRing?: boolean;
+      animIcons3d?: boolean;
+      animWeatherFx?: boolean;
+      animCharging3d?: boolean;
       ringMode?: 'minute' | 'battery' | 'day';
       showSides?: boolean;
       showWeather?: boolean;
@@ -85,6 +90,10 @@ export function getNativeSettingsPatch(): Partial<WidgetConfig> | null {
       widgetSize: p.widgetSize,
       weatherEffectMode: p.weatherEffectMode,
       previewChargingAnim: typeof p.previewChargingAnim === 'boolean' ? p.previewChargingAnim : undefined,
+      animRing: typeof p.animRing === 'boolean' ? p.animRing : undefined,
+      animIcons3d: typeof p.animIcons3d === 'boolean' ? p.animIcons3d : undefined,
+      animWeatherFx: typeof p.animWeatherFx === 'boolean' ? p.animWeatherFx : undefined,
+      animCharging3d: typeof p.animCharging3d === 'boolean' ? p.animCharging3d : undefined,
       ringMetric: p.ringMode === 'minute' ? 'seconds' : p.ringMode === 'day' ? 'day' : p.ringMode === 'battery' ? 'battery' : undefined,
       showSideCircles: typeof p.showSides === 'boolean' ? p.showSides : undefined,
       showWeather: typeof p.showWeather === 'boolean' ? p.showWeather : undefined,
@@ -117,6 +126,10 @@ export function syncNativeSettings(config: WidgetConfig, weather?: WeatherData |
       widgetSize: config.widgetSize,
       weatherEffectMode: config.weatherEffectMode,
       previewChargingAnim: config.previewChargingAnim,
+      animRing: config.animRing,
+      animIcons3d: config.animIcons3d,
+      animWeatherFx: config.animWeatherFx,
+      animCharging3d: config.animCharging3d,
       ringMode: config.ringMetric === 'seconds' ? 'minute' : config.ringMetric,
       showSides: config.showSideCircles,
       showWeather: config.showWeather,
@@ -140,5 +153,15 @@ export function applyNativeWidget(): void {
     window.HoraWidgetBridge?.applyAndClose();
   } catch {
     // Ignore outside APK.
+  }
+}
+
+export function applyNativeWallpaper(wallpaperId: string): boolean {
+  try {
+    if (!window.HoraWidgetBridge?.applyWallpaper) return false;
+    window.HoraWidgetBridge.applyWallpaper(wallpaperId);
+    return true;
+  } catch {
+    return false;
   }
 }

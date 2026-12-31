@@ -307,7 +307,7 @@ export const TripleCircleWidget: React.FC<TripleCircleWidgetProps> = React.memo(
               style={{ paddingLeft: `${Math.round(16 * sideGrow)}px` }}
             >
               {config.showIcons3d && (
-                <Icon3D name="temperature" size={tempIconSize} animate />
+                <Icon3D name="temperature" size={tempIconSize} animate={config.animIcons3d} />
               )}
               <div className="mt-0.5 flex items-center gap-1.5 font-light">
                 <span className="w-[24px] text-right">{maxText}</span>
@@ -323,19 +323,26 @@ export const TripleCircleWidget: React.FC<TripleCircleWidgetProps> = React.memo(
               </div>
             </div>
 
-            <button
-              type="button"
-              disabled={!interactive}
-              onClick={onOpenLocation}
-              aria-label="Trocar cidade do clima"
-              title="Trocar cidade"
-              className={`flex h-[32px] w-full items-center justify-center pb-1 transition-colors ${
-                interactive ? 'hover:opacity-100 opacity-85 cursor-pointer' : 'cursor-default'
-              }`}
-              style={{ paddingRight: `${btnShiftPx}px` }}
-            >
-              <MapPin className="h-[14px] w-[14px]" fill="currentColor" strokeWidth={1.6} />
-            </button>
+            {interactive ? (
+              <button
+                type="button"
+                onClick={onOpenLocation}
+                aria-label="Trocar cidade do clima"
+                title="Trocar cidade"
+                className="flex h-[32px] w-full items-center justify-center pb-1 transition-colors hover:opacity-100 opacity-85 cursor-pointer"
+                style={{ paddingRight: `${btnShiftPx}px` }}
+              >
+                <MapPin className="h-[14px] w-[14px]" fill="currentColor" strokeWidth={1.6} />
+              </button>
+            ) : (
+              <div
+                aria-hidden="true"
+                className="flex h-[32px] w-full items-center justify-center pb-1 opacity-85"
+                style={{ paddingRight: `${btnShiftPx}px` }}
+              >
+                <MapPin className="h-[14px] w-[14px]" fill="currentColor" strokeWidth={1.6} />
+              </div>
+            )}
           </div>
         )}
 
@@ -367,7 +374,7 @@ export const TripleCircleWidget: React.FC<TripleCircleWidgetProps> = React.memo(
                       }}
                     />
                     <span
-                      className="anim-charge-orbit pointer-events-none absolute left-1/2 top-0 rounded-full border-2 border-transparent"
+                      className={`${config.animCharging3d ? 'anim-charge-orbit ' : ''}pointer-events-none absolute left-1/2 top-0 rounded-full border-2 border-transparent`}
                       style={{
                         width: `${Math.round(battIconSize + 14)}px`,
                         height: `${Math.round(battIconSize + 14)}px`,
@@ -377,7 +384,7 @@ export const TripleCircleWidget: React.FC<TripleCircleWidgetProps> = React.memo(
                         borderBottomColor: hexToRgba(chargeColor, 40),
                       }}
                     />
-                    {[0, 1, 2].map((idx) => (
+                    {config.animCharging3d && [0, 1, 2].map((idx) => (
                       <span
                         key={idx}
                         className="anim-spark-rise pointer-events-none absolute h-1.5 w-1.5 rounded-full"
@@ -393,8 +400,8 @@ export const TripleCircleWidget: React.FC<TripleCircleWidgetProps> = React.memo(
                 )}
 
                 {config.showIcons3d && (
-                  <div className={showCharge3d ? 'anim-charge-battery-3d relative z-10' : 'relative z-10'}>
-                    <Icon3D name="battery" size={battIconSize} animate={!showCharge3d} />
+                  <div className={showCharge3d && config.animCharging3d ? 'anim-charge-battery-3d relative z-10' : 'relative z-10'}>
+                    <Icon3D name="battery" size={battIconSize} animate={config.animIcons3d && !(showCharge3d && config.animCharging3d)} />
                   </div>
                 )}
                 <span
@@ -410,19 +417,26 @@ export const TripleCircleWidget: React.FC<TripleCircleWidgetProps> = React.memo(
               </div>
             </div>
 
-            <button
-              type="button"
-              disabled={!interactive}
-              onClick={onCyclePalette}
-              aria-label="Trocar cor do mostrador"
-              title="Trocar cor do mostrador"
-              className={`flex h-[32px] w-full items-center justify-center pb-1 transition-opacity ${
-                interactive ? 'hover:opacity-100 opacity-90 cursor-pointer' : 'cursor-default'
-              }`}
-              style={{ paddingLeft: `${btnShiftPx}px` }}
-            >
-              <Icon3D name="palette" size={20} animate />
-            </button>
+            {interactive ? (
+              <button
+                type="button"
+                onClick={onCyclePalette}
+                aria-label="Trocar cor do mostrador"
+                title="Trocar cor do mostrador"
+                className="flex h-[32px] w-full items-center justify-center pb-1 transition-opacity hover:opacity-100 opacity-90 cursor-pointer"
+                style={{ paddingLeft: `${btnShiftPx}px` }}
+              >
+                <Icon3D name="palette" size={20} animate={config.animIcons3d} />
+              </button>
+            ) : (
+              <div
+                aria-hidden="true"
+                className="flex h-[32px] w-full items-center justify-center pb-1 opacity-90"
+                style={{ paddingLeft: `${btnShiftPx}px` }}
+              >
+                <Icon3D name="palette" size={20} animate={config.animIcons3d} />
+              </div>
+            )}
           </div>
         )}
 
@@ -434,35 +448,37 @@ export const TripleCircleWidget: React.FC<TripleCircleWidgetProps> = React.memo(
             textShadow: textShadowStyle,
           }}
         >
-          {/* Weather effects (pure GPU transforms/opacity) */}
+          {/* Weather effects (pure GPU transforms; static fallback when animWeatherFx is off) */}
           {config.showWeather && condition === 'sun' && (
             <div className="pointer-events-none absolute inset-0 overflow-hidden rounded-full">
               <div
-                className="anim-sun-glow absolute -top-6 left-1/2 h-[142px] w-[142px] rounded-full"
+                className={`${config.animWeatherFx ? 'anim-sun-glow ' : '-translate-x-1/2 '}absolute -top-6 left-1/2 h-[142px] w-[142px] rounded-full`}
                 style={{
                   background:
                     'radial-gradient(circle, rgba(255,224,130,0.46) 0%, rgba(255,178,48,0.16) 48%, rgba(255,167,38,0) 74%)',
                 }}
               />
-              <svg
-                className="anim-sun-rays absolute -top-[28px] left-1/2 -ml-[62px] h-[124px] w-[124px] opacity-38"
-                viewBox="0 0 120 120"
-                aria-hidden="true"
-              >
-                {Array.from({ length: 10 }, (_, i) => (
-                  <line
-                    key={i}
-                    x1="60"
-                    y1="26"
-                    x2="60"
-                    y2="6"
-                    stroke="#FFE082"
-                    strokeWidth="2.5"
-                    strokeLinecap="round"
-                    transform={`rotate(${i * 36} 60 60)`}
-                  />
-                ))}
-              </svg>
+              {config.animWeatherFx && (
+                <svg
+                  className="anim-sun-rays absolute -top-[28px] left-1/2 -ml-[62px] h-[124px] w-[124px] opacity-38"
+                  viewBox="0 0 120 120"
+                  aria-hidden="true"
+                >
+                  {Array.from({ length: 10 }, (_, i) => (
+                    <line
+                      key={i}
+                      x1="60"
+                      y1="26"
+                      x2="60"
+                      y2="6"
+                      stroke="#FFE082"
+                      strokeWidth="2.5"
+                      strokeLinecap="round"
+                      transform={`rotate(${i * 36} 60 60)`}
+                    />
+                  ))}
+                </svg>
+              )}
             </div>
           )}
 
@@ -471,10 +487,10 @@ export const TripleCircleWidget: React.FC<TripleCircleWidgetProps> = React.memo(
               className="pointer-events-none absolute inset-0 overflow-hidden rounded-full"
               style={{
                 background:
-                  'linear-gradient(180deg, rgba(56,189,248,0.18) 0%, rgba(15,23,42,0) 56%)',
+                  'linear-gradient(180deg, rgba(56,189,248,0.2) 0%, rgba(15,23,42,0) 56%)',
               }}
             >
-              {RAIN_DROPS.map((drop, idx) => (
+              {config.animWeatherFx && RAIN_DROPS.map((drop, idx) => (
                 <span
                   key={idx}
                   className="anim-rain-drop absolute top-0 w-[1.6px] rounded-full bg-gradient-to-b from-transparent via-sky-200/85 to-sky-300"
@@ -489,7 +505,7 @@ export const TripleCircleWidget: React.FC<TripleCircleWidgetProps> = React.memo(
             </div>
           )}
 
-          {/* Crisp SVG progress ring + pure GPU rotated leading dot */}
+          {/* Crisp SVG progress ring (no stroke-dasharray transition = zero CPU repaint lag!) + GPU rotated dot */}
           <svg
             className="pointer-events-none absolute inset-0 h-full w-full"
             viewBox="0 0 196 196"
@@ -517,13 +533,6 @@ export const TripleCircleWidget: React.FC<TripleCircleWidgetProps> = React.memo(
               strokeDasharray={`${arcLength} ${circumference}`}
               strokeLinecap="round"
               transform={`rotate(${startRotate} 98 98)`}
-              style={{
-                transition: isWrapping
-                  ? 'none'
-                  : isMinuteMode
-                    ? 'stroke-dasharray 1000ms linear'
-                    : 'stroke-dasharray 500ms cubic-bezier(0.16, 1, 0.3, 1)',
-              }}
             />
             <circle
               cx="98"
@@ -535,20 +544,13 @@ export const TripleCircleWidget: React.FC<TripleCircleWidgetProps> = React.memo(
               strokeDasharray={`${arcLength} ${circumference}`}
               strokeLinecap="round"
               transform={`rotate(${startRotate} 98 98)`}
-              style={{
-                transition: isWrapping
-                  ? 'none'
-                  : isMinuteMode
-                    ? 'stroke-dasharray 1000ms linear'
-                    : 'stroke-dasharray 500ms cubic-bezier(0.16, 1, 0.3, 1)',
-              }}
             />
             {isMinuteMode && (
               <g
                 style={{
                   transform: `rotate(${dotAngleDeg}deg)`,
                   transformOrigin: '98px 98px',
-                  transition: isWrapping ? 'none' : 'transform 1000ms linear',
+                  transition: !config.animRing || isWrapping ? 'none' : 'transform 1000ms linear',
                 }}
               >
                 <circle cx="98" cy={98 - r} r="7.5" fill={config.accentColor} fillOpacity="0.3" />
@@ -560,22 +562,30 @@ export const TripleCircleWidget: React.FC<TripleCircleWidgetProps> = React.memo(
           {/* Inner Clock Content */}
           <div className="relative z-10 flex h-full flex-col items-center justify-between pt-[15px]">
             {config.showWeather ? (
-              <button
-                type="button"
-                disabled={!interactive}
-                onClick={onRefreshWeather}
-                title="Atualizar clima"
-                className={`flex flex-col items-center gap-0.5 px-3 transition-opacity ${
-                  interactive ? 'hover:opacity-100 cursor-pointer' : 'cursor-default'
-                }`}
-              >
-                {config.showIcons3d && (
-                  <Icon3D name="weather" size={weatherIconSize} animate />
-                )}
-                <span className="max-w-[138px] truncate text-[11px] font-normal tracking-tight opacity-90">
-                  {cityLabel} | {tempText}
-                </span>
-              </button>
+              interactive ? (
+                <button
+                  type="button"
+                  onClick={onRefreshWeather}
+                  title="Atualizar clima"
+                  className="flex flex-col items-center gap-0.5 px-3 transition-opacity hover:opacity-100 cursor-pointer"
+                >
+                  {config.showIcons3d && (
+                    <Icon3D name="weather" size={weatherIconSize} animate={config.animIcons3d} />
+                  )}
+                  <span className="max-w-[138px] truncate text-[11px] font-normal tracking-tight opacity-90">
+                    {cityLabel} | {tempText}
+                  </span>
+                </button>
+              ) : (
+                <div className="flex flex-col items-center gap-0.5 px-3">
+                  {config.showIcons3d && (
+                    <Icon3D name="weather" size={weatherIconSize} animate={config.animIcons3d} />
+                  )}
+                  <span className="max-w-[138px] truncate text-[11px] font-normal tracking-tight opacity-90">
+                    {cityLabel} | {tempText}
+                  </span>
+                </div>
+              )
             ) : (
               <div className="h-[28px]" />
             )}
@@ -614,30 +624,40 @@ export const TripleCircleWidget: React.FC<TripleCircleWidgetProps> = React.memo(
                 </div>
               )}
 
-              <button
-                type="button"
-                disabled={!interactive}
-                onClick={onToggleSides}
-                aria-label={
-                  config.showSideCircles
-                    ? 'Recolher círculos laterais'
-                    : 'Mostrar círculos laterais'
-                }
-                title={
-                  config.showSideCircles
-                    ? 'Recolher círculos laterais'
-                    : 'Mostrar círculos laterais'
-                }
-                className={`flex h-[24px] w-[72px] items-center justify-center rounded-t-[36px] transition-colors ${
-                  interactive ? 'hover:bg-black/25 cursor-pointer' : 'cursor-default'
-                }`}
-                style={{ backgroundColor: capBg }}
-              >
-                <span
-                  className="h-[2px] w-[14px] rounded-full opacity-55"
-                  style={{ backgroundColor: config.textColor }}
-                />
-              </button>
+              {interactive ? (
+                <button
+                  type="button"
+                  onClick={onToggleSides}
+                  aria-label={
+                    config.showSideCircles
+                      ? 'Recolher círculos laterais'
+                      : 'Mostrar círculos laterais'
+                  }
+                  title={
+                    config.showSideCircles
+                      ? 'Recolher círculos laterais'
+                      : 'Mostrar círculos laterais'
+                  }
+                  className="flex h-[24px] w-[72px] items-center justify-center rounded-t-[36px] transition-colors hover:bg-black/25 cursor-pointer"
+                  style={{ backgroundColor: capBg }}
+                >
+                  <span
+                    className="h-[2px] w-[14px] rounded-full opacity-55"
+                    style={{ backgroundColor: config.textColor }}
+                  />
+                </button>
+              ) : (
+                <div
+                  aria-hidden="true"
+                  className="flex h-[24px] w-[72px] items-center justify-center rounded-t-[36px]"
+                  style={{ backgroundColor: capBg }}
+                >
+                  <span
+                    className="h-[2px] w-[14px] rounded-full opacity-55"
+                    style={{ backgroundColor: config.textColor }}
+                  />
+                </div>
+              )}
             </div>
           </div>
         </div>

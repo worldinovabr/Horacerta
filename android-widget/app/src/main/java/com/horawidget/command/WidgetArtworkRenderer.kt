@@ -160,7 +160,7 @@ object WidgetArtworkRenderer {
 
         // 3. Weather atmospheric effects inside the center circle (clipped strictly inside centerR)
         val condition = WidgetPrefs.resolveWeatherCondition(settings.weatherEffectMode, weatherCode)
-        if (settings.showWeather && (condition == "sun" || condition == "rain")) {
+        if (settings.showWeather && settings.animWeatherFx && (condition == "sun" || condition == "rain")) {
             drawCenterWeatherEffect(canvas, cx, cy, centerR - 4f * scale, scale, condition, animTimeSeconds)
         }
 
@@ -232,7 +232,7 @@ object WidgetArtworkRenderer {
             // Left circle (Temperature)
             val tempX = lx - sideR * 0.44f
             val tempIconBase = (22f * scale * iconScale).coerceIn(12f * scale, 40f * scale)
-            val tempFloat = (sin(animTimeSeconds * 1.8 + 1.1) * 1.8 * scale).toFloat()
+            val tempFloat = if (settings.animIcons3d) (sin(animTimeSeconds * 1.8 + 1.1) * 1.8 * scale).toFloat() else 0f
             if (settings.showIcons3d) {
                 val tBmp = getIcon(context, "temp", R.drawable.ic_3d_temperature, 96)
                 val tCx = tempX
@@ -256,7 +256,7 @@ object WidgetArtworkRenderer {
             // Right circle (Battery + 3D charging / low-battery animation)
             val battCx = rx + sideR * 0.44f
             val needsCharge = batteryPercent <= 20
-            val activeChargeAnim = isCharging || needsCharge || settings.previewChargingAnim
+            val activeChargeAnim = settings.animCharging3d && (isCharging || needsCharge || settings.previewChargingAnim)
             val energyColor = if (isCharging || settings.previewChargingAnim) {
                 Color.parseColor("#34D399") // emerald charging energy
             } else {
@@ -281,8 +281,8 @@ object WidgetArtworkRenderer {
             val battIconBase = (27f * scale * iconScale).coerceIn(14f * scale, 46f * scale)
             if (settings.showIcons3d) {
                 val bBmp = getIcon(context, "battery", R.drawable.ic_3d_battery, 96)
-                val pulse = if (activeChargeAnim) (1.0 + sin(animTimeSeconds * 4.5) * 0.085).toFloat() else (1.0 + sin(animTimeSeconds * 2.0) * 0.03).toFloat()
-                val tiltX = if (activeChargeAnim) (1.0 - kotlin.math.abs(sin(animTimeSeconds * 2.4)) * 0.16).toFloat() else 1.0f
+                val pulse = if (activeChargeAnim) (1.0 + sin(animTimeSeconds * 4.5) * 0.085).toFloat() else if (settings.animIcons3d) (1.0 + sin(animTimeSeconds * 2.0) * 0.03).toFloat() else 1.0f
+                val tiltX = 1.0f
                 val bCy = cy - 12f * scale + (if (activeChargeAnim) (sin(animTimeSeconds * 3.8) * 1.8 * scale).toFloat() else 0f)
                 val halfW = (battIconBase * pulse * tiltX) / 2f
                 val halfH = (battIconBase * pulse) / 2f
@@ -311,7 +311,7 @@ object WidgetArtworkRenderer {
         // 6. Center circle weather icon + city/temp
         if (settings.showWeather) {
             val weatherIconBase = (26f * scale * iconScale).coerceIn(14f * scale, 48f * scale)
-            val wFloat = (sin(animTimeSeconds * 1.6) * 2.1 * scale).toFloat()
+            val wFloat = if (settings.animIcons3d) (sin(animTimeSeconds * 1.6) * 2.1 * scale).toFloat() else 0f
             val wCy = cy - 52f * scale + wFloat
             if (settings.showIcons3d) {
                 if (condition == "sun") {

@@ -37,6 +37,10 @@ export const PresetsView: React.FC<PresetsViewProps> = ({
           const mergedConfig: WidgetConfig = {
             ...currentConfig,
             ...preset.config,
+            animRing: false,
+            animIcons3d: false,
+            animWeatherFx: false,
+            animCharging3d: false,
           };
           const wp = WALLPAPERS.find((w) => w.id === preset.wallpaperId) ?? WALLPAPERS[0];
           const isMatch =

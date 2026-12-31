@@ -23,7 +23,9 @@ interface PhonePreviewProps {
   batteryLevel: number;
   batteryCharging: boolean;
   wallpaperId: string;
+  isNativeApk?: boolean;
   onChangeWallpaper: (id: string) => void;
+  onApplyWallpaper?: () => void;
   onToggleSides: () => void;
   onOpenLocation: () => void;
   onCyclePalette: () => void;
@@ -38,7 +40,9 @@ export const PhonePreview: React.FC<PhonePreviewProps> = ({
   batteryLevel,
   batteryCharging,
   wallpaperId,
+  isNativeApk = false,
   onChangeWallpaper,
+  onApplyWallpaper,
   onToggleSides,
   onOpenLocation,
   onCyclePalette,
@@ -230,37 +234,54 @@ export const PhonePreview: React.FC<PhonePreviewProps> = ({
         </div>
 
         {/* Wallpaper swatches */}
-        <div className="flex items-center justify-between gap-2 border-t border-[#1F2633] pt-3">
-          <span className="text-xs text-slate-400">Fundo da prévia</span>
-          <div className="flex items-center gap-2">
-            {WALLPAPERS.map((wp) => {
-              const active = wp.id === wallpaperId;
-              return (
-                <button
-                  key={wp.id}
-                  type="button"
-                  onClick={() => onChangeWallpaper(wp.id)}
-                  title={wp.name}
-                  aria-label={`Fundo ${wp.name}`}
-                  className={`h-8 w-8 overflow-hidden rounded-full transition-transform focus-visible:outline-2 focus-visible:outline-sky-400 ${
-                    active
-                      ? 'ring-2 ring-sky-400 ring-offset-2 ring-offset-[#0D1015] scale-105'
-                      : 'ring-1 ring-white/15 hover:scale-105'
-                  }`}
-                  style={{ background: wp.cssBg }}
-                >
-                  {wp.src && !imgFailed[wp.id] && (
-                    <img
-                      src={wp.src}
-                      alt=""
-                      referrerPolicy="no-referrer"
-                      className="h-full w-full object-cover"
-                    />
-                  )}
-                </button>
-              );
-            })}
+        <div className="space-y-2.5 border-t border-[#1F2633] pt-3">
+          <div className="flex items-center justify-between gap-2">
+            <span className="text-xs text-slate-400">Fundo da tela</span>
+            <div className="flex items-center gap-2">
+              {WALLPAPERS.map((wp) => {
+                const active = wp.id === wallpaperId;
+                return (
+                  <button
+                    key={wp.id}
+                    type="button"
+                    onClick={() => onChangeWallpaper(wp.id)}
+                    title={wp.name}
+                    aria-label={`Fundo ${wp.name}`}
+                    className={`h-8 w-8 overflow-hidden rounded-full transition-transform focus-visible:outline-2 focus-visible:outline-sky-400 ${
+                      active
+                        ? 'ring-2 ring-sky-400 ring-offset-2 ring-offset-[#0D1015] scale-105'
+                        : 'ring-1 ring-white/15 hover:scale-105'
+                    }`}
+                    style={{ background: wp.cssBg }}
+                  >
+                    {wp.src && !imgFailed[wp.id] && (
+                      <img
+                        src={wp.src}
+                        alt=""
+                        referrerPolicy="no-referrer"
+                        className="h-full w-full object-cover"
+                      />
+                    )}
+                  </button>
+                );
+              })}
+            </div>
           </div>
+
+          {isNativeApk && onApplyWallpaper ? (
+            <button
+              type="button"
+              onClick={onApplyWallpaper}
+              className="flex min-h-[40px] w-full items-center justify-center gap-2 rounded-lg border border-[#2A3342] bg-[#161B24] px-3 text-xs font-medium text-slate-100 hover:border-sky-400/70 transition-colors"
+            >
+              <ImageIcon className="h-3.5 w-3.5 text-sky-400" />
+              Aplicar fundo na tela inicial do celular
+            </button>
+          ) : (
+            <p className="text-[11px] leading-snug text-slate-500">
+              Usado na prévia e em Tela cheia. No APK instalado, permite aplicar este fundo na tela inicial do celular.
+            </p>
+          )}
         </div>
       </div>
     </div>

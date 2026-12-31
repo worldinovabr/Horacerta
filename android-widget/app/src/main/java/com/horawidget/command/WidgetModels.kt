@@ -29,6 +29,10 @@ data class StudioSettings(
     val widgetSize: String, // "small", "medium", "large"
     val weatherEffectMode: String, // "auto", "sun", "rain"
     val previewChargingAnim: Boolean, // lets user preview 3D charging animation anytime
+    val animRing: Boolean,
+    val animIcons3d: Boolean,
+    val animWeatherFx: Boolean,
+    val animCharging3d: Boolean,
     val ringMode: String, // "minute", "battery", "day"
     val showSides: Boolean,
     val showWeather: Boolean,
@@ -122,6 +126,10 @@ object WidgetPrefs {
             widgetSize = p.getString("widget_size", "medium") ?: "medium",
             weatherEffectMode = p.getString("weather_effect_mode", "auto") ?: "auto",
             previewChargingAnim = p.getBoolean("preview_charging_anim", false),
+            animRing = p.getBoolean("anim_ring", true),
+            animIcons3d = p.getBoolean("anim_icons3d", true),
+            animWeatherFx = p.getBoolean("anim_weather_fx", true),
+            animCharging3d = p.getBoolean("anim_charging_3d", true),
             ringMode = p.getString("ring_mode", "minute") ?: "minute",
             showSides = p.getBoolean("show_sides", true),
             showWeather = p.getBoolean("show_weather", true),
@@ -153,6 +161,10 @@ object WidgetPrefs {
             .putString("widget_size", s.widgetSize)
             .putString("weather_effect_mode", s.weatherEffectMode)
             .putBoolean("preview_charging_anim", s.previewChargingAnim)
+            .putBoolean("anim_ring", s.animRing)
+            .putBoolean("anim_icons3d", s.animIcons3d)
+            .putBoolean("anim_weather_fx", s.animWeatherFx)
+            .putBoolean("anim_charging_3d", s.animCharging3d)
             .putString("ring_mode", s.ringMode)
             .putBoolean("show_sides", s.showSides)
             .putBoolean("show_weather", s.showWeather)

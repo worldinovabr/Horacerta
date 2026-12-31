@@ -1,10 +1,13 @@
 package com.horawidget.command
 
 import android.annotation.SuppressLint
+import android.app.WallpaperManager
 import android.appwidget.AppWidgetManager
 import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
+import android.graphics.Bitmap
+import android.graphics.BitmapFactory
 import android.graphics.Color
 import android.os.Build
 import android.os.Bundle
@@ -132,6 +135,10 @@ class MainActivity : AppCompatActivity() {
                 .put("widgetSize", s.widgetSize)
                 .put("weatherEffectMode", s.weatherEffectMode)
                 .put("previewChargingAnim", s.previewChargingAnim)
+                .put("animRing", s.animRing)
+                .put("animIcons3d", s.animIcons3d)
+                .put("animWeatherFx", s.animWeatherFx)
+                .put("animCharging3d", s.animCharging3d)
                 .put("ringMode", s.ringMode)
                 .put("showSides", s.showSides)
                 .put("showWeather", s.showWeather)
@@ -168,6 +175,10 @@ class MainActivity : AppCompatActivity() {
                     widgetSize = obj.optString("widgetSize", current.widgetSize),
                     weatherEffectMode = obj.optString("weatherEffectMode", current.weatherEffectMode),
                     previewChargingAnim = obj.optBoolean("previewChargingAnim", current.previewChargingAnim),
+                    animRing = obj.optBoolean("animRing", current.animRing),
+                    animIcons3d = obj.optBoolean("animIcons3d", current.animIcons3d),
+                    animWeatherFx = obj.optBoolean("animWeatherFx", current.animWeatherFx),
+                    animCharging3d = obj.optBoolean("animCharging3d", current.animCharging3d),
                     ringMode = obj.optString("ringMode", current.ringMode),
                     showSides = obj.optBoolean("showSides", current.showSides),
                     showWeather = obj.optBoolean("showWeather", current.showWeather),
@@ -228,6 +239,47 @@ class MainActivity : AppCompatActivity() {
                         "Ajustes salvos e aplicados no widget!",
                         Toast.LENGTH_LONG
                     ).show()
+                }
+            }
+        }
+
+        @JavascriptInterface
+        fun applyWallpaper(wallpaperId: String) {
+            thread {
+                try {
+                    val assetPath = when (wallpaperId) {
+                        "travertine" -> "www/src/assets/images/opt/wallpaper_travertine_light_1798682338130.jpg"
+                        "obsidian" -> "www/src/assets/images/opt/wallpaper_obsidian_waves_1798682338107.jpg"
+                        "alpine" -> "www/src/assets/images/opt/wallpaper_alpine_dusk_1798682339214.jpg"
+                        else -> null
+                    }
+                    val bmp: Bitmap = if (assetPath != null) {
+                        assets.open(assetPath).use { stream ->
+                            BitmapFactory.decodeStream(stream)
+                        } ?: throw IllegalStateException("Imagem de fundo não encontrada")
+                    } else {
+                        Bitmap.createBitmap(1080, 2400, Bitmap.Config.ARGB_8888).apply {
+                            eraseColor(Color.BLACK)
+                        }
+                    }
+                    val wm = WallpaperManager.getInstance(this@MainActivity)
+                    wm.setBitmap(bmp)
+                    if (!bmp.isRecycled) bmp.recycle()
+                    runOnUiThread {
+                        Toast.makeText(
+                            this@MainActivity,
+                            "Fundo aplicado na tela inicial!",
+                            Toast.LENGTH_SHORT
+                        ).show()
+                    }
+                } catch (_: Throwable) {
+                    runOnUiThread {
+                        Toast.makeText(
+                            this@MainActivity,
+                            "Não foi possível aplicar o fundo neste aparelho.",
+                            Toast.LENGTH_SHORT
+                        ).show()
+                    }
                 }
             }
         }

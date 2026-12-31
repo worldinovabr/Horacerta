@@ -87,111 +87,119 @@ input[type='range'].studio-range:focus-visible::-webkit-slider-thumb {
 }
 
 @keyframes float3d {
-  0%, 100% { transform: translate3d(0, 0, 0) scale(1); }
-  50% { transform: translate3d(0, -2.5px, 0) scale(1.04); }
+  0%, 100% { transform: translate3d(0, 0, 0); }
+  50% { transform: translate3d(0, -2.5px, 0); }
 }
 
 @keyframes pulseEnergy3d {
-  0%, 100% { transform: translate3d(0, 0, 0) scale(1); }
-  50% { transform: translate3d(0, 0, 0) scale(1.06); }
+  0%, 100% { transform: scale3d(1, 1, 1); }
+  50% { transform: scale3d(1.06, 1.06, 1); }
 }
 
 @keyframes glowTemp3d {
-  0%, 100% { transform: translate3d(0, 0, 0) scale(1); }
-  50% { transform: translate3d(0, -1.5px, 0) scale(1.05); }
+  0%, 100% { transform: translate3d(0, 0, 0); }
+  50% { transform: translate3d(0, -2px, 0); }
 }
 
 @keyframes slowSpin3d {
-  from { transform: rotate3d(0, 0, 1, 0deg); }
-  to { transform: rotate3d(0, 0, 1, 360deg); }
+  from { transform: rotate(0deg); }
+  to { transform: rotate(360deg); }
 }
 
 @keyframes clockBreath3d {
-  0%, 100% { transform: translate3d(0, 0, 0) scale(1); }
-  50% { transform: translate3d(0, 0, 0) scale(1.04); }
+  0%, 100% { transform: scale3d(1, 1, 1); }
+  50% { transform: scale3d(1.04, 1.04, 1); }
 }
 
 .anim-3d-weather {
   animation: float3d 4.2s ease-in-out infinite;
   will-change: transform;
+  backface-visibility: hidden;
 }
 
 .anim-3d-battery {
   animation: pulseEnergy3d 2.8s ease-in-out infinite;
   will-change: transform;
+  backface-visibility: hidden;
 }
 
 .anim-3d-temp {
   animation: glowTemp3d 3.4s ease-in-out infinite;
   will-change: transform;
+  backface-visibility: hidden;
 }
 
 .anim-3d-clock {
   animation: clockBreath3d 3.6s ease-in-out infinite;
   will-change: transform;
+  backface-visibility: hidden;
 }
 
 .anim-3d-palette {
   animation: slowSpin3d 18s linear infinite;
   will-change: transform;
+  backface-visibility: hidden;
 }
 
 @keyframes rainFallWidget {
-  0% { transform: translate3d(0, -18px, 0); opacity: 0; }
-  20% { opacity: 0.85; }
-  85% { opacity: 0.7; }
-  100% { transform: translate3d(-22px, 210px, 0); opacity: 0; }
+  0% { transform: translate3d(0, -20px, 0); }
+  100% { transform: translate3d(-20px, 212px, 0); }
 }
 
 @keyframes sunPulseGlow {
-  0%, 100% { transform: translate3d(-50%, 0, 0) scale(0.95); opacity: 0.82; }
-  50% { transform: translate3d(-50%, 0, 0) scale(1.08); opacity: 1; }
+  0%, 100% { transform: translate3d(-50%, 0, 0) scale3d(0.95, 0.95, 1); }
+  50% { transform: translate3d(-50%, 0, 0) scale3d(1.06, 1.06, 1); }
 }
 
 @keyframes chargeOrbitSpin {
-  from { transform: rotate3d(0, 0, 1, 0deg); }
-  to { transform: rotate3d(0, 0, 1, 360deg); }
+  from { transform: rotate(0deg); }
+  to { transform: rotate(360deg); }
 }
 
-@keyframes chargeBattery3d {
-  0%, 100% { transform: perspective(220px) rotateY(0deg) scale(1); }
-  50% { transform: perspective(220px) rotateY(14deg) scale(1.1); }
+@keyframes chargeBatteryPulse {
+  0%, 100% { transform: scale3d(1, 1, 1); }
+  50% { transform: scale3d(1.1, 1.1, 1); }
 }
 
 @keyframes sparkRise {
-  0% { transform: translate3d(0, 10px, 0) scale(0.6); opacity: 0; }
-  30% { opacity: 0.95; }
-  100% { transform: translate3d(0, -24px, 0) scale(1.1); opacity: 0; }
+  0% { transform: translate3d(0, 10px, 0) scale3d(0.7, 0.7, 1); opacity: 0.9; }
+  100% { transform: translate3d(0, -22px, 0) scale3d(1, 1, 1); opacity: 0; }
 }
 
 .anim-rain-drop {
   animation: rainFallWidget linear infinite;
-  will-change: transform, opacity;
+  will-change: transform;
+  backface-visibility: hidden;
 }
 
 .anim-sun-glow {
   animation: sunPulseGlow 3.6s ease-in-out infinite;
-  will-change: transform, opacity;
+  will-change: transform;
+  backface-visibility: hidden;
 }
 
 .anim-sun-rays {
   animation: slowSpin3d 28s linear infinite;
   will-change: transform;
+  backface-visibility: hidden;
 }
 
 .anim-charge-orbit {
   animation: chargeOrbitSpin 2.4s linear infinite;
   will-change: transform;
+  backface-visibility: hidden;
 }
 
 .anim-charge-battery-3d {
-  animation: chargeBattery3d 1.9s ease-in-out infinite;
+  animation: chargeBatteryPulse 1.8s ease-in-out infinite;
   will-change: transform;
+  backface-visibility: hidden;
 }
 
 .anim-spark-rise {
   animation: sparkRise 1.6s ease-out infinite;
   will-change: transform, opacity;
+  backface-visibility: hidden;
 }
 
 @media (prefers-reduced-motion: reduce) {

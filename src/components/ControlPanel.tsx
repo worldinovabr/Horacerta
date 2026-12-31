@@ -286,6 +286,75 @@ export const ControlPanel: React.FC<ControlPanelProps> = React.memo(({
         )}
       </section>
 
+      {/* Section: Animações */}
+      <section className="space-y-3 border-t border-[#1F2633] pt-6">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <div>
+            <h3 className="text-sm font-semibold text-slate-200">Animações</h3>
+            <p className="text-xs text-slate-400">
+              Escolha quais efeitos ficam ativos no relógio. No widget da tela inicial o Android limita movimentos contínuos para economizar bateria.
+            </p>
+          </div>
+          <div className="flex items-center gap-1 rounded-lg bg-[#161B24] p-1">
+            <button
+              type="button"
+              onClick={() =>
+                onChange({
+                  animRing: true,
+                  animIcons3d: true,
+                  animWeatherFx: true,
+                  animCharging3d: true,
+                })
+              }
+              className="min-h-[30px] rounded-md px-2.5 text-xs font-medium text-slate-200 hover:bg-[#232A38] transition-colors whitespace-nowrap"
+            >
+              Todas
+            </button>
+            <button
+              type="button"
+              onClick={() =>
+                onChange({
+                  animRing: false,
+                  animIcons3d: false,
+                  animWeatherFx: false,
+                  animCharging3d: false,
+                })
+              }
+              className="min-h-[30px] rounded-md px-2.5 text-xs font-medium text-slate-400 hover:bg-[#232A38] hover:text-white transition-colors whitespace-nowrap"
+            >
+              Modo leve
+            </button>
+          </div>
+        </div>
+
+        <div className="space-y-1">
+          <ToggleRow
+            label="Anel do minuto suave"
+            description="Movimento contínuo do ponto luminoso ao redor do círculo."
+            checked={config.animRing}
+            onToggle={() => onChange({ animRing: !config.animRing })}
+          />
+          <ToggleRow
+            label="Ícones 3D animados"
+            description="Flutuação leve nos ícones de clima, temperatura, bateria e paleta."
+            checked={config.animIcons3d}
+            onToggle={() => onChange({ animIcons3d: !config.animIcons3d })}
+          />
+          <ToggleRow
+            label="Efeitos de clima (sol e chuva)"
+            description="Raios solares giratórios ou gotas de chuva caindo."
+            checked={config.animWeatherFx}
+            onToggle={() => onChange({ animWeatherFx: !config.animWeatherFx })}
+          />
+          <ToggleRow
+            label="Energia da bateria"
+            description="Órbita luminosa e faíscas quando está carregando ou ≤20%."
+            checked={config.animCharging3d}
+            onToggle={() => onChange({ animCharging3d: !config.animCharging3d })}
+          />
+        </div>
+      </section>
+
       {/* Section: Mostrador */}
       <section className="space-y-4 border-t border-[#1F2633] pt-6">
         <div className="flex items-center gap-2.5">

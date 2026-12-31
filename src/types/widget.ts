@@ -41,6 +41,10 @@ export interface WidgetConfig {
   widgetSize: WidgetSize;
   weatherEffectMode: WeatherEffectMode;
   previewChargingAnim: boolean;
+  animRing: boolean;
+  animIcons3d: boolean;
+  animWeatherFx: boolean;
+  animCharging3d: boolean;
   textColor: string;
   accentColor: string; // Outer progress arc color (#5AC8FA cyan by default)
   bgColor: string; // Inner circle dial fill

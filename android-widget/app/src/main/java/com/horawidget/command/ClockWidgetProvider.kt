@@ -191,12 +191,9 @@ class ClockWidgetProvider : AppWidgetProvider() {
                 prefs.getInt(WidgetPrefs.KEY_WEATHER_CODE, 2)
             )
             val batt = readBatteryInfo(context)
-            val animateFast = s.ringMode == "minute" ||
-                batt.isCharging ||
-                batt.percent <= 20 ||
-                s.previewChargingAnim ||
-                condition == "rain" ||
-                condition == "sun"
+            val animateFast = (s.ringMode == "minute" && s.animRing) ||
+                (s.animCharging3d && (batt.isCharging || batt.percent <= 20 || s.previewChargingAnim)) ||
+                (s.animWeatherFx && (condition == "rain" || condition == "sun"))
 
             val delayMs = if (animateFast) 15000L else 15 * 60 * 1000L
             alarmManager.set(AlarmManager.RTC, System.currentTimeMillis() + delayMs, pending)
