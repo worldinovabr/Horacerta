@@ -1,0 +1,6 @@
+{
+  "name": "HoraWidget",
+  "description": "Personalize seu widget de relógio digital para Android: instale como aplicativo no celular ou baixe o projeto Android pronto para gerar seu APK.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

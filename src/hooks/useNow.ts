@@ -1,0 +1,14 @@
+import { useEffect, useState } from 'react';
+
+export function useNow(): Date {
+  const [now, setNow] = useState(() => new Date());
+
+  useEffect(() => {
+    const id = window.setInterval(() => {
+      setNow(new Date());
+    }, 500);
+    return () => window.clearInterval(id);
+  }, []);
+
+  return now;
+}

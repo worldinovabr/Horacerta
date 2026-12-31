@@ -1,0 +1,4 @@
+<resources>
+    <string name="app_name">HoraWidget</string>
+    <string name="widget_description">Widget circular de relógio digital com clima e bateria real.</string>
+</resources>

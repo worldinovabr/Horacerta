@@ -1,0 +1,125 @@
+<?xml version="1.0" encoding="utf-8"?>
+<FrameLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:id="@+id/widget_root"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent">
+
+    <!-- Left Circle: Weather Max / Min -->
+    <LinearLayout
+        android:id="@+id/circle_left"
+        android:layout_width="116dp"
+        android:layout_height="116dp"
+        android:layout_gravity="center_vertical|start"
+        android:layout_marginStart="6dp"
+        android:background="@drawable/circle_bg"
+        android:gravity="center_vertical|start"
+        android:orientation="vertical"
+        android:paddingStart="18dp">
+
+        <TextView
+            android:id="@+id/txt_temp_max"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:text="--° ▲"
+            android:textColor="#FFF8FAFC"
+            android:textSize="13sp" />
+
+        <TextView
+            android:id="@+id/txt_temp_min"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="4dp"
+            android:text="--° ▼"
+            android:textColor="#C7F8FAFC"
+            android:textSize="13sp" />
+    </LinearLayout>
+
+    <!-- Right Circle: Real Battery Level -->
+    <LinearLayout
+        android:id="@+id/circle_right"
+        android:layout_width="116dp"
+        android:layout_height="116dp"
+        android:layout_gravity="center_vertical|end"
+        android:layout_marginEnd="6dp"
+        android:background="@drawable/circle_bg"
+        android:gravity="center_vertical|end"
+        android:orientation="vertical"
+        android:paddingEnd="22dp">
+
+        <TextView
+            android:id="@+id/txt_battery_label"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:text="BAT"
+            android:textColor="#C7F8FAFC"
+            android:textSize="10sp" />
+
+        <TextView
+            android:id="@+id/txt_battery_pct"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="2dp"
+            android:text="--%"
+            android:textColor="#FFF8FAFC"
+            android:textSize="14sp" />
+    </LinearLayout>
+
+    <!-- Center Primary Circle: Clock, Weather & Glowing Progress Arc -->
+    <FrameLayout
+        android:id="@+id/circle_center"
+        android:layout_width="160dp"
+        android:layout_height="160dp"
+        android:layout_gravity="center"
+        android:background="@drawable/circle_bg">
+
+        <ImageView
+            android:id="@+id/img_battery_arc"
+            android:layout_width="match_parent"
+            android:layout_height="match_parent"
+            android:contentDescription="Indicador circular de bateria" />
+
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="match_parent"
+            android:gravity="center"
+            android:orientation="vertical"
+            android:padding="12dp">
+
+            <TextView
+                android:id="@+id/txt_city_temp"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:ellipsize="end"
+                android:maxLines="1"
+                android:text="São Paulo | --°"
+                android:textColor="#C7F8FAFC"
+                android:textSize="11sp" />
+
+            <TextClock
+                android:id="@+id/widget_time"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="2dp"
+                android:fontFamily="sans-serif-thin"
+                android:format12Hour="H:mm"
+                android:format24Hour="H:mm"
+                android:includeFontPadding="false"
+                android:textColor="#FFF8FAFC"
+                android:textSize="42sp" />
+
+            <TextClock
+                android:id="@+id/widget_date"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="4dp"
+                android:fontFamily="sans-serif"
+                android:format12Hour="EEE d MMM"
+                android:format24Hour="EEE d MMM"
+                android:textAllCaps="true"
+                android:textColor="#C7F8FAFC"
+                android:textSize="11sp" />
+
+        </LinearLayout>
+    </FrameLayout>
+
+</FrameLayout>
