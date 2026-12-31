@@ -311,22 +311,28 @@ class ClockWidgetProvider : AppWidgetProvider() {
                     views.setViewLayoutMargin(R.id.prog_battery_low_orbit, RemoteViews.MARGIN_START, battOffsetX, TypedValue.COMPLEX_UNIT_DIP)
                     views.setViewLayoutMargin(R.id.prog_battery_low_orbit, RemoteViews.MARGIN_BOTTOM, 4f * m.dpScale + shiftY, TypedValue.COMPLEX_UNIT_DIP)
 
-                    // Sync interactive pin, palette & bottom-bar hitboxes to exact circle coordinates
-                    views.setViewLayoutWidth(R.id.btn_toggle_sides, 68f * m.dpScale, TypedValue.COMPLEX_UNIT_DIP)
-                    views.setViewLayoutHeight(R.id.btn_toggle_sides, 28f * m.dpScale, TypedValue.COMPLEX_UNIT_DIP)
-                    views.setViewLayoutMargin(R.id.btn_toggle_sides, RemoteViews.MARGIN_TOP, (m.centerR - 12f * m.dpScale - shiftY).coerceAtLeast(0f), TypedValue.COMPLEX_UNIT_DIP)
+                    // Sync interactive pin, palette & bottom-bar hitboxes to exact circle coordinates.
+                    // In FrameLayout with layout_gravity="center", a single margin shifts the child's center by margin / 2.
+                    val toggleOffsetY = m.centerR - 11f * m.dpScale - shiftY
+                    views.setViewLayoutWidth(R.id.btn_toggle_sides, 88f * m.dpScale, TypedValue.COMPLEX_UNIT_DIP)
+                    views.setViewLayoutHeight(R.id.btn_toggle_sides, 36f * m.dpScale, TypedValue.COMPLEX_UNIT_DIP)
+                    views.setViewLayoutMargin(R.id.btn_toggle_sides, RemoteViews.MARGIN_TOP, if (toggleOffsetY >= 0f) 2f * toggleOffsetY else 0f, TypedValue.COMPLEX_UNIT_DIP)
+                    views.setViewLayoutMargin(R.id.btn_toggle_sides, RemoteViews.MARGIN_BOTTOM, if (toggleOffsetY < 0f) -2f * toggleOffsetY else 0f, TypedValue.COMPLEX_UNIT_DIP)
 
-                    val pinShiftFromCenter = m.cx - m.pinX
+                    val pinShiftFromCenter = (m.cx - m.pinX).coerceAtLeast(0f)
+                    val sideOffsetY = m.btnOffsetY - shiftY
                     val sideHitSize = maxOf(34f * m.dpScale, m.paletteIconBase + 16f * m.dpScale)
                     views.setViewLayoutWidth(R.id.btn_location_pin, sideHitSize, TypedValue.COMPLEX_UNIT_DIP)
                     views.setViewLayoutHeight(R.id.btn_location_pin, sideHitSize, TypedValue.COMPLEX_UNIT_DIP)
-                    views.setViewLayoutMargin(R.id.btn_location_pin, RemoteViews.MARGIN_END, pinShiftFromCenter, TypedValue.COMPLEX_UNIT_DIP)
-                    views.setViewLayoutMargin(R.id.btn_location_pin, RemoteViews.MARGIN_TOP, (m.btnOffsetY - shiftY).coerceAtLeast(0f), TypedValue.COMPLEX_UNIT_DIP)
+                    views.setViewLayoutMargin(R.id.btn_location_pin, RemoteViews.MARGIN_END, 2f * pinShiftFromCenter, TypedValue.COMPLEX_UNIT_DIP)
+                    views.setViewLayoutMargin(R.id.btn_location_pin, RemoteViews.MARGIN_TOP, if (sideOffsetY >= 0f) 2f * sideOffsetY else 0f, TypedValue.COMPLEX_UNIT_DIP)
+                    views.setViewLayoutMargin(R.id.btn_location_pin, RemoteViews.MARGIN_BOTTOM, if (sideOffsetY < 0f) -2f * sideOffsetY else 0f, TypedValue.COMPLEX_UNIT_DIP)
 
                     views.setViewLayoutWidth(R.id.btn_cycle_palette, sideHitSize, TypedValue.COMPLEX_UNIT_DIP)
                     views.setViewLayoutHeight(R.id.btn_cycle_palette, sideHitSize, TypedValue.COMPLEX_UNIT_DIP)
-                    views.setViewLayoutMargin(R.id.btn_cycle_palette, RemoteViews.MARGIN_START, pinShiftFromCenter, TypedValue.COMPLEX_UNIT_DIP)
-                    views.setViewLayoutMargin(R.id.btn_cycle_palette, RemoteViews.MARGIN_TOP, (m.btnOffsetY - shiftY).coerceAtLeast(0f), TypedValue.COMPLEX_UNIT_DIP)
+                    views.setViewLayoutMargin(R.id.btn_cycle_palette, RemoteViews.MARGIN_START, 2f * pinShiftFromCenter, TypedValue.COMPLEX_UNIT_DIP)
+                    views.setViewLayoutMargin(R.id.btn_cycle_palette, RemoteViews.MARGIN_TOP, if (sideOffsetY >= 0f) 2f * sideOffsetY else 0f, TypedValue.COMPLEX_UNIT_DIP)
+                    views.setViewLayoutMargin(R.id.btn_cycle_palette, RemoteViews.MARGIN_BOTTOM, if (sideOffsetY < 0f) -2f * sideOffsetY else 0f, TypedValue.COMPLEX_UNIT_DIP)
                 }
 
                 for (cid in allClockIds) {
