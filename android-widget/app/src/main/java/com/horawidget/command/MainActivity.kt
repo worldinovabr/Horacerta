@@ -131,6 +131,7 @@ class MainActivity : AppCompatActivity() {
                 .put("accentHex", s.accentHex)
                 .put("opacityPercent", s.opacityPercent)
                 .put("clockScalePercent", s.clockScalePercent)
+                .put("cityFontScalePercent", s.cityFontScalePercent)
                 .put("iconScalePercent", s.iconScalePercent)
                 .put("sideSpread", s.sideSpread)
                 .put("cityPosition", s.cityPosition)
@@ -142,6 +143,7 @@ class MainActivity : AppCompatActivity() {
                 .put("animWeatherFx", s.animWeatherFx)
                 .put("animCharging3d", s.animCharging3d)
                 .put("ringMode", s.ringMode)
+                .put("showDayWithSeconds", s.showDayWithSeconds)
                 .put("fontId", s.fontId)
                 .put("thinDigits", s.thinDigits)
                 .put("showSeconds", s.showSeconds)
@@ -176,6 +178,7 @@ class MainActivity : AppCompatActivity() {
                     accentHex = obj.optString("accentHex", current.accentHex),
                     opacityPercent = obj.optInt("opacityPercent", current.opacityPercent).coerceIn(0, 100),
                     clockScalePercent = obj.optInt("clockScalePercent", current.clockScalePercent).coerceIn(75, 165),
+                    cityFontScalePercent = obj.optInt("cityFontScalePercent", current.cityFontScalePercent).coerceIn(80, 180),
                     iconScalePercent = obj.optInt("iconScalePercent", current.iconScalePercent).coerceIn(60, 160),
                     sideSpread = obj.optInt("sideSpread", current.sideSpread).coerceIn(0, 48),
                     cityPosition = obj.optString("cityPosition", current.cityPosition),
@@ -187,6 +190,7 @@ class MainActivity : AppCompatActivity() {
                     animWeatherFx = obj.optBoolean("animWeatherFx", current.animWeatherFx),
                     animCharging3d = obj.optBoolean("animCharging3d", current.animCharging3d),
                     ringMode = obj.optString("ringMode", current.ringMode),
+                    showDayWithSeconds = obj.optBoolean("showDayWithSeconds", current.showDayWithSeconds),
                     fontId = obj.optString("fontId", current.fontId),
                     thinDigits = obj.optBoolean("thinDigits", current.thinDigits),
                     showSeconds = obj.optBoolean("showSeconds", current.showSeconds),
@@ -202,11 +206,17 @@ class MainActivity : AppCompatActivity() {
                 )
                 WidgetPrefs.save(this@MainActivity, next)
 
+                val prefEdit = getSharedPreferences(WidgetPrefs.PREFS_NAME, Context.MODE_PRIVATE).edit()
+                var changedCache = false
                 if (obj.has("weatherCode") && !obj.isNull("weatherCode")) {
-                    getSharedPreferences(WidgetPrefs.PREFS_NAME, Context.MODE_PRIVATE).edit()
-                        .putInt(WidgetPrefs.KEY_WEATHER_CODE, obj.optInt("weatherCode", 2))
-                        .apply()
+                    prefEdit.putInt(WidgetPrefs.KEY_WEATHER_CODE, obj.optInt("weatherCode", 2))
+                    changedCache = true
                 }
+                if (obj.has("currentTempC") && !obj.isNull("currentTempC")) {
+                    prefEdit.putFloat(WidgetPrefs.KEY_CURRENT_TEMP_C, obj.optDouble("currentTempC", 24.0).toFloat())
+                    changedCache = true
+                }
+                if (changedCache) prefEdit.apply()
 
                 thread {
                     ClockWidgetProvider.updateAllWidgets(this@MainActivity)

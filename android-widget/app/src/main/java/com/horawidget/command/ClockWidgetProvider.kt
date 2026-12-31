@@ -8,6 +8,7 @@ import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
 import android.content.IntentFilter
+import android.content.res.Configuration
 import android.graphics.Bitmap
 import android.graphics.Canvas
 import android.os.BatteryManager
@@ -73,6 +74,7 @@ class ClockWidgetProvider : AppWidgetProvider() {
                     context.getSharedPreferences(WidgetPrefs.PREFS_NAME, Context.MODE_PRIVATE).edit()
                         .putString(WidgetPrefs.KEY_CITY, s.cityName)
                         .putString(WidgetPrefs.KEY_TEMP, fmt(currentC))
+                        .putFloat(WidgetPrefs.KEY_CURRENT_TEMP_C, currentC.toFloat())
                         .putString(WidgetPrefs.KEY_MAX, fmt(maxC))
                         .putString(WidgetPrefs.KEY_MIN, fmt(minC))
                         .putInt(WidgetPrefs.KEY_WEATHER_CODE, weatherCode)
@@ -111,19 +113,24 @@ class ClockWidgetProvider : AppWidgetProvider() {
             val battery = readBatteryInfo(context)
 
             val temp = prefs.getString(WidgetPrefs.KEY_TEMP, "--°") ?: "--°"
+            val currentTempC = prefs.getFloat(WidgetPrefs.KEY_CURRENT_TEMP_C, 24f)
             val max = prefs.getString(WidgetPrefs.KEY_MAX, "--°") ?: "--°"
             val min = prefs.getString(WidgetPrefs.KEY_MIN, "--°") ?: "--°"
             val weatherCode = prefs.getInt(WidgetPrefs.KEY_WEATHER_CODE, 2)
 
             val iconScale = s.iconScalePercent.coerceIn(60, 160) / 100f
+            val clockFactor = s.clockScalePercent.coerceIn(75, 165) / 100f
+            val cityFontFactor = s.cityFontScalePercent.coerceIn(80, 180) / 100f
+            val centerGrow = if (clockFactor > 1f) 1f + (clockFactor - 1f) * 0.52f else 1f - (1f - clockFactor) * 0.14f
             val sideGrow = if (iconScale > 1f) 1f + (iconScale - 1f) * 0.50f else 1f - (1f - iconScale) * 0.14f
             val spread = s.sideSpread.coerceIn(0, 48).toFloat()
             val cityBelow = s.showWeather && s.cityPosition == "below"
-            val rawCenterR = 92f
-            val rawSideR = 64f * sideGrow
-            val rawSideOffset = 94f + (rawSideR - 64f) * 0.72f + spread
-            val requiredHalfW = if (s.showSides) rawSideOffset + rawSideR + 6f else rawCenterR + 10f
-            val requiredHalfH = (if (s.showSides) maxOf(rawCenterR, rawSideR) else rawCenterR) + (if (cityBelow) 28f else 10f)
+            val rawCenterR = 92f * centerGrow
+            val rawSideR = 66f * sideGrow
+            val rawSideOffset = 100f + (rawCenterR - 92f) * 0.92f + (rawSideR - 66f) * 0.72f + spread
+            val cityExtraH = if (cityBelow) (20f * cityFontFactor + 6f) else 2f
+            val requiredHalfW = if (s.showSides) rawSideOffset + rawSideR + 2f else rawCenterR + 2f
+            val requiredHalfH = (if (s.showSides) maxOf(rawCenterR, rawSideR) else rawCenterR) + cityExtraH
 
             // Match bitmap aspect ratio to the active model bounds so fitCenter scale == unitScale!
             val bmpMax = 520
@@ -166,7 +173,8 @@ class ClockWidgetProvider : AppWidgetProvider() {
                 timeSecProgress = secProgress,
                 drawSecondDot = !showSecondsRingAnim,
                 useNativeLauncherAnims = true,
-                drawProgressArc = !showSecondsRingAnim
+                drawProgressArc = !showSecondsRingAnim,
+                currentTempC = currentTempC
             )
 
             val sizeScale = s.sizeScale()
@@ -198,12 +206,20 @@ class ClockWidgetProvider : AppWidgetProvider() {
                 R.id.widget_time_serif
             )
 
-            val wCyOffsetRaw = 52f - (iconScale - 1f).coerceAtLeast(0f) * 5f
-            val battIconRaw = (27f * iconScale).coerceIn(14f, 46f)
-            val battCenterYOffsetRaw = 12f + (iconScale - 1f).coerceAtLeast(0f) * 2.5f
+            val wCyOffsetRaw = 52f * centerGrow - (iconScale - 1f).coerceAtLeast(0f) * 5f
+            val overlapsCenter = (rawSideOffset - rawSideR) < (rawCenterR - 4f)
+            val rightCrescentRaw = if (overlapsCenter) {
+                ((rawSideOffset + rawSideR) + rawCenterR) / 2f
+            } else {
+                rawSideOffset
+            }
+            val crescentWRaw = if (overlapsCenter) (rawSideOffset + rawSideR - rawCenterR).coerceAtLeast(44f) else rawSideR * 1.85f
+            val battIconRaw = (42f * iconScale).coerceIn(26f, min(60f, (crescentWRaw * 0.56f).coerceAtLeast(24f)))
+            val estPctWRaw = (if (battery.isCharging) 34f else 26f).coerceAtMost(crescentWRaw * 0.44f)
+            val battCenterXFromCenterRaw = rightCrescentRaw + (estPctWRaw + 3.5f) * 0.5f
+            val battCenterYOffsetRaw = 4f
             val paletteIconRaw = (19f * iconScale).coerceIn(12f, 32f)
             val btnOffsetYRaw = (rawSideR - maxOf(16f, paletteIconRaw * 0.85f)).coerceAtLeast(0f)
-            val overlapsCenter = (rawSideOffset - rawSideR) < (rawCenterR - 4f)
             val pinShiftFromCenterRaw = if (overlapsCenter) {
                 val leftOuter = -rawSideOffset - sqrt((rawSideR * rawSideR - btnOffsetYRaw * btnOffsetYRaw).coerceAtLeast(0f))
                 val centerLeft = -sqrt((rawCenterR * rawCenterR - btnOffsetYRaw * btnOffsetYRaw).coerceAtLeast(0f))
@@ -243,27 +259,40 @@ class ClockWidgetProvider : AppWidgetProvider() {
 
                 if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
                     val opts = manager.getAppWidgetOptions(id)
-                    val minW = opts.getInt(AppWidgetManager.OPTION_APPWIDGET_MIN_WIDTH, 280).toFloat().coerceAtLeast(180f)
-                    val minH = opts.getInt(AppWidgetManager.OPTION_APPWIDGET_MIN_HEIGHT, 160).toFloat().coerceAtLeast(110f)
-                    val unitScale = min(minW / (requiredHalfW * 2f), minH / (requiredHalfH * 2f)) * sizeScale
+                    val isLandscape = context.resources.configuration.orientation == Configuration.ORIENTATION_LANDSCAPE
+                    val availW = if (isLandscape) {
+                        opts.getInt(AppWidgetManager.OPTION_APPWIDGET_MAX_WIDTH, opts.getInt(AppWidgetManager.OPTION_APPWIDGET_MIN_WIDTH, 280))
+                    } else {
+                        opts.getInt(AppWidgetManager.OPTION_APPWIDGET_MIN_WIDTH, 280)
+                    }.toFloat().coerceAtLeast(180f)
+                    val availH = if (isLandscape) {
+                        opts.getInt(AppWidgetManager.OPTION_APPWIDGET_MIN_HEIGHT, 160)
+                    } else {
+                        opts.getInt(AppWidgetManager.OPTION_APPWIDGET_MAX_HEIGHT, opts.getInt(AppWidgetManager.OPTION_APPWIDGET_MIN_HEIGHT, 160))
+                    }.toFloat().coerceAtLeast(110f)
+                    val unitScale = min(availW / (requiredHalfW * 2f), availH / (requiredHalfH * 2f)) * sizeScale
 
-                    val ringBoxDp = (86f * unitScale) / 0.45f
+                    // Scale center hit/clock box along with enlarged center circle so big fonts never wrap or clip
+                    views.setViewLayoutWidth(R.id.circle_center_hit, rawCenterR * 1.92f * unitScale, TypedValue.COMPLEX_UNIT_DIP)
+                    views.setViewLayoutHeight(R.id.circle_center_hit, rawCenterR * 1.38f * unitScale, TypedValue.COMPLEX_UNIT_DIP)
+
+                    val ringBoxDp = (rawCenterR * 0.935f * unitScale) / 0.45f
                     views.setViewLayoutWidth(R.id.flip_seconds_ring, ringBoxDp, TypedValue.COMPLEX_UNIT_DIP)
                     views.setViewLayoutHeight(R.id.flip_seconds_ring, ringBoxDp, TypedValue.COMPLEX_UNIT_DIP)
 
-                    val rainBoxDp = (86f * unitScale) / 0.43f
+                    val rainBoxDp = (rawCenterR * 0.935f * unitScale) / 0.43f
                     views.setViewLayoutWidth(R.id.flip_rain_fx, rainBoxDp, TypedValue.COMPLEX_UNIT_DIP)
                     views.setViewLayoutHeight(R.id.flip_rain_fx, rainBoxDp, TypedValue.COMPLEX_UNIT_DIP)
 
                     // Scale sun rays cleanly in sync with enlarged/shrunken 3D weather icon & prevent top-edge clip
-                    val sunBoxDp = (84f * iconScale.coerceIn(0.75f, 1.45f) * unitScale)
+                    val sunBoxDp = (84f * iconScale.coerceIn(0.75f, 1.45f) * centerGrow * unitScale)
                         .coerceAtMost(((rawCenterR - wCyOffsetRaw) * 1.95f) * unitScale)
                     views.setViewLayoutWidth(R.id.prog_sun_rays, sunBoxDp, TypedValue.COMPLEX_UNIT_DIP)
                     views.setViewLayoutHeight(R.id.prog_sun_rays, sunBoxDp, TypedValue.COMPLEX_UNIT_DIP)
                     views.setViewLayoutMargin(R.id.prog_sun_rays, RemoteViews.MARGIN_BOTTOM, wCyOffsetRaw * unitScale, TypedValue.COMPLEX_UNIT_DIP)
 
-                    // Scale battery charging / low-battery orbit ring in sync with enlarged 3D battery icon
-                    val battOffsetX = (rawSideOffset + rawSideR * 0.44f) * unitScale
+                    // Scale battery charging / low-battery orbit ring in sync with enlarged dynamic battery icon
+                    val battOffsetX = battCenterXFromCenterRaw * unitScale
                     val battOrbitDp = ((battIconRaw + 16f) / 0.8125f) * unitScale
                     views.setViewLayoutWidth(R.id.prog_battery_orbit, battOrbitDp, TypedValue.COMPLEX_UNIT_DIP)
                     views.setViewLayoutHeight(R.id.prog_battery_orbit, battOrbitDp, TypedValue.COMPLEX_UNIT_DIP)

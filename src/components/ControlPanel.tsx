@@ -209,6 +209,23 @@ export const ControlPanel: React.FC<ControlPanelProps> = React.memo(({
             ))}
           </div>
         </div>
+
+        <div className="space-y-2 pt-1">
+          <div className="flex items-center justify-between text-xs">
+            <span className="text-slate-300">Tamanho da cidade e graus</span>
+            <span className="font-mono tabular-nums text-slate-200">
+              {config.cityFontScale}%
+            </span>
+          </div>
+          <input
+            type="range"
+            min={80}
+            max={180}
+            value={config.cityFontScale}
+            onChange={(e) => onChange({ cityFontScale: Number(e.target.value) })}
+            className="studio-range"
+          />
+        </div>
       </section>
 
       {/* Section: Arco luminoso e Bateria */}
@@ -278,6 +295,18 @@ export const ControlPanel: React.FC<ControlPanelProps> = React.memo(({
             </label>
           </div>
         </div>
+
+        <ToggleRow
+          label="Barra do dia junto com segundos"
+          description="Adiciona um anel interno dourado mostrando o progresso das 24h do dia."
+          checked={config.showDayWithSeconds}
+          onToggle={() =>
+            onChange({
+              showDayWithSeconds: !config.showDayWithSeconds,
+              ringMetric: !config.showDayWithSeconds ? 'seconds' : config.ringMetric,
+            })
+          }
+        />
 
         <ToggleRow
           label="Testar animação 3D da bateria"

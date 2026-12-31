@@ -4,6 +4,11 @@ import { getFontClass } from '../data/presets';
 import { formatTemp } from '../hooks/useWeather';
 import { WeatherData, WidgetConfig } from '../types/widget';
 import { getRelativeLuminance, hexToRgb, hexToRgba } from '../utils/color';
+import {
+  DynamicBatteryIcon,
+  ThermometerIcon,
+  getBatteryZoneColor,
+} from './DynamicSideIcons';
 import { Icon3D } from './Icon3D';
 
 interface TripleCircleWidgetProps {
@@ -111,39 +116,53 @@ export const TripleCircleWidget: React.FC<TripleCircleWidgetProps> = React.memo(
   const monthShort = MONTHS_SHORT_PT[now.getMonth()];
 
   const dayMinutes = now.getHours() * 60 + now.getMinutes();
+  const dayProgress = dayMinutes / 1440;
   const minuteProgress = secondsNum / 60;
   const progress =
     config.ringMetric === 'seconds'
       ? minuteProgress
       : config.ringMetric === 'day'
-        ? dayMinutes / 1440
+        ? dayProgress
         : Math.max(0, Math.min(100, batteryLevel)) / 100;
 
   const sizeMultiplier =
-    config.widgetSize === 'small' ? 0.8 : config.widgetSize === 'large' ? 1.06 : 0.94;
+    config.widgetSize === 'small' ? 0.88 : config.widgetSize === 'large' ? 1.04 : 0.96;
   const iconFactor = Math.max(0.6, Math.min(1.6, config.iconScale / 100));
+  const clockFactor = Math.max(0.75, Math.min(1.65, config.clockScale / 100));
+  const cityFontFactor = Math.max(0.8, Math.min(1.8, (config.cityFontScale ?? 100) / 100));
 
   const spread = Math.max(0, Math.min(48, config.sideSpread ?? 0));
   const cityBelow = config.showWeather && config.cityPosition === 'below';
 
-  // Side circles grow smoothly along with 3D icon size and separate with sideSpread!
+  // Center circle grows smoothly with clock font size!
+  const centerGrow =
+    clockFactor > 1 ? 1 + (clockFactor - 1) * 0.52 : 1 - (1 - clockFactor) * 0.14;
+  const centerR = Math.round(98 * centerGrow);
+  const centerSize = centerR * 2;
+
+  // Side circles grow smoothly along with 3D icon size and separate cleanly with centerR & sideSpread!
   const sideGrow =
     iconFactor > 1 ? 1 + (iconFactor - 1) * 0.5 : 1 - (1 - iconFactor) * 0.14;
-  const sideSize = Math.round(142 * sideGrow);
+  const sideSize = Math.round(146 * sideGrow);
   const sideR = sideSize / 2;
-  const centerR = 98;
-  const sideCenterOffset = 88 + (sideSize - 142) * 0.36 + spread;
+  const sideCenterOffset = Math.round(
+    96 + (centerR - 98) * 0.92 + (sideSize - 146) * 0.36 + spread
+  );
 
-  const baseW = 330;
-  const baseH = cityBelow ? 232 : 204;
+  const cityExtraH = cityBelow ? Math.round(22 * cityFontFactor) + 8 : 4;
+  const maxCircleR = config.showSideCircles ? Math.max(centerR, sideR) : centerR;
+  const baseW = 340;
+  const centerY = maxCircleR + 4;
+  const baseH = centerY + maxCircleR + cityExtraH;
   const centerX = baseW / 2;
-  const centerY = 102;
   const leftCx = centerX - sideCenterOffset;
   const rightCx = centerX + sideCenterOffset;
   const leftCircleX = leftCx - sideR;
   const rightCircleX = rightCx - sideR;
 
-  const requiredWidth = (sideCenterOffset + sideR) * 2 + 16;
+  const requiredWidth = config.showSideCircles
+    ? (sideCenterOffset + sideR) * 2 + 6
+    : centerSize + 8;
   const fitFactor = requiredWidth > baseW ? baseW / requiredWidth : 1;
   const finalScale = scale * sizeMultiplier * fitFactor;
 
@@ -179,6 +198,7 @@ export const TripleCircleWidget: React.FC<TripleCircleWidgetProps> = React.memo(
   const r = 90;
   const circumference = 2 * Math.PI * r;
   const isMinuteMode = config.ringMetric === 'seconds';
+  const showDualDayRing = isMinuteMode && Boolean(config.showDayWithSeconds);
   const usableSweep = isMinuteMode ? 1.0 : 0.875;
   const startRotate = isMinuteMode ? -90 : 112.5;
   const trackLength = circumference * usableSweep;
@@ -189,13 +209,21 @@ export const TripleCircleWidget: React.FC<TripleCircleWidgetProps> = React.memo(
   const dotAngleDeg = progress * 360;
   const isWrapping = isMinuteMode && secondsNum === 0;
 
+  // Inner 24h day progress bar (optional alongside seconds ring)
+  const dayR = 81.5;
+  const dayCircumference = 2 * Math.PI * dayR;
+  const dayArcLength = Math.max(dayCircumference * 0.015, dayCircumference * dayProgress);
+  const dayDotAngleDeg = dayProgress * 360;
+
   const fontClass = getFontClass(config.fontId);
   const digitWeightClass = config.thinDigits ? 'font-extralight' : 'font-normal';
   const tempText = weather ? formatTemp(weather.temp, config.tempUnit) : '--°';
   const maxText = weather ? formatTemp(weather.maxTemp, config.tempUnit) : '--°';
   const minText = weather ? formatTemp(weather.minTemp, config.tempUnit) : '--°';
   const cityLabel = weather?.cityName || config.city.name;
+  const realTempC = weather?.temp ?? 24;
   const clampedBatt = Math.max(0, Math.min(100, batteryLevel));
+  const battZone = getBatteryZoneColor(clampedBatt);
 
   const condition = resolveWeatherCondition(
     config.weatherEffectMode,
@@ -204,14 +232,15 @@ export const TripleCircleWidget: React.FC<TripleCircleWidgetProps> = React.memo(
 
   const needsCharge = clampedBatt <= 20;
   const showCharge3d = batteryCharging || needsCharge || config.previewChargingAnim;
-  const chargeColor = batteryCharging || config.previewChargingAnim ? '#34D399' : '#FB7185';
-  const battIconSize = Math.round(30 * iconFactor);
-  const tempIconSize = Math.round(24 * iconFactor);
+  const chargeColor = batteryCharging || config.previewChargingAnim ? battZone.main : '#FB7185';
+  const battIconHeight = Math.round(46 * iconFactor);
+  const thermoHeight = Math.round(48 * iconFactor);
   const weatherIconSize = Math.round(28 * iconFactor);
   const paletteIconSize = Math.round(20 * iconFactor);
-  const sunGlowSize = Math.round(142 * Math.max(0.75, Math.min(1.45, iconFactor)));
-  const sunRaysSize = Math.round(124 * Math.max(0.75, Math.min(1.45, iconFactor)));
-  const weatherIconCenterY = 15 + weatherIconSize / 2;
+  const sunGlowSize = Math.round(142 * Math.max(0.75, Math.min(1.45, iconFactor)) * centerGrow);
+  const sunRaysSize = Math.round(124 * Math.max(0.75, Math.min(1.45, iconFactor)) * centerGrow);
+  const weatherTopPx = Math.round(14 * centerGrow);
+  const weatherIconCenterY = weatherTopPx + weatherIconSize / 2;
   const sunGlowTop = Math.round(weatherIconCenterY - sunGlowSize / 2 + 12);
   const sunRaysTop = Math.round(weatherIconCenterY - sunRaysSize / 2 + 4);
   const rainScale = 1 + (iconFactor - 1) * 0.25;
@@ -233,12 +262,7 @@ export const TripleCircleWidget: React.FC<TripleCircleWidgetProps> = React.memo(
   const battSegCount = BATTERY_SEGMENTS.length;
   const battSegSpan =
     (Math.abs(battTotalSweep) - battGapDeg * (battSegCount - 1)) / battSegCount;
-  const battActiveColor =
-    clampedBatt <= 33
-      ? BATTERY_SEGMENTS[0].color
-      : clampedBatt <= 66
-        ? BATTERY_SEGMENTS[1].color
-        : BATTERY_SEGMENTS[2].color;
+  const battActiveColor = battZone.main;
   const battDotZoneIdx = clampedBatt <= 33 ? 0 : clampedBatt <= 66 ? 1 : 2;
   const battDotZone = BATTERY_SEGMENTS[battDotZoneIdx];
   const battDotZoneFrac = Math.max(
@@ -251,9 +275,17 @@ export const TripleCircleWidget: React.FC<TripleCircleWidgetProps> = React.memo(
   const battDotX = rightCx + battArcR * Math.cos(battDotRad);
   const battDotY = centerY + battArcR * Math.sin(battDotRad);
 
+  // Horizontal side-by-side placement inside visible side crescents
+  const leftCrescentOuterX = leftCx - sideR + 8;
+  const leftCrescentInnerX = overlapsCenter ? centerX - centerR - 6 : leftCx + sideR - 8;
+  const leftCrescentW = Math.max(54, leftCrescentInnerX - leftCrescentOuterX);
+  const rightCrescentInnerX = overlapsCenter ? centerX + centerR + 6 : rightCx - sideR + 8;
+  const rightCrescentOuterX = rightCx + sideR - 8;
+  const rightCrescentW = Math.max(54, rightCrescentOuterX - rightCrescentInnerX);
+
   // Expand SVG viewBox horizontally if side circles grow past baseW
-  const svgPadX = Math.max(12, Math.ceil((requiredWidth - baseW) / 2) + 12);
-  const svgPadY = Math.max(12, Math.ceil(Math.max(0, sideR - centerR)) + 12);
+  const svgPadX = Math.max(8, Math.ceil((requiredWidth - baseW) / 2) + 8);
+  const svgPadY = Math.max(8, Math.ceil(Math.max(0, sideR - centerR)) + 8);
   const svgW = baseW + svgPadX * 2;
   const svgH = baseH + svgPadY * 2;
 
@@ -406,10 +438,10 @@ export const TripleCircleWidget: React.FC<TripleCircleWidgetProps> = React.memo(
           )}
         </svg>
 
-        {/* LAYER 2: LEFT CIRCLE CONTENT (Temperature + Location pin) */}
+        {/* LAYER 2: LEFT CIRCLE CONTENT (Larger animated Thermometer BESIDE max/min + Location pin) */}
         {config.showSideCircles && (
           <div
-            className="absolute -translate-y-1/2 z-10 flex flex-col justify-between pt-[16px]"
+            className="absolute -translate-y-1/2 z-10 flex flex-col justify-between"
             style={{
               top: `${centerY}px`,
               left: `${leftCircleX}px`,
@@ -420,23 +452,35 @@ export const TripleCircleWidget: React.FC<TripleCircleWidgetProps> = React.memo(
             }}
           >
             <div
-              className="flex flex-col items-start gap-1 text-[13.5px] leading-none tabular-nums"
-              style={{ paddingLeft: `${Math.round(16 * sideGrow)}px` }}
+              className="flex items-center justify-center gap-1 pt-2"
+              style={{
+                position: 'absolute',
+                left: `${Math.round(leftCrescentOuterX - leftCircleX)}px`,
+                width: `${Math.round(leftCrescentW)}px`,
+                top: '44%',
+                transform: 'translateY(-50%)',
+              }}
             >
               {config.showIcons3d && (
-                <Icon3D name="temperature" size={tempIconSize} animate={config.animIcons3d} />
+                <ThermometerIcon
+                  tempC={realTempC}
+                  height={thermoHeight}
+                  animate={config.animIcons3d}
+                />
               )}
-              <div className="mt-0.5 flex items-center gap-1.5 font-light">
-                <span className="w-[24px] text-right">{maxText}</span>
-                <svg className="h-2 w-2 shrink-0 text-amber-400" viewBox="0 0 10 8" fill="currentColor">
-                  <path d="M5 0L10 8H0L5 0Z" />
-                </svg>
-              </div>
-              <div className="flex items-center gap-1.5 font-light opacity-90">
-                <span className="w-[24px] text-right">{minText}</span>
-                <svg className="h-2 w-2 shrink-0 text-sky-400" viewBox="0 0 10 8" fill="currentColor">
-                  <path d="M5 8L0 0H10L5 8Z" />
-                </svg>
+              <div className="flex flex-col items-start gap-1 text-[12.5px] leading-none tabular-nums">
+                <div className="flex items-center gap-1 font-medium">
+                  <span>{maxText}</span>
+                  <svg className="h-2 w-2 shrink-0 text-amber-400" viewBox="0 0 10 8" fill="currentColor">
+                    <path d="M5 0L10 8H0L5 0Z" />
+                  </svg>
+                </div>
+                <div className="flex items-center gap-1 font-light opacity-90">
+                  <span>{minText}</span>
+                  <svg className="h-2 w-2 shrink-0 text-sky-400" viewBox="0 0 10 8" fill="currentColor">
+                    <path d="M5 8L0 0H10L5 8Z" />
+                  </svg>
+                </div>
               </div>
             </div>
 
@@ -446,7 +490,7 @@ export const TripleCircleWidget: React.FC<TripleCircleWidgetProps> = React.memo(
                 onClick={onOpenLocation}
                 aria-label="Trocar cidade do clima"
                 title="Trocar cidade"
-                className="flex h-[32px] w-full items-center justify-center pb-1 transition-colors hover:opacity-100 opacity-85 cursor-pointer"
+                className="absolute bottom-0 left-0 flex h-[30px] w-full items-center justify-center pb-1 transition-colors hover:opacity-100 opacity-85 cursor-pointer"
                 style={{ paddingRight: `${btnShiftPx}px` }}
               >
                 <MapPin className="h-[14px] w-[14px]" fill="currentColor" strokeWidth={1.6} />
@@ -454,7 +498,7 @@ export const TripleCircleWidget: React.FC<TripleCircleWidgetProps> = React.memo(
             ) : (
               <div
                 aria-hidden="true"
-                className="flex h-[32px] w-full items-center justify-center pb-1 opacity-85"
+                className="absolute bottom-0 left-0 flex h-[30px] w-full items-center justify-center pb-1 opacity-85"
                 style={{ paddingRight: `${btnShiftPx}px` }}
               >
                 <MapPin className="h-[14px] w-[14px]" fill="currentColor" strokeWidth={1.6} />
@@ -463,10 +507,10 @@ export const TripleCircleWidget: React.FC<TripleCircleWidgetProps> = React.memo(
           </div>
         )}
 
-        {/* LAYER 3: RIGHT CIRCLE CONTENT (Battery + 3D Charging Animation + Palette) */}
+        {/* LAYER 3: RIGHT CIRCLE CONTENT (Percentage BESIDE larger Green/Yellow/Red animated Battery + Palette) */}
         {config.showSideCircles && (
           <div
-            className="absolute -translate-y-1/2 z-10 flex flex-col justify-between pt-[18px]"
+            className="absolute -translate-y-1/2 z-10 flex flex-col justify-between"
             style={{
               top: `${centerY}px`,
               left: `${rightCircleX}px`,
@@ -477,33 +521,43 @@ export const TripleCircleWidget: React.FC<TripleCircleWidgetProps> = React.memo(
             }}
           >
             <div
-              className="flex flex-col items-end gap-1.5"
-              style={{ paddingRight: `${Math.round(16 * sideGrow)}px` }}
+              className="flex items-center justify-center gap-1.5 pt-2"
+              style={{
+                position: 'absolute',
+                left: `${Math.round(rightCrescentInnerX - rightCircleX)}px`,
+                width: `${Math.round(rightCrescentW)}px`,
+                top: '44%',
+                transform: 'translateY(-50%)',
+              }}
             >
-              <div className="relative flex flex-col items-center gap-1">
+              <span
+                className="relative z-10 text-[13px] font-medium leading-none tabular-nums whitespace-nowrap"
+                style={{
+                  color:
+                    showCharge3d && !batteryCharging && !config.previewChargingAnim
+                      ? chargeColor
+                      : undefined,
+                }}
+              >
+                {clampedBatt}%{batteryCharging ? '⚡' : ''}
+              </span>
+
+              <div className="relative flex shrink-0 items-center justify-center">
                 {showCharge3d && (
                   <>
                     <span
-                      className="pointer-events-none absolute left-1/2 top-1/2 -translate-x-1/2 -translate-y-[62%] rounded-full opacity-35"
+                      className={`${config.animCharging3d ? 'anim-charge-orbit ' : ''}pointer-events-none absolute left-1/2 top-1/2 rounded-full border-2 border-transparent`}
                       style={{
-                        width: `${Math.round(battIconSize * 1.7)}px`,
-                        height: `${Math.round(battIconSize * 1.7)}px`,
-                        background: `radial-gradient(circle, ${chargeColor} 0%, transparent 72%)`,
-                      }}
-                    />
-                    <span
-                      className={`${config.animCharging3d ? 'anim-charge-orbit ' : ''}pointer-events-none absolute left-1/2 top-0 rounded-full border-2 border-transparent`}
-                      style={{
-                        width: `${Math.round(battIconSize + 14)}px`,
-                        height: `${Math.round(battIconSize + 14)}px`,
-                        marginLeft: `-${Math.round((battIconSize + 14) / 2)}px`,
-                        marginTop: '-7px',
+                        width: `${Math.round(battIconHeight + 8)}px`,
+                        height: `${Math.round(battIconHeight + 8)}px`,
+                        marginLeft: `-${Math.round((battIconHeight + 8) / 2)}px`,
+                        marginTop: `-${Math.round((battIconHeight + 8) / 2)}px`,
                         borderTopColor: chargeColor,
-                        borderBottomColor: hexToRgba(chargeColor, 40),
+                        borderBottomColor: hexToRgba(chargeColor, 45),
                       }}
                     />
                     {config.animCharging3d && [0, 1, 2].map((idx) => {
-                      const sparkSize = Math.max(4, Math.round(6 * iconFactor));
+                      const sparkSize = Math.max(4, Math.round(5.5 * iconFactor));
                       return (
                         <span
                           key={idx}
@@ -512,9 +566,9 @@ export const TripleCircleWidget: React.FC<TripleCircleWidgetProps> = React.memo(
                             width: `${sparkSize}px`,
                             height: `${sparkSize}px`,
                             backgroundColor: chargeColor,
-                            left: `${Math.round(battIconSize * (0.18 + idx * 0.32))}px`,
-                            top: `${Math.round(battIconSize * 0.45)}px`,
-                            animationDelay: `${idx * 0.5}s`,
+                            left: `${Math.round(idx * 9 - 2)}px`,
+                            top: `${Math.round(battIconHeight * 0.48)}px`,
+                            animationDelay: `${idx * 0.45}s`,
                           }}
                         />
                       );
@@ -524,19 +578,14 @@ export const TripleCircleWidget: React.FC<TripleCircleWidgetProps> = React.memo(
 
                 {config.showIcons3d && (
                   <div className={showCharge3d && config.animCharging3d ? 'anim-charge-battery-3d relative z-10' : 'relative z-10'}>
-                    <Icon3D name="battery" size={battIconSize} animate={config.animIcons3d && !(showCharge3d && config.animCharging3d)} />
+                    <DynamicBatteryIcon
+                      level={clampedBatt}
+                      charging={batteryCharging || config.previewChargingAnim}
+                      height={battIconHeight}
+                      animate={config.animIcons3d || (showCharge3d && config.animCharging3d)}
+                    />
                   </div>
                 )}
-                <span
-                  className="relative z-10 text-[13.5px] font-light leading-none tabular-nums"
-                  style={{
-                    color: showCharge3d && !batteryCharging && !config.previewChargingAnim
-                      ? chargeColor
-                      : undefined,
-                  }}
-                >
-                  {clampedBatt}%{batteryCharging ? ' ⚡' : ''}
-                </span>
               </div>
             </div>
 
@@ -546,9 +595,9 @@ export const TripleCircleWidget: React.FC<TripleCircleWidgetProps> = React.memo(
                 onClick={onCyclePalette}
                 aria-label="Trocar cor do mostrador"
                 title="Trocar cor do mostrador"
-                className="flex w-full items-center justify-center pb-1 transition-opacity hover:opacity-100 opacity-90 cursor-pointer"
+                className="absolute bottom-0 left-0 flex w-full items-center justify-center pb-1 transition-opacity hover:opacity-100 opacity-90 cursor-pointer"
                 style={{
-                  height: `${Math.max(32, paletteIconSize + 10)}px`,
+                  height: `${Math.max(30, paletteIconSize + 10)}px`,
                   paddingLeft: `${btnShiftPx}px`,
                 }}
               >
@@ -557,9 +606,9 @@ export const TripleCircleWidget: React.FC<TripleCircleWidgetProps> = React.memo(
             ) : (
               <div
                 aria-hidden="true"
-                className="flex w-full items-center justify-center pb-1 opacity-90"
+                className="absolute bottom-0 left-0 flex w-full items-center justify-center pb-1 opacity-90"
                 style={{
-                  height: `${Math.max(32, paletteIconSize + 10)}px`,
+                  height: `${Math.max(30, paletteIconSize + 10)}px`,
                   paddingLeft: `${btnShiftPx}px`,
                 }}
               >
@@ -569,11 +618,13 @@ export const TripleCircleWidget: React.FC<TripleCircleWidgetProps> = React.memo(
           </div>
         )}
 
-        {/* LAYER 4: CENTER CIRCLE (Weather FX + Ring + Clock) */}
+        {/* LAYER 4: CENTER CIRCLE (Weather FX + Ring + optional inner Day Ring + Clock) */}
         <div
-          className="absolute left-1/2 -translate-x-1/2 -translate-y-1/2 z-20 h-[196px] w-[196px] overflow-hidden rounded-full"
+          className="absolute left-1/2 -translate-x-1/2 -translate-y-1/2 z-20 overflow-hidden rounded-full"
           style={{
             top: `${centerY}px`,
+            width: `${centerSize}px`,
+            height: `${centerSize}px`,
             color: config.textColor,
             textShadow: textShadowStyle,
           }}
@@ -697,10 +748,49 @@ export const TripleCircleWidget: React.FC<TripleCircleWidgetProps> = React.memo(
                 <circle cx="98" cy={98 - r} r="4.2" fill={config.accentColor} />
               </g>
             )}
+
+            {/* Optional inner 24h day progress bar when enabled alongside seconds ring */}
+            {showDualDayRing && (
+              <>
+                <circle
+                  cx="98"
+                  cy="98"
+                  r={dayR}
+                  fill="none"
+                  stroke="#FBBF24"
+                  strokeOpacity="0.18"
+                  strokeWidth="2.1"
+                />
+                <circle
+                  cx="98"
+                  cy="98"
+                  r={dayR}
+                  fill="none"
+                  stroke="#FBBF24"
+                  strokeWidth="2.6"
+                  strokeOpacity="0.9"
+                  strokeDasharray={`${dayArcLength} ${dayCircumference}`}
+                  strokeLinecap="round"
+                  transform="rotate(-90 98 98)"
+                />
+                <g
+                  style={{
+                    transform: `rotate(${dayDotAngleDeg}deg)`,
+                    transformOrigin: '98px 98px',
+                  }}
+                >
+                  <circle cx="98" cy={98 - dayR} r="4.8" fill="#FBBF24" fillOpacity="0.3" />
+                  <circle cx="98" cy={98 - dayR} r="2.7" fill="#FBBF24" />
+                </g>
+              </>
+            )}
           </svg>
 
           {/* Inner Clock Content */}
-          <div className="relative z-10 flex h-full flex-col items-center justify-between pt-[15px]">
+          <div
+            className="relative z-10 flex h-full flex-col items-center justify-between"
+            style={{ paddingTop: `${weatherTopPx}px` }}
+          >
             {config.showWeather ? (
               interactive ? (
                 <button
@@ -714,8 +804,13 @@ export const TripleCircleWidget: React.FC<TripleCircleWidgetProps> = React.memo(
                   )}
                   {!cityBelow && (
                     <span
-                      className="max-w-[152px] truncate text-[12px] font-medium tracking-tight"
-                      style={{ textShadow: '0 1px 6px rgba(0, 0, 0, 0.75)' }}
+                      className="truncate font-medium tracking-tight"
+                      style={{
+                        maxWidth: `${Math.round(152 * centerGrow)}px`,
+                        fontSize: `${Math.round(12 * cityFontFactor)}px`,
+                        lineHeight: 1.15,
+                        textShadow: '0 1px 6px rgba(0, 0, 0, 0.78)',
+                      }}
                     >
                       {cityLabel} | {tempText}
                     </span>
@@ -728,8 +823,13 @@ export const TripleCircleWidget: React.FC<TripleCircleWidgetProps> = React.memo(
                   )}
                   {!cityBelow && (
                     <span
-                      className="max-w-[152px] truncate text-[12px] font-medium tracking-tight"
-                      style={{ textShadow: '0 1px 6px rgba(0, 0, 0, 0.75)' }}
+                      className="truncate font-medium tracking-tight"
+                      style={{
+                        maxWidth: `${Math.round(152 * centerGrow)}px`,
+                        fontSize: `${Math.round(12 * cityFontFactor)}px`,
+                        lineHeight: 1.15,
+                        textShadow: '0 1px 6px rgba(0, 0, 0, 0.78)',
+                      }}
                     >
                       {cityLabel} | {tempText}
                     </span>
@@ -817,12 +917,15 @@ export const TripleCircleWidget: React.FC<TripleCircleWidgetProps> = React.memo(
           <div
             className="pointer-events-none absolute left-1/2 -translate-x-1/2 z-30 flex w-full items-center justify-center px-2"
             style={{
-              top: `${centerY + centerR + 6}px`,
+              top: `${centerY + centerR + 4}px`,
               color: config.textColor,
               textShadow: '0 1px 8px rgba(0, 0, 0, 0.85)',
             }}
           >
-            <span className="truncate text-[13px] font-medium tracking-tight">
+            <span
+              className="truncate font-medium tracking-tight"
+              style={{ fontSize: `${Math.round(13 * cityFontFactor)}px`, lineHeight: 1.15 }}
+            >
               {cityLabel} | {tempText}
             </span>
           </div>

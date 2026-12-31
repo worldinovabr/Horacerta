@@ -202,6 +202,36 @@ input[type='range'].studio-range:focus-visible::-webkit-slider-thumb {
   backface-visibility: hidden;
 }
 
+@keyframes thermoBulbPulse {
+  0%, 100% { transform: scale3d(0.92, 0.92, 1); opacity: 0.72; }
+  50% { transform: scale3d(1.18, 1.18, 1); opacity: 1; }
+}
+
+@keyframes thermoMeniscus {
+  0%, 100% { opacity: 0.55; }
+  50% { opacity: 1; }
+}
+
+@keyframes battLiquidPulse {
+  0%, 100% { opacity: 0.86; }
+  50% { opacity: 1; }
+}
+
+.anim-thermo-bulb {
+  animation: thermoBulbPulse 2.6s ease-in-out infinite;
+  will-change: transform, opacity;
+}
+
+.anim-thermo-meniscus {
+  animation: thermoMeniscus 1.9s ease-in-out infinite;
+  will-change: opacity;
+}
+
+.anim-batt-liquid {
+  animation: battLiquidPulse 2.2s ease-in-out infinite;
+  will-change: opacity;
+}
+
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after {
     animation-duration: 0.01ms !important;

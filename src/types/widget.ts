@@ -38,6 +38,7 @@ export interface WidgetConfig {
   blinkColon: boolean;
   thinDigits: boolean;
   ringMetric: RingMetric;
+  showDayWithSeconds: boolean; // Show 24h day progress bar together with seconds ring
   tempUnit: TempUnit;
   widgetSize: WidgetSize;
   weatherEffectMode: WeatherEffectMode;
@@ -53,6 +54,7 @@ export interface WidgetConfig {
   bezelWidth: number; // 0 to 7 dp
   bgOpacity: number; // 0 to 100
   clockScale: number; // 75 to 165 (%)
+  cityFontScale: number; // 80 to 180 (%)
   iconScale: number; // 60 to 160 (%)
   sideSpread: number; // 0 to 48 px separation between side circles and center circle
   cityPosition: CityPosition; // 'inside' top of center circle or 'below' outside after date

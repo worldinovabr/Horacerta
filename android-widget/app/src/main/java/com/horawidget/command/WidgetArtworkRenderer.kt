@@ -90,9 +90,18 @@ object WidgetArtworkRenderer {
         animTimeSeconds: Double = System.currentTimeMillis() / 1000.0,
         drawSecondDot: Boolean = true,
         useNativeLauncherAnims: Boolean = false,
-        drawProgressArc: Boolean = true
+        drawProgressArc: Boolean = true,
+        currentTempC: Float = 24f
     ) {
         val iconScale = (settings.iconScalePercent.coerceIn(60, 160) / 100f)
+        val clockFactor = (settings.clockScalePercent.coerceIn(75, 165) / 100f)
+        val cityFontFactor = (settings.cityFontScalePercent.coerceIn(80, 180) / 100f)
+        // Center circle expands smoothly with clock font size!
+        val centerGrow = if (clockFactor > 1f) {
+            1f + (clockFactor - 1f) * 0.52f
+        } else {
+            1f - (1f - clockFactor) * 0.14f
+        }
         // Side circles expand smoothly along with 3D icon size so icons always have comfortable room!
         val sideGrow = if (iconScale > 1f) {
             1f + (iconScale - 1f) * 0.50f
@@ -101,11 +110,12 @@ object WidgetArtworkRenderer {
         }
         val spread = settings.sideSpread.coerceIn(0, 48).toFloat()
         val cityBelow = settings.showWeather && settings.cityPosition == "below"
-        val rawCenterR = 92f
-        val rawSideR = 64f * sideGrow
-        val rawSideOffset = 94f + (rawSideR - 64f) * 0.72f + spread
-        val requiredHalfW = if (settings.showSides) rawSideOffset + rawSideR + 6f else rawCenterR + 10f
-        val requiredHalfH = (if (settings.showSides) maxOf(rawCenterR, rawSideR) else rawCenterR) + (if (cityBelow) 28f else 10f)
+        val rawCenterR = 92f * centerGrow
+        val rawSideR = 66f * sideGrow
+        val rawSideOffset = 100f + (rawCenterR - 92f) * 0.92f + (rawSideR - 66f) * 0.72f + spread
+        val cityExtraH = if (cityBelow) (20f * cityFontFactor + 6f) else 2f
+        val requiredHalfW = if (settings.showSides) rawSideOffset + rawSideR + 2f else rawCenterR + 2f
+        val requiredHalfH = (if (settings.showSides) maxOf(rawCenterR, rawSideR) else rawCenterR) + cityExtraH
 
         val baseScale = min(width / (requiredHalfW * 2f), height / (requiredHalfH * 2f))
         val sizeFactor = settings.sizeScale()
@@ -202,20 +212,21 @@ object WidgetArtworkRenderer {
         val condition = WidgetPrefs.resolveWeatherCondition(settings.weatherEffectMode, weatherCode)
         if (settings.showWeather && settings.animWeatherFx && (condition == "sun" || condition == "rain")) {
             drawCenterWeatherEffect(
-                canvas, cx, cy, centerR - 4f * scale, scale, iconScale, condition, animTimeSeconds,
+                canvas, cx, cy, centerR - 4f * scale, scale, iconScale, centerGrow, condition, animTimeSeconds,
                 drawStaticBackdropOnly = useNativeLauncherAnims
             )
         }
 
-        // 4. Progress ring arc inside center circle
+        // 4. Progress ring arc inside center circle (plus optional inner 24h day ring)
         val cal = Calendar.getInstance()
         val isMinute = settings.ringMode == "minute"
+        val dayProgress = (cal.get(Calendar.HOUR_OF_DAY) * 60 + cal.get(Calendar.MINUTE)) / 1440f
         val progress = when (settings.ringMode) {
             "minute" -> timeSecProgress ?: ((cal.get(Calendar.SECOND) + cal.get(Calendar.MILLISECOND) / 1000f) / 60f)
-            "day" -> (cal.get(Calendar.HOUR_OF_DAY) * 60 + cal.get(Calendar.MINUTE)) / 1440f
+            "day" -> dayProgress
             else -> batteryPercent.coerceIn(0, 100) / 100f
         }
-        val arcPad = centerR - 6f * scale
+        val arcPad = centerR * 0.935f
         val arcRect = RectF(cx - arcPad, cy - arcPad, cx + arcPad, cy + arcPad)
 
         val trackPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
@@ -255,6 +266,42 @@ object WidgetArtworkRenderer {
             canvas.drawCircle(dx, dy, 4.2f * scale, dotCore)
         }
 
+        // Optional inner 24h day progress bar alongside the seconds ring
+        if (isMinute && settings.showDayWithSeconds) {
+            val dayArcR = centerR * 0.845f
+            val dayRect = RectF(cx - dayArcR, cy - dayArcR, cx + dayArcR, cy + dayArcR)
+            val dayAmber = Color.parseColor("#FBBF24")
+            val dayTrackPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+                style = Paint.Style.STROKE
+                strokeCap = Paint.Cap.ROUND
+                strokeWidth = 2.0f * scale
+                color = Color.argb(46, 251, 191, 36)
+            }
+            val dayFillPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+                style = Paint.Style.STROKE
+                strokeCap = Paint.Cap.ROUND
+                strokeWidth = 2.7f * scale
+                color = dayAmber
+            }
+            val daySweep = 360f * dayProgress.coerceIn(0.015f, 1f)
+            canvas.drawArc(dayRect, -90f, 360f, false, dayTrackPaint)
+            canvas.drawArc(dayRect, -90f, daySweep, false, dayFillPaint)
+
+            val dRad = Math.toRadians((-90f + daySweep).toDouble())
+            val ddx = cx + dayArcR * cos(dRad).toFloat()
+            val ddy = cy + dayArcR * sin(dRad).toFloat()
+            val dGlow = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+                style = Paint.Style.FILL
+                color = Color.argb(85, 251, 191, 36)
+            }
+            val dCore = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+                style = Paint.Style.FILL
+                color = dayAmber
+            }
+            canvas.drawCircle(ddx, ddy, 4.8f * scale, dGlow)
+            canvas.drawCircle(ddx, ddy, 2.7f * scale, dCore)
+        }
+
         // Shadow helper for crisp legibility on transparent backgrounds
         val isTransparent = settings.opacityPercent <= 45
         val textPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
@@ -283,28 +330,56 @@ object WidgetArtworkRenderer {
             val palX = cx + (cx - pinX)
             val btnY = cy + btnOffsetY
 
-            // Left circle (Temperature)
-            val tempX = lx - sideR * 0.44f
-            val tempIconBase = (22f * scale * iconScale).coerceIn(12f * scale, 40f * scale)
-            val tempFloat = if (settings.animIcons3d) (sin(animTimeSeconds * 1.8 + 1.1) * 1.8 * scale).toFloat() else 0f
-            val tCy = cy - (12f * scale + tempIconBase * 0.45f) + tempFloat
+            // Compute exact visible crescent horizontal midpoint so side-by-side icons+labels stay centered & unclipped
+            val leftCrescentX = if (overlapsCenter) ((lx - sideR) + (cx - centerR)) / 2f else lx
+            val rightCrescentX = cx + (cx - leftCrescentX)
+            val crescentW = if (overlapsCenter) ((cx - centerR) - (lx - sideR)).coerceAtLeast(44f * scale) else sideR * 1.85f
+
+            // Left circle (Animated Thermometer + Max/Min side-by-side)
+            val tempFloat = if (settings.animIcons3d) (sin(animTimeSeconds * 1.8 + 1.1) * 1.5 * scale).toFloat() else 0f
+            val tempCy = cy - 4f * scale + tempFloat
+            val tempTextSize = (11.8f * scale).coerceAtMost(crescentW * 0.17f)
+            sideTextPaint.textSize = tempTextSize
+            val maxW = sideTextPaint.measureText(maxText)
+            val minW = sideTextPaint.measureText(minText)
+            val tempTextColW = maxOf(maxW, minW)
+
             if (settings.showIcons3d) {
-                val tBmp = getIcon(context, "temp", R.drawable.ic_3d_temperature, 96)
-                canvas.drawBitmap(
-                    tBmp,
-                    null,
-                    RectF(tempX - tempIconBase / 2f, tCy - tempIconBase / 2f, tempX + tempIconBase / 2f, tCy + tempIconBase / 2f),
-                    bmpPaint
+                val maxThermoH = (crescentW * 0.56f).coerceAtLeast(24f * scale)
+                val thermoH = (44f * scale * iconScale).coerceIn(26f * scale, min(62f * scale, maxThermoH))
+                val thermoW = thermoH * 0.58f
+                val gap = 3.5f * scale
+                val totalGroupW = thermoW + gap + tempTextColW
+                val groupLeft = leftCrescentX - totalGroupW / 2f
+                val tCx = groupLeft + thermoW / 2f
+
+                drawThermometerIcon(
+                    canvas = canvas,
+                    cx = tCx,
+                    cy = tempCy,
+                    height = thermoH,
+                    scale = scale,
+                    tempC = currentTempC,
+                    animT = animTimeSeconds,
+                    animate = settings.animIcons3d
                 )
+
+                val labelX = groupLeft + thermoW + gap
+                sideTextPaint.textAlign = Paint.Align.LEFT
+                sideTextPaint.alpha = 255
+                canvas.drawText(maxText, labelX, cy - 5.5f * scale, sideTextPaint)
+                sideTextPaint.alpha = 212
+                canvas.drawText(minText, labelX, cy + 10.5f * scale, sideTextPaint)
+                sideTextPaint.alpha = 255
+            } else {
+                sideTextPaint.textAlign = Paint.Align.CENTER
+                sideTextPaint.textSize = 12.6f * scale
+                sideTextPaint.alpha = 255
+                canvas.drawText(maxText, leftCrescentX, cy - 4f * scale, sideTextPaint)
+                sideTextPaint.alpha = 212
+                canvas.drawText(minText, leftCrescentX, cy + 13f * scale, sideTextPaint)
+                sideTextPaint.alpha = 255
             }
-            sideTextPaint.textAlign = Paint.Align.CENTER
-            sideTextPaint.textSize = 12.8f * scale
-            sideTextPaint.alpha = 255
-            val maxY = cy + (if (settings.showIcons3d) 6f * scale + tempIconBase * 0.25f else -2f * scale)
-            canvas.drawText(maxText, tempX, maxY, sideTextPaint)
-            sideTextPaint.alpha = 215
-            canvas.drawText(minText, tempX, maxY + 17f * scale, sideTextPaint)
-            sideTextPaint.alpha = 255
 
             // Left bottom location pin matching MapPin
             val pinR = (5.4f * scale * (0.85f + (iconScale - 1f) * 0.15f)).coerceIn(4f * scale, 7.5f * scale)
@@ -325,61 +400,78 @@ object WidgetArtworkRenderer {
             }
             canvas.drawPath(pinPath, pinPaint)
 
-            // Right circle (Battery + 3D charging / low-battery animation)
-            val battCx = rx + sideR * 0.44f
-            val needsCharge = batteryPercent <= 20
+            // Right circle (Battery % + Dynamic Zone-Colored Battery Icon side-by-side)
+            val clampedBatt = batteryPercent.coerceIn(0, 100)
+            val battZone = getBatteryZoneColor(clampedBatt)
+            val needsCharge = clampedBatt <= 20
             val activeChargeAnim = settings.animCharging3d && (isCharging || needsCharge || settings.previewChargingAnim)
             val energyColor = if (isCharging || settings.previewChargingAnim) {
-                Color.parseColor("#34D399") // emerald charging energy
+                battZone.main
             } else {
                 Color.parseColor("#FB7185") // coral low-battery alert
             }
-            val battIconBase = (27f * scale * iconScale).coerceIn(14f * scale, 46f * scale)
-            val battCenterY = cy - (12f * scale + (iconScale - 1f).coerceAtLeast(0f) * 2.5f * scale)
 
-            if (activeChargeAnim) {
-                drawBattery3DAnimation(
-                    canvas = canvas,
-                    sideCx = rx,
-                    sideCy = cy,
-                    sideR = sideR - 3f * scale,
-                    iconCx = battCx,
-                    iconCy = battCenterY,
-                    scale = scale,
-                    iconScale = iconScale,
-                    color = energyColor,
-                    animT = animTimeSeconds,
-                    isChargingStyle = (isCharging || settings.previewChargingAnim),
-                    drawOrbitArcs = !useNativeLauncherAnims
-                )
-            }
+            val pctLabel = if (isCharging) "$clampedBatt%⚡" else "$clampedBatt%"
+            val pctTextSize = (12.4f * scale).coerceAtMost(crescentW * 0.18f)
+            sideTextPaint.textSize = pctTextSize
+            val pctW = sideTextPaint.measureText(pctLabel)
 
+            val battCenterY = cy - 4f * scale
             if (settings.showIcons3d) {
-                val bBmp = getIcon(context, "battery", R.drawable.ic_3d_battery, 96)
-                val pulse = if (activeChargeAnim) (1.0 + sin(animTimeSeconds * 4.5) * 0.085).toFloat() else if (settings.animIcons3d) (1.0 + sin(animTimeSeconds * 2.0) * 0.03).toFloat() else 1.0f
-                val bCy = battCenterY + (if (activeChargeAnim) (sin(animTimeSeconds * 3.8) * 1.8 * scale).toFloat() else 0f)
-                val halfSize = (battIconBase * pulse) / 2f
-                canvas.drawBitmap(
-                    bBmp,
-                    null,
-                    RectF(battCx - halfSize, bCy - halfSize, battCx + halfSize, bCy + halfSize),
-                    bmpPaint
+                val maxBattH = (crescentW * 0.56f).coerceAtLeast(24f * scale)
+                val battH = (42f * scale * iconScale).coerceIn(26f * scale, min(60f * scale, maxBattH))
+                val battW = battH * 0.62f
+                val gap = 3.5f * scale
+                val totalGroupW = pctW + gap + battW
+                val groupLeft = rightCrescentX - totalGroupW / 2f
+                val battCx = groupLeft + pctW + gap + battW / 2f
+
+                if (activeChargeAnim) {
+                    drawBattery3DAnimation(
+                        canvas = canvas,
+                        sideCx = rx,
+                        sideCy = cy,
+                        sideR = sideR - 3f * scale,
+                        iconCx = battCx,
+                        iconCy = battCenterY,
+                        scale = scale,
+                        iconScale = iconScale,
+                        color = energyColor,
+                        animT = animTimeSeconds,
+                        isChargingStyle = (isCharging || settings.previewChargingAnim),
+                        drawOrbitArcs = !useNativeLauncherAnims
+                    )
+                }
+
+                val pulse = if (activeChargeAnim) (1.0 + sin(animTimeSeconds * 4.5) * 0.065).toFloat() else 1.0f
+                val bCy = battCenterY + (if (activeChargeAnim) (sin(animTimeSeconds * 3.8) * 1.4 * scale).toFloat() else 0f)
+                drawDynamicBatteryIcon(
+                    canvas = canvas,
+                    cx = battCx,
+                    cy = bCy,
+                    height = battH * pulse,
+                    scale = scale,
+                    batteryPercent = clampedBatt,
+                    isCharging = isCharging || settings.previewChargingAnim,
+                    animT = animTimeSeconds,
+                    animate = settings.animIcons3d || activeChargeAnim
                 )
+
+                sideTextPaint.textAlign = Paint.Align.RIGHT
+                sideTextPaint.color = if (activeChargeAnim && !isCharging && !settings.previewChargingAnim) energyColor else textColor
+                canvas.drawText(pctLabel, groupLeft + pctW, cy + 4f * scale, sideTextPaint)
+                sideTextPaint.color = textColor
             } else {
                 sideTextPaint.textAlign = Paint.Align.CENTER
                 sideTextPaint.textSize = 10f * scale
                 sideTextPaint.alpha = 195
-                canvas.drawText(if (isCharging) "CARREG." else "BAT", battCx, cy - 6f * scale, sideTextPaint)
+                canvas.drawText(if (isCharging) "CARREG." else "BAT", rightCrescentX, cy - 6f * scale, sideTextPaint)
                 sideTextPaint.alpha = 255
+                sideTextPaint.textSize = 13.5f * scale
+                sideTextPaint.color = if (activeChargeAnim && !isCharging && !settings.previewChargingAnim) energyColor else textColor
+                canvas.drawText(pctLabel, rightCrescentX, cy + 14f * scale, sideTextPaint)
+                sideTextPaint.color = textColor
             }
-
-            sideTextPaint.textAlign = Paint.Align.CENTER
-            sideTextPaint.textSize = 13.5f * scale
-            sideTextPaint.color = if (activeChargeAnim && !isCharging && !settings.previewChargingAnim) energyColor else textColor
-            val pctLabel = if (isCharging) "$batteryPercent% ⚡" else "$batteryPercent%"
-            val pctY = if (settings.showIcons3d) battCenterY + battIconBase * 0.5f + 18f * scale else cy + 16f * scale
-            canvas.drawText(pctLabel, battCx, pctY, sideTextPaint)
-            sideTextPaint.color = textColor
 
             // Right bottom 3D palette icon scaled cleanly with iconScale
             val palBmp = getIcon(context, "palette", R.drawable.ic_3d_palette, 96)
@@ -432,7 +524,7 @@ object WidgetArtworkRenderer {
         if (settings.showWeather) {
             val weatherIconBase = (26f * scale * iconScale).coerceIn(14f * scale, 48f * scale)
             val wFloat = if (settings.animIcons3d) (sin(animTimeSeconds * 1.6) * 2.1 * scale).toFloat() else 0f
-            val wCyOffset = 52f - (iconScale - 1f).coerceAtLeast(0f) * 5f
+            val wCyOffset = 52f * centerGrow - (iconScale - 1f).coerceAtLeast(0f) * 5f
             val wCy = cy - wCyOffset * scale + wFloat
             if (settings.showIcons3d) {
                 if (condition == "sun") {
@@ -464,16 +556,16 @@ object WidgetArtworkRenderer {
             textPaint.typeface = Typeface.create("sans-serif-medium", Typeface.NORMAL)
             textPaint.setShadowLayer(7f * scale, 0f, 1.5f * scale, Color.argb(215, 0, 0, 0))
             if (settings.cityPosition == "below") {
-                textPaint.textSize = 13.5f * scale
+                textPaint.textSize = 13.5f * cityFontFactor * scale
                 canvas.drawText(
                     cityText,
                     cx,
-                    cy + centerR + 18f * scale,
+                    cy + centerR + 14f * cityFontFactor * scale,
                     textPaint
                 )
             } else {
-                val cityY = cy - (if (settings.showIcons3d) (23f - (iconScale - 1f).coerceAtLeast(0f) * 4f) else 36f) * scale
-                textPaint.textSize = 12.2f * scale
+                val cityY = cy - (if (settings.showIcons3d) (23f * centerGrow - (iconScale - 1f).coerceAtLeast(0f) * 3f) else (36f * centerGrow)) * scale
+                textPaint.textSize = 12.2f * cityFontFactor * scale
                 canvas.drawText(
                     cityText,
                     cx,
@@ -516,6 +608,7 @@ object WidgetArtworkRenderer {
         clipR: Float,
         scale: Float,
         iconScale: Float,
+        centerGrow: Float,
         condition: String,
         animT: Double,
         drawStaticBackdropOnly: Boolean = false
@@ -528,9 +621,9 @@ object WidgetArtworkRenderer {
 
         if (condition == "sun") {
             val sunX = cx
-            val sunY = cy - (52f - (iconScale - 1f).coerceAtLeast(0f) * 5f) * scale
-            val sunSizeMult = iconScale.coerceIn(0.75f, 1.45f)
-            val glowR = (clipR * 0.92f * sunSizeMult) * (1.0f + (sin(animT * 1.4) * 0.06).toFloat())
+            val sunY = cy - (52f * centerGrow - (iconScale - 1f).coerceAtLeast(0f) * 5f) * scale
+            val sunSizeMult = iconScale.coerceIn(0.75f, 1.45f) * centerGrow
+            val glowR = (clipR * 0.92f * iconScale.coerceIn(0.75f, 1.45f)) * (1.0f + (sin(animT * 1.4) * 0.06).toFloat())
             val sunGlow = Paint(Paint.ANTI_ALIAS_FLAG).apply {
                 shader = RadialGradient(
                     sunX, sunY, glowR,
@@ -754,5 +847,303 @@ object WidgetArtworkRenderer {
         }
         canvas.drawCircle(dx, dy, 6.2f * scale, dotGlow)
         canvas.drawCircle(dx, dy, 3.6f * scale, dotCore)
+    }
+
+    private data class BatteryZoneColors(val main: Int, val light: Int, val deep: Int)
+
+    private fun getBatteryZoneColor(percent: Int): BatteryZoneColors {
+        val pct = percent.coerceIn(0, 100)
+        return when {
+            pct <= 33 -> BatteryZoneColors(
+                main = Color.parseColor("#EF4444"),
+                light = Color.parseColor("#FCA5A5"),
+                deep = Color.parseColor("#B91C1C")
+            )
+            pct <= 66 -> BatteryZoneColors(
+                main = Color.parseColor("#FACC15"),
+                light = Color.parseColor("#FEF08A"),
+                deep = Color.parseColor("#CA8A04")
+            )
+            else -> BatteryZoneColors(
+                main = Color.parseColor("#22C55E"),
+                light = Color.parseColor("#86EFAC"),
+                deep = Color.parseColor("#15803D")
+            )
+        }
+    }
+
+    private fun getTempLiquidRatio(tempC: Float): Float {
+        if (!tempC.isFinite()) return 0.5f
+        val clamped = tempC.coerceIn(0f, 42f)
+        return 0.16f + (clamped / 42f) * 0.78f
+    }
+
+    private fun drawThermometerIcon(
+        canvas: Canvas,
+        cx: Float,
+        cy: Float,
+        height: Float,
+        scale: Float,
+        tempC: Float,
+        animT: Double,
+        animate: Boolean
+    ) {
+        val s = height / 56f
+        val ox = cx - 16f * s
+        val oy = cy - 28f * s
+        val ratio = getTempLiquidRatio(tempC)
+
+        val tubeTop = 6f * s
+        val tubeBottom = 38f * s
+        val tubeH = tubeBottom - tubeTop
+        val wobble = if (animate) (sin(animT * 2.1) * 0.025).toFloat() else 0f
+        val fillRatio = (ratio + wobble).coerceIn(0.14f, 0.96f)
+        val fillH = (tubeH * fillRatio).coerceAtLeast(4f * s)
+        val fillY = tubeBottom - fillH
+
+        // Ambient warm red bulb glow
+        val glowPulse = if (animate) (0.92 + sin(animT * 2.4) * 0.08).toFloat() else 1f
+        val glowR = 13f * s * glowPulse
+        val bulbCx = ox + 16f * s
+        val bulbCy = oy + 43f * s
+        val glowPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            shader = RadialGradient(
+                bulbCx, bulbCy, glowR,
+                intArrayOf(Color.argb(160, 255, 82, 82), Color.argb(0, 239, 68, 68)),
+                null,
+                Shader.TileMode.CLAMP
+            )
+        }
+        canvas.drawCircle(bulbCx, bulbCy, glowR, glowPaint)
+
+        // Outer glass casing (stem + bulb)
+        val bodyFill = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            style = Paint.Style.FILL
+            color = Color.argb(160, 15, 23, 42)
+        }
+        val bodyStroke = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            style = Paint.Style.STROKE
+            strokeWidth = (1.35f * s).coerceAtLeast(1f)
+            color = Color.argb(165, 255, 255, 255)
+        }
+        val stemRect = RectF(ox + 10.2f * s, oy + 3.2f * s, ox + 21.8f * s, oy + 39.2f * s)
+        canvas.drawRoundRect(stemRect, 5.8f * s, 5.8f * s, bodyFill)
+        canvas.drawRoundRect(stemRect, 5.8f * s, 5.8f * s, bodyStroke)
+        canvas.drawCircle(bulbCx, bulbCy, 9.4f * s, bodyFill)
+        canvas.drawCircle(bulbCx, bulbCy, 9.4f * s, bodyStroke)
+
+        // Inner dark contrast track
+        val trackPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            style = Paint.Style.FILL
+            color = Color.argb(120, 0, 0, 0)
+        }
+        canvas.drawRoundRect(
+            RectF(ox + 13f * s, oy + tubeTop, ox + 19f * s, oy + tubeBottom + 2f * s),
+            3f * s, 3f * s, trackPaint
+        )
+
+        // Subtle temperature tick marks
+        val tickPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            style = Paint.Style.STROKE
+            strokeCap = Paint.Cap.ROUND
+            strokeWidth = (1.0f * s).coerceAtLeast(0.8f)
+            color = Color.argb(145, 255, 255, 255)
+        }
+        for (ty in intArrayOf(11, 17, 23, 29, 35)) {
+            canvas.drawLine(ox + 21.8f * s, oy + ty * s, ox + 24.4f * s, oy + ty * s, tickPaint)
+        }
+
+        // Red liquid gradient rising/falling by real temperature
+        val liqShader = LinearGradient(
+            bulbCx, oy + tubeBottom + 8f * s,
+            bulbCx, oy + tubeTop,
+            intArrayOf(
+                Color.parseColor("#B91C1C"),
+                Color.parseColor("#EF4444"),
+                Color.parseColor("#FF6B6B")
+            ),
+            floatArrayOf(0f, 0.55f, 1f),
+            Shader.TileMode.CLAMP
+        )
+        val liqPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            style = Paint.Style.FILL
+            shader = liqShader
+        }
+        canvas.drawRoundRect(
+            RectF(ox + 13.2f * s, oy + fillY, ox + 18.8f * s, oy + fillY + fillH + 5.5f * s),
+            2.8f * s, 2.8f * s, liqPaint
+        )
+
+        // Meniscus highlight
+        val meniscusPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            style = Paint.Style.FILL
+            color = Color.argb(if (animate) (185 + (sin(animT * 3.0) * 50).toInt()).coerceIn(130, 240) else 220, 255, 196, 196)
+        }
+        canvas.drawOval(
+            RectF(ox + 13.4f * s, oy + fillY, ox + 18.6f * s, oy + fillY + 2.4f * s),
+            meniscusPaint
+        )
+
+        // Bulb core + specular dot
+        canvas.drawCircle(bulbCx, bulbCy, 6.7f * s, liqPaint)
+        val specPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            style = Paint.Style.FILL
+            color = Color.argb(145, 255, 255, 255)
+        }
+        canvas.drawCircle(ox + 13.6f * s, oy + 40.6f * s, 2.0f * s, specPaint)
+
+        // Glossy glass reflection strip
+        val glassLine = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            style = Paint.Style.STROKE
+            strokeCap = Paint.Cap.ROUND
+            strokeWidth = (1.2f * s).coerceAtLeast(0.8f)
+            color = Color.argb(128, 255, 255, 255)
+        }
+        canvas.drawLine(ox + 12.6f * s, oy + 8f * s, ox + 12.6f * s, oy + 33f * s, glassLine)
+    }
+
+    private fun drawDynamicBatteryIcon(
+        canvas: Canvas,
+        cx: Float,
+        cy: Float,
+        height: Float,
+        scale: Float,
+        batteryPercent: Int,
+        isCharging: Boolean,
+        animT: Double,
+        animate: Boolean
+    ) {
+        val clamped = batteryPercent.coerceIn(0, 100)
+        val palette = getBatteryZoneColor(clamped)
+        val s = height / 52f
+        val ox = cx - 16f * s
+        val oy = cy - 26f * s
+
+        val innerTop = 10.5f * s
+        val innerBottom = 45.5f * s
+        val innerMaxH = innerBottom - innerTop
+        val fillH = (innerMaxH * clamped / 100f).coerceAtLeast(3.5f * s)
+        val fillY = innerBottom - fillH
+
+        // Zone-colored ambient glow
+        val glowAlpha = if (animate) (95 + (sin(animT * 3.1) * 35).toInt()).coerceIn(60, 150) else 105
+        val glowPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            shader = RadialGradient(
+                cx, oy + 30f * s, 22f * s,
+                intArrayOf(
+                    Color.argb(glowAlpha, Color.red(palette.main), Color.green(palette.main), Color.blue(palette.main)),
+                    Color.argb(0, Color.red(palette.main), Color.green(palette.main), Color.blue(palette.main))
+                ),
+                null,
+                Shader.TileMode.CLAMP
+            )
+        }
+        canvas.drawCircle(cx, oy + 30f * s, 22f * s, glowPaint)
+
+        // Metallic battery cap
+        val capPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            style = Paint.Style.FILL
+            color = Color.argb(205, 226, 232, 240)
+        }
+        canvas.drawRoundRect(
+            RectF(ox + 10.5f * s, oy + 2.5f * s, ox + 21.5f * s, oy + 6.9f * s),
+            1.8f * s, 1.8f * s, capPaint
+        )
+
+        // Outer glass casing
+        val bodyFill = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            style = Paint.Style.FILL
+            color = Color.argb(165, 15, 23, 42)
+        }
+        val bodyStroke = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            style = Paint.Style.STROKE
+            strokeWidth = (1.5f * s).coerceAtLeast(1f)
+            color = Color.argb(168, 255, 255, 255)
+        }
+        val bodyRect = RectF(ox + 4.5f * s, oy + 6.8f * s, ox + 27.5f * s, oy + 48.8f * s)
+        canvas.drawRoundRect(bodyRect, 5.2f * s, 5.2f * s, bodyFill)
+        canvas.drawRoundRect(bodyRect, 5.2f * s, 5.2f * s, bodyStroke)
+
+        // Dark chamber track
+        val trackPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            style = Paint.Style.FILL
+            color = Color.argb(128, 0, 0, 0)
+        }
+        canvas.drawRoundRect(
+            RectF(ox + 7.8f * s, oy + innerTop, ox + 24.2f * s, oy + innerBottom),
+            2.8f * s, 2.8f * s, trackPaint
+        )
+
+        // Dynamic zone-colored fill (Red <=33%, Yellow <=66%, Green >66%)
+        val fillPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            style = Paint.Style.FILL
+            shader = LinearGradient(
+                cx, oy + innerBottom,
+                cx, oy + fillY,
+                intArrayOf(palette.deep, palette.main, palette.light),
+                floatArrayOf(0f, 0.6f, 1f),
+                Shader.TileMode.CLAMP
+            )
+        }
+        canvas.drawRoundRect(
+            RectF(ox + 8.2f * s, oy + fillY, ox + 23.8f * s, oy + innerBottom),
+            2.6f * s, 2.6f * s, fillPaint
+        )
+
+        // Bright liquid meniscus line
+        val topLinePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            style = Paint.Style.FILL
+            color = Color.argb(232, Color.red(palette.light), Color.green(palette.light), Color.blue(palette.light))
+        }
+        val topLineY = (oy + fillY).coerceAtLeast(oy + innerTop)
+        canvas.drawRoundRect(
+            RectF(ox + 8.6f * s, topLineY, ox + 23.4f * s, topLineY + 2.1f * s),
+            1f * s, 1f * s, topLinePaint
+        )
+
+        // Subtle 3-zone divider ticks
+        val divPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            style = Paint.Style.STROKE
+            strokeWidth = (0.95f * s).coerceAtLeast(0.7f)
+            color = Color.argb(145, 15, 23, 42)
+        }
+        val tick1Y = oy + innerBottom - innerMaxH / 3f
+        val tick2Y = oy + innerBottom - (innerMaxH * 2f) / 3f
+        canvas.drawLine(ox + 8f * s, tick1Y, ox + 24f * s, tick1Y, divPaint)
+        canvas.drawLine(ox + 8f * s, tick2Y, ox + 24f * s, tick2Y, divPaint)
+
+        // Glossy vertical glass reflection
+        val glassLine = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            style = Paint.Style.STROKE
+            strokeCap = Paint.Cap.ROUND
+            strokeWidth = (1.35f * s).coerceAtLeast(0.8f)
+            color = Color.argb(115, 255, 255, 255)
+        }
+        canvas.drawLine(ox + 9.8f * s, oy + 11.5f * s, ox + 9.8f * s, oy + 43.5f * s, glassLine)
+
+        // Lightning bolt overlay when charging
+        if (isCharging) {
+            val bolt = Path().apply {
+                moveTo(ox + 18.2f * s, oy + 19f * s)
+                lineTo(ox + 11.5f * s, oy + 29.2f * s)
+                lineTo(ox + 16.2f * s, oy + 29.2f * s)
+                lineTo(ox + 13.8f * s, oy + 37.5f * s)
+                lineTo(ox + 20.5f * s, oy + 26.8f * s)
+                lineTo(ox + 15.8f * s, oy + 26.8f * s)
+                close()
+            }
+            val boltFill = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+                style = Paint.Style.FILL
+                color = Color.WHITE
+            }
+            val boltStroke = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+                style = Paint.Style.STROKE
+                strokeJoin = Paint.Join.ROUND
+                strokeWidth = (0.9f * s).coerceAtLeast(0.7f)
+                color = Color.argb(150, 15, 23, 42)
+            }
+            canvas.drawPath(bolt, boltFill)
+            canvas.drawPath(bolt, boltStroke)
+        }
     }
 }

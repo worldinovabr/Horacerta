@@ -25,6 +25,7 @@ data class StudioSettings(
     val accentHex: String,
     val opacityPercent: Int, // 0..100
     val clockScalePercent: Int, // 75..165
+    val cityFontScalePercent: Int, // 80..180
     val iconScalePercent: Int, // 60..160
     val sideSpread: Int, // 0..48 separation between side circles and center circle
     val cityPosition: String, // "inside", "below"
@@ -36,6 +37,7 @@ data class StudioSettings(
     val animWeatherFx: Boolean,
     val animCharging3d: Boolean,
     val ringMode: String, // "minute", "battery", "day"
+    val showDayWithSeconds: Boolean, // show 24h inner progress ring alongside seconds ring
     val fontId: String, // "outfit", "mono", "antonio", "fraunces"
     val thinDigits: Boolean,
     val showSeconds: Boolean,
@@ -65,9 +67,9 @@ data class StudioSettings(
     fun resolvedAccentColor(): Int = safeColor(accentHex, "#5AC8FA")
 
     fun sizeScale(): Float = when (widgetSize) {
-        "small" -> 0.76f
+        "small" -> 0.88f
         "large" -> 1.00f
-        else -> 0.89f
+        else -> 0.96f
     }
 
     private fun safeColor(hex: String, fallback: String): Int =
@@ -82,6 +84,7 @@ object WidgetPrefs {
     const val PREFS_NAME = "horawidget_studio_v3"
     const val KEY_CITY = "city"
     const val KEY_TEMP = "temp"
+    const val KEY_CURRENT_TEMP_C = "current_temp_c"
     const val KEY_MAX = "max"
     const val KEY_MIN = "min"
     const val KEY_WEATHER_CODE = "weather_code"
@@ -138,6 +141,7 @@ object WidgetPrefs {
             accentHex = p.getString("accent_hex", "#5AC8FA") ?: "#5AC8FA",
             opacityPercent = p.getInt("opacity", 96),
             clockScalePercent = p.getInt("clock_scale", 100),
+            cityFontScalePercent = p.getInt("city_font_scale", 100),
             iconScalePercent = p.getInt("icon_scale", 100),
             sideSpread = p.getInt("side_spread", 0),
             cityPosition = p.getString("city_position", "inside") ?: "inside",
@@ -149,6 +153,7 @@ object WidgetPrefs {
             animWeatherFx = p.getBoolean("anim_weather_fx", true),
             animCharging3d = p.getBoolean("anim_charging_3d", true),
             ringMode = p.getString("ring_mode", "minute") ?: "minute",
+            showDayWithSeconds = p.getBoolean("show_day_with_seconds", false),
             fontId = p.getString("font_id", "outfit") ?: "outfit",
             thinDigits = p.getBoolean("thin_digits", true),
             showSeconds = p.getBoolean("show_seconds", false),
@@ -178,6 +183,7 @@ object WidgetPrefs {
             .putString("accent_hex", s.accentHex)
             .putInt("opacity", s.opacityPercent)
             .putInt("clock_scale", s.clockScalePercent)
+            .putInt("city_font_scale", s.cityFontScalePercent)
             .putInt("icon_scale", s.iconScalePercent)
             .putInt("side_spread", s.sideSpread)
             .putString("city_position", s.cityPosition)
@@ -189,6 +195,7 @@ object WidgetPrefs {
             .putBoolean("anim_weather_fx", s.animWeatherFx)
             .putBoolean("anim_charging_3d", s.animCharging3d)
             .putString("ring_mode", s.ringMode)
+            .putBoolean("show_day_with_seconds", s.showDayWithSeconds)
             .putString("font_id", s.fontId)
             .putBoolean("thin_digits", s.thinDigits)
             .putBoolean("show_seconds", s.showSeconds)

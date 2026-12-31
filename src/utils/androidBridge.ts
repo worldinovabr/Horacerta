@@ -59,6 +59,7 @@ export function getNativeSettingsPatch(): Partial<WidgetConfig> | null {
       accentHex?: string;
       opacityPercent?: number;
       clockScalePercent?: number;
+      cityFontScalePercent?: number;
       iconScalePercent?: number;
       sideSpread?: number;
       cityPosition?: 'inside' | 'below';
@@ -70,6 +71,7 @@ export function getNativeSettingsPatch(): Partial<WidgetConfig> | null {
       animWeatherFx?: boolean;
       animCharging3d?: boolean;
       ringMode?: 'minute' | 'battery' | 'day';
+      showDayWithSeconds?: boolean;
       fontId?: 'outfit' | 'mono' | 'antonio' | 'fraunces';
       thinDigits?: boolean;
       showSeconds?: boolean;
@@ -91,6 +93,7 @@ export function getNativeSettingsPatch(): Partial<WidgetConfig> | null {
       accentColor: p.accentHex,
       bgOpacity: typeof p.opacityPercent === 'number' ? p.opacityPercent : undefined,
       clockScale: typeof p.clockScalePercent === 'number' ? p.clockScalePercent : undefined,
+      cityFontScale: typeof p.cityFontScalePercent === 'number' ? p.cityFontScalePercent : undefined,
       iconScale: typeof p.iconScalePercent === 'number' ? p.iconScalePercent : undefined,
       sideSpread: typeof p.sideSpread === 'number' ? p.sideSpread : undefined,
       cityPosition: p.cityPosition === 'below' ? 'below' : p.cityPosition === 'inside' ? 'inside' : undefined,
@@ -102,6 +105,7 @@ export function getNativeSettingsPatch(): Partial<WidgetConfig> | null {
       animWeatherFx: typeof p.animWeatherFx === 'boolean' ? p.animWeatherFx : undefined,
       animCharging3d: typeof p.animCharging3d === 'boolean' ? p.animCharging3d : undefined,
       ringMetric: p.ringMode === 'minute' ? 'seconds' : p.ringMode === 'day' ? 'day' : p.ringMode === 'battery' ? 'battery' : undefined,
+      showDayWithSeconds: typeof p.showDayWithSeconds === 'boolean' ? p.showDayWithSeconds : undefined,
       fontId: p.fontId,
       thinDigits: typeof p.thinDigits === 'boolean' ? p.thinDigits : undefined,
       showSeconds: typeof p.showSeconds === 'boolean' ? p.showSeconds : undefined,
@@ -132,6 +136,7 @@ export function syncNativeSettings(config: WidgetConfig, weather?: WeatherData |
       accentHex: config.accentColor,
       opacityPercent: Math.round(config.bgOpacity),
       clockScalePercent: Math.round(config.clockScale),
+      cityFontScalePercent: Math.round(config.cityFontScale),
       iconScalePercent: Math.round(config.iconScale),
       sideSpread: Math.round(config.sideSpread),
       cityPosition: config.cityPosition,
@@ -143,6 +148,7 @@ export function syncNativeSettings(config: WidgetConfig, weather?: WeatherData |
       animWeatherFx: config.animWeatherFx,
       animCharging3d: config.animCharging3d,
       ringMode: config.ringMetric === 'seconds' ? 'minute' : config.ringMetric,
+      showDayWithSeconds: config.showDayWithSeconds,
       fontId: config.fontId,
       thinDigits: config.thinDigits,
       showSeconds: config.showSeconds,
@@ -156,6 +162,7 @@ export function syncNativeSettings(config: WidgetConfig, weather?: WeatherData |
       latitude: config.city.latitude,
       longitude: config.city.longitude,
       weatherCode: weather?.weatherCode,
+      currentTempC: weather?.temp,
     };
     window.HoraWidgetBridge.syncSettings(JSON.stringify(payload));
   } catch {
