@@ -13,6 +13,45 @@
         android:contentDescription="@null"
         android:scaleType="fitCenter" />
 
+    <!-- Native launcher drifting volumetric clouds (used in cloud, sun & rain modes!) -->
+    <ViewFlipper
+        android:id="@+id/flip_clouds_fx"
+        android:layout_width="220dp"
+        android:layout_height="128dp"
+        android:layout_gravity="center"
+        android:autoStart="true"
+        android:flipInterval="480"
+        android:visibility="gone">
+
+        <ImageView
+            android:layout_width="match_parent"
+            android:layout_height="match_parent"
+            android:contentDescription="@null"
+            android:scaleType="fitCenter"
+            android:src="@drawable/cloud_frame_1" />
+
+        <ImageView
+            android:layout_width="match_parent"
+            android:layout_height="match_parent"
+            android:contentDescription="@null"
+            android:scaleType="fitCenter"
+            android:src="@drawable/cloud_frame_2" />
+
+        <ImageView
+            android:layout_width="match_parent"
+            android:layout_height="match_parent"
+            android:contentDescription="@null"
+            android:scaleType="fitCenter"
+            android:src="@drawable/cloud_frame_3" />
+
+        <ImageView
+            android:layout_width="match_parent"
+            android:layout_height="match_parent"
+            android:contentDescription="@null"
+            android:scaleType="fitCenter"
+            android:src="@drawable/cloud_frame_4" />
+    </ViewFlipper>
+
     <!-- Native launcher falling rain animation (no AlarmManager throttling!) -->
     <ViewFlipper
         android:id="@+id/flip_rain_fx"

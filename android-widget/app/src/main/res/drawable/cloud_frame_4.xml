@@ -1,0 +1,25 @@
+<?xml version="1.0" encoding="utf-8"?>
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="240dp"
+    android:height="140dp"
+    android:viewportWidth="240"
+    android:viewportHeight="140">
+    <!-- Upper drifting cloud (position 4/4) -->
+    <group android:translateX="126" android:translateY="12">
+        <path
+            android:fillColor="#44CBD5E1"
+            android:pathData="M26,44 L96,44 C107,44 115,37 115,28 C115,20 107,13 98,13 C95,7 88,3 81,3 C72,3 65,9 62,16 C60,15 57,15 55,15 C46,15 39,21 38,28 C29,29 22,34 22,40 C22,42 24,44 26,44 Z" />
+        <path
+            android:fillColor="#40F8FAFC"
+            android:pathData="M62,17 C62,11 71,7 80,7 C89,7 96,11 96,17 C96,22 88,25 79,25 C70,25 62,22 62,17 Z" />
+    </group>
+    <!-- Lower softer cloud (position 4/4) -->
+    <group android:translateX="-8" android:translateY="58">
+        <path
+            android:fillColor="#3094A3B8"
+            android:pathData="M20,34 L76,34 C84,34 90,29 90,22 C90,15 84,10 77,10 C75,5 69,2 63,2 C56,2 50,7 48,13 C46,12 44,12 42,12 C35,12 30,16 29,22 C22,22 17,26 17,30 C17,33 18,34 20,34 Z" />
+        <path
+            android:fillColor="#30F1F5F9"
+            android:pathData="M48,13 C48,8 55,5 62,5 C69,5 75,8 75,13 C75,17 69,19 62,19 C55,19 48,17 48,13 Z" />
+    </group>
+</vector>

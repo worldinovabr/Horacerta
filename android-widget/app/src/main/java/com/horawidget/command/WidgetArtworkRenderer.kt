@@ -251,6 +251,9 @@ object WidgetArtworkRenderer {
                 minText = minText,
                 currentTempC = currentTempC,
                 secProgress = timeSecProgress ?: ((Calendar.getInstance().get(Calendar.SECOND)) / 60f),
+                weatherCode = weatherCode,
+                animTimeSeconds = animTimeSeconds,
+                useNativeLauncherAnims = useNativeLauncherAnims,
                 weatherBmp = if (settings.showIcons3d) getWeatherIcon(context) else null
             )
             return
@@ -344,10 +347,21 @@ object WidgetArtworkRenderer {
         if (bezelStroke > 0.1f) {
             canvas.drawCircle(cx, cy, centerR, bezelPaint)
         }
+        // Subtle inner 3D glass bevel highlight
+        canvas.drawCircle(
+            cx,
+            cy,
+            (centerR - maxOf(bezelStroke, 1.2f * scale) - 1.2f * scale).coerceAtLeast(10f),
+            Paint(Paint.ANTI_ALIAS_FLAG).apply {
+                style = Paint.Style.STROKE
+                strokeWidth = 0.9f * scale
+                color = Color.argb(46, 255, 255, 255)
+            }
+        )
 
-        // 3. Weather atmospheric effects inside the center circle (clipped strictly inside centerR)
+        // 3. Weather atmospheric effects inside the center circle (sun+clouds, cloud drift, rain+storm clouds)
         val condition = WidgetPrefs.resolveWeatherCondition(settings.weatherEffectMode, weatherCode)
-        if (settings.showWeather && settings.animWeatherFx && (condition == "sun" || condition == "rain")) {
+        if (settings.showWeather && settings.animWeatherFx) {
             drawCenterWeatherEffect(
                 canvas, cx, cy, centerR - 4f * scale, scale, iconScale, m.wCyOffset, condition, animTimeSeconds,
                 drawStaticBackdropOnly = useNativeLauncherAnims
@@ -788,17 +802,18 @@ object WidgetArtworkRenderer {
                 canvas.drawText(formattedTime, cx, m.topClockBottomY - m.topClockFontPx * 0.08f, textPaint)
                 if (!isTransparent) textPaint.clearShadowLayer()
             } else {
-                val clockSizeFactor = settings.clockScalePercent / 100f
+                val clockSizeFactor = settings.clockScalePercent.coerceIn(75, 165) / 100f
                 val baseTimeSp = if (settings.showSeconds) 36f else 46f
-                textPaint.textSize = baseTimeSp * scale * clockSizeFactor
-                canvas.drawText(formattedTime, cx, cy + 16f * scale, textPaint)
+                val drawTimeSp = (baseTimeSp * scale * clockSizeFactor).coerceAtMost(centerR * 0.72f)
+                textPaint.textSize = drawTimeSp
+                canvas.drawText(formattedTime, cx, cy + drawTimeSp * 0.34f, textPaint)
             }
 
             if (settings.showDate && formattedDate.isNotEmpty()) {
                 textPaint.alpha = 224
                 textPaint.typeface = Typeface.create("sans-serif", Typeface.NORMAL)
-                textPaint.textSize = if (m.clockAbove) (centerR * 0.145f).coerceIn(9.5f * scale, 18f * scale) else 10.5f * scale
-                val dateY = if (m.clockAbove) cy + centerR * 0.46f else cy + 44f * scale
+                textPaint.textSize = if (m.clockAbove) (centerR * 0.145f).coerceIn(9.5f * scale, 18f * scale) else (centerR * 0.115f).coerceIn(8.5f * scale, 14.5f * scale)
+                val dateY = if (m.clockAbove) cy + centerR * 0.46f else cy + centerR * 0.48f
                 canvas.drawText(formattedDate, cx, dateY, textPaint)
             }
         }
@@ -864,21 +879,39 @@ object WidgetArtworkRenderer {
                         rayPaint
                     )
                 }
+                // Sunlit passing clouds drifting gently across
+                drawDriftingCloud(canvas, cx, cy - clipR * 0.42f, clipR * 0.62f, animT, 0.055, 0.0, Color.argb(85, 255, 244, 214), Color.argb(46, 253, 224, 152))
+                drawDriftingCloud(canvas, cx, cy + clipR * 0.02f, clipR * 0.46f, animT, 0.038, 0.52, Color.argb(62, 255, 248, 226), Color.argb(34, 248, 215, 140))
+            }
+        } else if (condition == "cloud") {
+            val hazePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+                shader = LinearGradient(
+                    cx, cy - clipR, cx, cy + clipR * 0.55f,
+                    intArrayOf(Color.argb(58, 148, 163, 184), Color.argb(18, 100, 116, 139), Color.argb(0, 15, 23, 42)),
+                    floatArrayOf(0f, 0.55f, 1f),
+                    Shader.TileMode.CLAMP
+                )
+            }
+            canvas.drawCircle(cx, cy, clipR, hazePaint)
+            if (!drawStaticBackdropOnly) {
+                drawDriftingCloud(canvas, cx, cy - clipR * 0.46f, clipR * 0.78f, animT, 0.06, 0.1, Color.argb(115, 241, 245, 249), Color.argb(72, 148, 163, 184))
+                drawDriftingCloud(canvas, cx, cy - clipR * 0.08f, clipR * 0.66f, animT, 0.042, 0.58, Color.argb(92, 226, 232, 240), Color.argb(58, 100, 116, 139))
             }
         } else if (condition == "rain") {
             // Soft cool stormy mist at top
             val mistPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
                 shader = LinearGradient(
                     cx, cy - clipR, cx, cy + clipR * 0.4f,
-                    intArrayOf(Color.argb(68, 56, 189, 248), Color.argb(0, 15, 23, 42)),
+                    intArrayOf(Color.argb(72, 56, 189, 248), Color.argb(0, 15, 23, 42)),
                     null,
                     Shader.TileMode.CLAMP
                 )
             }
             canvas.drawCircle(cx, cy, clipR, mistPaint)
 
-            // Animated diagonal falling raindrops (handled natively by ViewFlipper on home-screen widget)
+            // Animated diagonal falling raindrops + storm clouds (handled natively by ViewFlippers on home-screen widget)
             if (!drawStaticBackdropOnly) {
+                drawDriftingCloud(canvas, cx, cy - clipR * 0.58f, clipR * 0.82f, animT, 0.075, 0.15, Color.argb(96, 148, 163, 184), Color.argb(82, 51, 65, 85))
                 val rainMult = 1f + (iconScale - 1f) * 0.25f
                 val dropPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
                     style = Paint.Style.STROKE
@@ -902,6 +935,38 @@ object WidgetArtworkRenderer {
         }
 
         canvas.restore()
+    }
+
+    internal fun drawDriftingCloud(
+        canvas: Canvas,
+        centerX: Float,
+        topY: Float,
+        cloudW: Float,
+        animT: Double,
+        speed: Double,
+        phaseOffset: Double,
+        topColor: Int,
+        baseColor: Int
+    ) {
+        val travel = cloudW * 2.6f
+        val p = ((animT * speed + phaseOffset) % 1.0).toFloat()
+        val x = centerX - travel * 0.5f + p * travel
+        val h = cloudW * 0.36f
+        val path = Path().apply {
+            val left = x - cloudW * 0.5f
+            val base = topY + h
+            moveTo(left + cloudW * 0.16f, base)
+            lineTo(left + cloudW * 0.84f, base)
+            cubicTo(left + cloudW * 0.98f, base, left + cloudW * 1.02f, base - h * 0.42f, left + cloudW * 0.86f, base - h * 0.46f)
+            cubicTo(left + cloudW * 0.84f, topY + h * 0.14f, left + cloudW * 0.64f, topY, left + cloudW * 0.48f, topY + h * 0.24f)
+            cubicTo(left + cloudW * 0.34f, topY + h * 0.16f, left + cloudW * 0.16f, topY + h * 0.38f, left + cloudW * 0.16f, base - h * 0.28f)
+            cubicTo(left + cloudW * 0.02f, base - h * 0.26f, left + cloudW * 0.02f, base, left + cloudW * 0.16f, base)
+            close()
+        }
+        val paint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            shader = LinearGradient(x, topY, x, topY + h, topColor, baseColor, Shader.TileMode.CLAMP)
+        }
+        canvas.drawPath(path, paint)
     }
 
     private fun drawBattery3DAnimation(
@@ -1081,7 +1146,7 @@ object WidgetArtworkRenderer {
         return 0.16f + (clamped / 42f) * 0.78f
     }
 
-    private fun drawThermometerIcon(
+    internal fun drawThermometerIcon(
         canvas: Canvas,
         cx: Float,
         cy: Float,
@@ -1205,7 +1270,7 @@ object WidgetArtworkRenderer {
         canvas.drawLine(ox + 12.6f * s, oy + 8f * s, ox + 12.6f * s, oy + 33f * s, glassLine)
     }
 
-    private fun drawDynamicBatteryIcon(
+    internal fun drawDynamicBatteryIcon(
         canvas: Canvas,
         cx: Float,
         cy: Float,

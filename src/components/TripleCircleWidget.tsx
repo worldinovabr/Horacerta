@@ -11,6 +11,7 @@ import {
 } from './DynamicSideIcons';
 import { Icon3D } from './Icon3D';
 import { ShowcaseWidget } from './ShowcaseWidgets';
+import { WeatherFxLayer, resolveWeatherCondition } from './WeatherFxLayer';
 
 interface TripleCircleWidgetProps {
   config: WidgetConfig;
@@ -62,29 +63,6 @@ function lightenOrDarken(hex: string, amount: number): string {
   return `rgb(${clamp(r + amount)}, ${clamp(g + amount)}, ${clamp(b + amount)})`;
 }
 
-function resolveWeatherCondition(
-  mode: WidgetConfig['weatherEffectMode'],
-  weatherCode: number
-): 'sun' | 'rain' | 'cloud' {
-  if (mode === 'sun' || mode === 'rain') return mode;
-  if (weatherCode === 0 || weatherCode === 1) return 'sun';
-  if (
-    (weatherCode >= 51 && weatherCode <= 67) ||
-    (weatherCode >= 80 && weatherCode <= 82) ||
-    weatherCode >= 95
-  ) {
-    return 'rain';
-  }
-  return 'cloud';
-}
-
-// 10 crisp GPU-composited raindrops (ultra-lightweight on mobile GPUs)
-const RAIN_DROPS = Array.from({ length: 10 }, (_, i) => ({
-  left: 10 + ((i * 23) % 80),
-  delay: (i * 0.27) % 1.5,
-  dur: 1.05 + (i % 3) * 0.22,
-  h: 12 + (i % 3) * 4,
-}));
 
 export const TripleCircleWidget: React.FC<TripleCircleWidgetProps> = React.memo(({
   config,
@@ -264,11 +242,9 @@ export const TripleCircleWidget: React.FC<TripleCircleWidgetProps> = React.memo(
   const weatherIconSize = Math.round((clockAbove ? 38 : 28) * iconFactor);
   const paletteIconSize = Math.round(20 * iconFactor);
   const sunGlowSize = Math.round(142 * Math.max(0.75, Math.min(1.45, iconFactor)) * centerGrow);
-  const sunRaysSize = Math.round(124 * Math.max(0.75, Math.min(1.45, iconFactor)) * centerGrow);
-  const weatherTopPx = clockAbove ? Math.round(28 * centerGrow) : Math.round(14 * centerGrow);
+  const weatherTopPx = clockAbove ? Math.round(24 * centerGrow) : Math.round(14 * centerGrow);
   const weatherIconCenterY = weatherTopPx + weatherIconSize / 2;
-  const sunGlowTop = Math.round(weatherIconCenterY - sunGlowSize / 2 + 12);
-  const sunRaysTop = Math.round(weatherIconCenterY - sunRaysSize / 2 + 4);
+  const sunGlowTop = Math.round(weatherIconCenterY - sunGlowSize / 2 + 10);
   const rainScale = 1 + (iconFactor - 1) * 0.25;
 
   const btnOffsetY = Math.max(0, sideR - Math.max(18, Math.round(paletteIconSize * 0.9)));
@@ -494,6 +470,15 @@ export const TripleCircleWidget: React.FC<TripleCircleWidgetProps> = React.memo(
               strokeWidth={strokePx}
             />
           )}
+          {/* Subtle inner 3D glass rim highlight */}
+          <circle
+            cx={centerX}
+            cy={centerY}
+            r={Math.max(10, centerR - Math.max(strokePx, 1) - 1)}
+            fill="none"
+            stroke="rgba(255,255,255,0.16)"
+            strokeWidth="0.9"
+          />
         </svg>
 
         {/* LAYER 2: LEFT CIRCLE CONTENT (Larger animated Thermometer BESIDE max/min + Location pin) */}
@@ -687,71 +672,16 @@ export const TripleCircleWidget: React.FC<TripleCircleWidgetProps> = React.memo(
             textShadow: textShadowStyle,
           }}
         >
-          {/* Weather effects (pure GPU transforms; static fallback when animWeatherFx is off) */}
-          {config.showWeather && condition === 'sun' && (
-            <div className="pointer-events-none absolute inset-0 overflow-hidden rounded-full">
-              <div
-                className={`${config.animWeatherFx ? 'anim-sun-glow ' : '-translate-x-1/2 '}absolute left-1/2 rounded-full`}
-                style={{
-                  top: `${sunGlowTop}px`,
-                  width: `${sunGlowSize}px`,
-                  height: `${sunGlowSize}px`,
-                  background:
-                    'radial-gradient(circle, rgba(255,224,130,0.46) 0%, rgba(255,178,48,0.16) 48%, rgba(255,167,38,0) 74%)',
-                }}
-              />
-              {config.animWeatherFx && (
-                <svg
-                  className="anim-sun-rays absolute left-1/2 opacity-38"
-                  style={{
-                    top: `${sunRaysTop}px`,
-                    marginLeft: `-${Math.round(sunRaysSize / 2)}px`,
-                    width: `${sunRaysSize}px`,
-                    height: `${sunRaysSize}px`,
-                  }}
-                  viewBox="0 0 120 120"
-                  aria-hidden="true"
-                >
-                  {Array.from({ length: 10 }, (_, i) => (
-                    <line
-                      key={i}
-                      x1="60"
-                      y1="26"
-                      x2="60"
-                      y2="6"
-                      stroke="#FFE082"
-                      strokeWidth="2.5"
-                      strokeLinecap="round"
-                      transform={`rotate(${i * 36} 60 60)`}
-                    />
-                  ))}
-                </svg>
-              )}
-            </div>
-          )}
-
-          {config.showWeather && condition === 'rain' && (
-            <div
-              className="pointer-events-none absolute inset-0 overflow-hidden rounded-full"
-              style={{
-                background:
-                  'linear-gradient(180deg, rgba(56,189,248,0.2) 0%, rgba(15,23,42,0) 56%)',
-              }}
-            >
-              {config.animWeatherFx && RAIN_DROPS.map((drop, idx) => (
-                <span
-                  key={idx}
-                  className="anim-rain-drop absolute top-0 rounded-full bg-gradient-to-b from-transparent via-sky-200/85 to-sky-300"
-                  style={{
-                    left: `${drop.left}%`,
-                    width: `${(1.6 * rainScale).toFixed(2)}px`,
-                    height: `${Math.round(drop.h * rainScale)}px`,
-                    animationDuration: `${drop.dur}s`,
-                    animationDelay: `${drop.delay}s`,
-                  }}
-                />
-              ))}
-            </div>
+          {/* Weather effects (sun + passing clouds, drifting volumetric clouds, rain + storm clouds) */}
+          {config.showWeather && (
+            <WeatherFxLayer
+              condition={condition}
+              animate={config.animWeatherFx}
+              variant="circle"
+              sunTopPx={sunGlowTop}
+              sunSizePx={sunGlowSize}
+              rainScale={rainScale}
+            />
           )}
 
           {/* Crisp SVG progress ring (no stroke-dasharray transition = zero CPU repaint lag!) + GPU rotated dot */}
@@ -900,7 +830,7 @@ export const TripleCircleWidget: React.FC<TripleCircleWidgetProps> = React.memo(
 
             {!clockAbove && (
               <div
-                className={`${fontClass} ${digitWeightClass} flex items-baseline justify-center leading-none tracking-[-0.02em] tabular-nums -mt-1`}
+                className={`${fontClass} ${digitWeightClass} flex items-baseline justify-center leading-none tracking-[-0.02em] tabular-nums`}
                 style={{
                   fontSize: `${Math.round(
                     (config.showSeconds ? 38 : 54) * (config.clockScale / 100)

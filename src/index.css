@@ -283,6 +283,98 @@ input[type='range'].studio-range:focus-visible::-webkit-slider-thumb {
   will-change: transform;
 }
 
+@keyframes cloudDriftSlow {
+  0% { transform: translate3d(-44%, 0, 0); opacity: 0; }
+  12% { opacity: 0.72; }
+  88% { opacity: 0.72; }
+  100% { transform: translate3d(138%, 0, 0); opacity: 0; }
+}
+
+@keyframes cloudDriftAlt {
+  0% { transform: translate3d(-52%, 0, 0) scale(0.92); opacity: 0; }
+  15% { opacity: 0.56; }
+  85% { opacity: 0.56; }
+  100% { transform: translate3d(132%, 0, 0) scale(1.04); opacity: 0; }
+}
+
+@keyframes cloudSunPass {
+  0% { transform: translate3d(-46%, 0, 0); opacity: 0; }
+  18% { opacity: 0.42; }
+  82% { opacity: 0.42; }
+  100% { transform: translate3d(136%, 0, 0); opacity: 0; }
+}
+
+@keyframes glassSheenSweep {
+  0% { transform: translate3d(-125%, -10%, 0) skewX(-22deg); opacity: 0; }
+  20% { opacity: 0.28; }
+  45% { transform: translate3d(185%, 10%, 0) skewX(-22deg); opacity: 0; }
+  100% { transform: translate3d(185%, 10%, 0) skewX(-22deg); opacity: 0; }
+}
+
+@keyframes ledBarPulse {
+  0%, 100% { opacity: 0.76; filter: brightness(1); }
+  50% { opacity: 1; filter: brightness(1.32); }
+}
+
+@keyframes stormMistPulse {
+  0%, 100% { opacity: 0.58; }
+  50% { opacity: 0.88; }
+}
+
+@keyframes liquidShimmer {
+  0% { transform: translate3d(-100%, 0, 0); opacity: 0; }
+  40% { opacity: 0.55; }
+  100% { transform: translate3d(200%, 0, 0); opacity: 0; }
+}
+
+@keyframes iconFloatGentle {
+  0%, 100% { transform: translate3d(0, 0, 0) scale(1); }
+  50% { transform: translate3d(0, -3px, 0) scale(1.05); }
+}
+
+.anim-cloud-drift-1 {
+  animation: cloudDriftSlow 18s linear infinite;
+  will-change: transform, opacity;
+  backface-visibility: hidden;
+}
+
+.anim-cloud-drift-2 {
+  animation: cloudDriftAlt 26s linear infinite;
+  will-change: transform, opacity;
+  backface-visibility: hidden;
+}
+
+.anim-cloud-sun {
+  animation: cloudSunPass 22s linear infinite;
+  will-change: transform, opacity;
+  backface-visibility: hidden;
+}
+
+.anim-glass-sheen {
+  animation: glassSheenSweep 8.5s ease-in-out infinite;
+  will-change: transform, opacity;
+}
+
+.anim-led-pulse {
+  animation: ledBarPulse 1.9s ease-in-out infinite;
+  will-change: opacity, filter;
+}
+
+.anim-storm-mist {
+  animation: stormMistPulse 4.2s ease-in-out infinite;
+  will-change: opacity;
+}
+
+.anim-liquid-shimmer {
+  animation: liquidShimmer 2.8s ease-in-out infinite;
+  will-change: transform, opacity;
+}
+
+.anim-icon-gentle {
+  animation: iconFloatGentle 3.2s ease-in-out infinite;
+  will-change: transform;
+}
+
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after {
     animation-duration: 0.01ms !important;

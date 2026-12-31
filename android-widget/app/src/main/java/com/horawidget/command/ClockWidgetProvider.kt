@@ -127,6 +127,7 @@ class ClockWidgetProvider : AppWidgetProvider() {
             val condition = WidgetPrefs.resolveWeatherCondition(s.weatherEffectMode, weatherCode)
             val showRainAnim = s.showWeather && s.animWeatherFx && condition == "rain"
             val showSunAnim = s.showWeather && s.animWeatherFx && condition == "sun"
+            val showCloudsAnim = s.showWeather && s.animWeatherFx && (condition == "cloud" || condition == "sun" || condition == "rain")
             val showChargeOrbit = s.showSides && s.animCharging3d && (battery.isCharging || s.previewChargingAnim)
             val showLowOrbit = s.showSides && s.animCharging3d && !battery.isCharging && !s.previewChargingAnim && battery.percent <= 20
 
@@ -251,9 +252,10 @@ class ClockWidgetProvider : AppWidgetProvider() {
                     val views = RemoteViews(context.packageName, R.layout.widget_digital_clock)
                     views.setImageViewBitmap(R.id.img_widget_canvas, canvasBmp)
 
-                    // Hide triple-circle overlays not used by showcase layouts
-                    views.setViewVisibility(R.id.flip_rain_fx, View.GONE)
-                    views.setViewVisibility(R.id.prog_sun_rays, View.GONE)
+                    // Enable live native weather animations (sun rays, drifting clouds, falling rain) inside showcase models!
+                    views.setViewVisibility(R.id.flip_clouds_fx, if (showCloudsAnim) View.VISIBLE else View.GONE)
+                    views.setViewVisibility(R.id.flip_rain_fx, if (showRainAnim) View.VISIBLE else View.GONE)
+                    views.setViewVisibility(R.id.prog_sun_rays, if (showSunAnim) View.VISIBLE else View.GONE)
                     views.setViewVisibility(R.id.prog_battery_orbit, View.GONE)
                     views.setViewVisibility(R.id.prog_battery_low_orbit, View.GONE)
                     views.setViewVisibility(R.id.btn_toggle_sides, View.GONE)
@@ -262,6 +264,30 @@ class ClockWidgetProvider : AppWidgetProvider() {
                     views.setViewVisibility(R.id.top_clock_hit, View.GONE)
                     views.setViewVisibility(R.id.top_seconds, View.GONE)
                     views.setViewVisibility(R.id.widget_seconds, View.GONE)
+
+                    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+                        val cloudW = (340f * u).coerceAtLeast(160f)
+                        val cloudH = (186f * u).coerceAtLeast(92f)
+                        views.setViewLayoutWidth(R.id.flip_clouds_fx, cloudW, TypedValue.COMPLEX_UNIT_DIP)
+                        views.setViewLayoutHeight(R.id.flip_clouds_fx, cloudH, TypedValue.COMPLEX_UNIT_DIP)
+                        views.setViewLayoutMargin(R.id.flip_clouds_fx, RemoteViews.MARGIN_TOP, 0f, TypedValue.COMPLEX_UNIT_DIP)
+                        views.setViewLayoutMargin(R.id.flip_clouds_fx, RemoteViews.MARGIN_BOTTOM, 16f * u, TypedValue.COMPLEX_UNIT_DIP)
+
+                        val rainW = (330f * u).coerceAtLeast(150f)
+                        val rainH = (196f * u).coerceAtLeast(110f)
+                        views.setViewLayoutWidth(R.id.flip_rain_fx, rainW, TypedValue.COMPLEX_UNIT_DIP)
+                        views.setViewLayoutHeight(R.id.flip_rain_fx, rainH, TypedValue.COMPLEX_UNIT_DIP)
+                        views.setViewLayoutMargin(R.id.flip_rain_fx, RemoteViews.MARGIN_TOP, 0f, TypedValue.COMPLEX_UNIT_DIP)
+                        views.setViewLayoutMargin(R.id.flip_rain_fx, RemoteViews.MARGIN_BOTTOM, 0f, TypedValue.COMPLEX_UNIT_DIP)
+
+                        val sunSize = (108f * u).coerceAtLeast(64f)
+                        val sunStart = if (s.styleMode == "gauges" || s.styleMode == "radar" || s.styleMode == "mesh") 0f else (180f * u)
+                        views.setViewLayoutWidth(R.id.prog_sun_rays, sunSize, TypedValue.COMPLEX_UNIT_DIP)
+                        views.setViewLayoutHeight(R.id.prog_sun_rays, sunSize, TypedValue.COMPLEX_UNIT_DIP)
+                        views.setViewLayoutMargin(R.id.prog_sun_rays, RemoteViews.MARGIN_START, sunStart, TypedValue.COMPLEX_UNIT_DIP)
+                        views.setViewLayoutMargin(R.id.prog_sun_rays, RemoteViews.MARGIN_TOP, 0f, TypedValue.COMPLEX_UNIT_DIP)
+                        views.setViewLayoutMargin(R.id.prog_sun_rays, RemoteViews.MARGIN_BOTTOM, 128f * u, TypedValue.COMPLEX_UNIT_DIP)
+                    }
 
                     val isCenterGauge = s.styleMode == "gauges" || s.styleMode == "radar"
                     val showGaugeRing = s.styleMode == "gauges" && showSecondsRingAnim && secViewIds != null
@@ -365,6 +391,7 @@ class ClockWidgetProvider : AppWidgetProvider() {
                         if (vid != 0) views.setInt(vid, "setColorFilter", accentColor)
                     }
                 }
+                views.setViewVisibility(R.id.flip_clouds_fx, if (showCloudsAnim) View.VISIBLE else View.GONE)
                 views.setViewVisibility(R.id.flip_rain_fx, if (showRainAnim) View.VISIBLE else View.GONE)
                 views.setViewVisibility(R.id.prog_sun_rays, if (showSunAnim) View.VISIBLE else View.GONE)
                 views.setViewVisibility(R.id.prog_battery_orbit, if (showChargeOrbit) View.VISIBLE else View.GONE)
@@ -382,11 +409,14 @@ class ClockWidgetProvider : AppWidgetProvider() {
                         views.setViewLayoutMargin(R.id.top_clock_hit, RemoteViews.MARGIN_TOP, topMarginDp, TypedValue.COMPLEX_UNIT_DIP)
                     }
 
-                    // Scale center hit/clock box along with center circle; add top pad in clockAbove so date sits below icon
+                    // Always reset center gravity explicitly so recycled RemoteViews from showcase modes never stay stuck top-left!
+                    views.setInt(R.id.circle_center_hit, "setGravity", Gravity.CENTER)
+
+                    // Scale center hit/clock box along with center circle; add proportional top pad so clock never touches weather/city
                     val padTopDp = if (m.clockAbove) {
                         (m.centerR * (if (s.showWeather && s.cityPosition != "below") 0.88f else 0.72f))
                     } else if (s.showWeather && s.cityPosition == "inside") {
-                        16f * m.dpScale
+                        (m.centerR * 0.34f + (m.iconScale - 1f).coerceAtLeast(0f) * 8f * m.dpScale).coerceAtLeast(18f * m.dpScale)
                     } else {
                         6f * m.dpScale
                     }
@@ -399,9 +429,10 @@ class ClockWidgetProvider : AppWidgetProvider() {
                     )
                     views.setViewLayoutWidth(R.id.circle_center_hit, m.centerR * 1.92f, TypedValue.COMPLEX_UNIT_DIP)
                     views.setViewLayoutHeight(R.id.circle_center_hit, m.centerR * 1.42f, TypedValue.COMPLEX_UNIT_DIP)
+                    // In FrameLayout center gravity, single margin shifts center by margin/2 -> multiply by 2f in ALL modes!
                     val centerDelta2x = 2f * (m.clockShiftDown - m.cityShiftUp)
                     val centerShiftTop = if (m.clockAbove) centerDelta2x.coerceAtLeast(0f) else 0f
-                    val centerShiftBot = if (m.clockAbove) (-centerDelta2x).coerceAtLeast(0f) else m.cityShiftUp
+                    val centerShiftBot = if (m.clockAbove) (-centerDelta2x).coerceAtLeast(0f) else (2f * m.cityShiftUp)
                     views.setViewLayoutMargin(R.id.circle_center_hit, RemoteViews.MARGIN_TOP, centerShiftTop, TypedValue.COMPLEX_UNIT_DIP)
                     views.setViewLayoutMargin(R.id.circle_center_hit, RemoteViews.MARGIN_BOTTOM, centerShiftBot, TypedValue.COMPLEX_UNIT_DIP)
 
@@ -410,6 +441,14 @@ class ClockWidgetProvider : AppWidgetProvider() {
                     views.setViewLayoutHeight(R.id.flip_seconds_ring, ringBoxDp, TypedValue.COMPLEX_UNIT_DIP)
                     views.setViewLayoutMargin(R.id.flip_seconds_ring, RemoteViews.MARGIN_TOP, centerShiftTop, TypedValue.COMPLEX_UNIT_DIP)
                     views.setViewLayoutMargin(R.id.flip_seconds_ring, RemoteViews.MARGIN_BOTTOM, centerShiftBot, TypedValue.COMPLEX_UNIT_DIP)
+
+                    val cloudBoxW = (m.centerR * 1.92f).coerceAtLeast(110f)
+                    val cloudBoxH = (m.centerR * 1.12f).coerceAtLeast(66f)
+                    val cloudShiftBot = centerShiftBot + (m.centerR * 0.56f)
+                    views.setViewLayoutWidth(R.id.flip_clouds_fx, cloudBoxW, TypedValue.COMPLEX_UNIT_DIP)
+                    views.setViewLayoutHeight(R.id.flip_clouds_fx, cloudBoxH, TypedValue.COMPLEX_UNIT_DIP)
+                    views.setViewLayoutMargin(R.id.flip_clouds_fx, RemoteViews.MARGIN_TOP, centerShiftTop, TypedValue.COMPLEX_UNIT_DIP)
+                    views.setViewLayoutMargin(R.id.flip_clouds_fx, RemoteViews.MARGIN_BOTTOM, cloudShiftBot, TypedValue.COMPLEX_UNIT_DIP)
 
                     val rainBoxDp = (m.centerR * 0.935f) / 0.43f
                     views.setViewLayoutWidth(R.id.flip_rain_fx, rainBoxDp, TypedValue.COMPLEX_UNIT_DIP)
@@ -422,7 +461,8 @@ class ClockWidgetProvider : AppWidgetProvider() {
                         .coerceAtMost((m.centerR - m.wCyOffset) * 1.95f)
                     views.setViewLayoutWidth(R.id.prog_sun_rays, sunBoxDp, TypedValue.COMPLEX_UNIT_DIP)
                     views.setViewLayoutHeight(R.id.prog_sun_rays, sunBoxDp, TypedValue.COMPLEX_UNIT_DIP)
-                    val sunDeltaY = if (m.clockAbove) (2f * (m.clockShiftDown - m.cityShiftUp - m.wCyOffset)) else -(m.wCyOffset + m.cityShiftUp)
+                    views.setViewLayoutMargin(R.id.prog_sun_rays, RemoteViews.MARGIN_START, 0f, TypedValue.COMPLEX_UNIT_DIP)
+                    val sunDeltaY = if (m.clockAbove) (2f * (m.clockShiftDown - m.cityShiftUp - m.wCyOffset)) else -(2f * (m.wCyOffset + m.cityShiftUp))
                     views.setViewLayoutMargin(R.id.prog_sun_rays, RemoteViews.MARGIN_TOP, if (sunDeltaY >= 0f) sunDeltaY else 0f, TypedValue.COMPLEX_UNIT_DIP)
                     views.setViewLayoutMargin(R.id.prog_sun_rays, RemoteViews.MARGIN_BOTTOM, if (sunDeltaY < 0f) -sunDeltaY else 0f, TypedValue.COMPLEX_UNIT_DIP)
 
@@ -442,9 +482,9 @@ class ClockWidgetProvider : AppWidgetProvider() {
                     }
                     val battOffsetX = (battGroupLeft + estPctW + 3.5f * m.dpScale + battWRaw * 0.5f) - m.cx
                     val battOrbitDp = (battHRaw + 16f * m.dpScale) / 0.8125f
-                    val battDelta2x = 2f * (m.clockShiftDown - m.cityShiftUp) - 4f * m.dpScale
+                    val battDelta2x = 2f * (m.clockShiftDown - m.cityShiftUp) - 8f * m.dpScale
                     val battShiftTop = if (m.clockAbove) battDelta2x.coerceAtLeast(0f) else 0f
-                    val battShiftBot = if (m.clockAbove) (-battDelta2x).coerceAtLeast(0f) else (4f * m.dpScale + m.cityShiftUp)
+                    val battShiftBot = if (m.clockAbove) (-battDelta2x).coerceAtLeast(0f) else (8f * m.dpScale + 2f * m.cityShiftUp)
 
                     views.setViewLayoutWidth(R.id.prog_battery_orbit, battOrbitDp, TypedValue.COMPLEX_UNIT_DIP)
                     views.setViewLayoutHeight(R.id.prog_battery_orbit, battOrbitDp, TypedValue.COMPLEX_UNIT_DIP)
@@ -589,7 +629,7 @@ class ClockWidgetProvider : AppWidgetProvider() {
             val batt = readBatteryInfo(context)
             val animateFast = (s.ringMode == "minute" && s.animRing) ||
                 (s.animCharging3d && (batt.isCharging || batt.percent <= 20 || s.previewChargingAnim)) ||
-                (s.animWeatherFx && (condition == "rain" || condition == "sun"))
+                (s.animWeatherFx && (condition == "rain" || condition == "sun" || condition == "cloud"))
 
             val nowMs = System.currentTimeMillis()
             val msToNextMinute = (60_000L - (nowMs % 60_000L)).coerceAtLeast(1000L)
