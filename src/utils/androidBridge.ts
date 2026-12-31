@@ -7,6 +7,11 @@ interface NativeHoraWidgetBridge {
   applyAndClose: () => void;
   applyWallpaper?: (wallpaperId: string) => void;
   isConfigureMode: () => boolean;
+  isFloatingMode?: () => boolean;
+  getFloatingStateJson?: () => string;
+  toggleFloatingWidget?: () => boolean;
+  setFloatingLocked?: (locked: boolean) => void;
+  setFloatingScale?: (percent: number) => void;
 }
 
 declare global {
@@ -18,6 +23,13 @@ declare global {
 export interface NativeDeviceInfo {
   batteryPercent: number;
   isCharging: boolean;
+}
+
+export interface FloatingWidgetState {
+  running: boolean;
+  locked: boolean;
+  hasPermission: boolean;
+  scalePercent: number;
 }
 
 export function isNativeAndroidApp(): boolean {
@@ -47,83 +59,73 @@ export function getNativeDeviceInfo(): NativeDeviceInfo | null {
   }
 }
 
+export function mapNativeJsonToConfigPatch(
+  p: Record<string, unknown>
+): Partial<WidgetConfig> | null {
+  if (!p || typeof p !== 'object') return null;
+  const ringMode = p.ringMode as string | undefined;
+  const cityPosition = p.cityPosition as string | undefined;
+  const clockPosition = p.clockPosition as string | undefined;
+  const cityName = p.cityName as string | undefined;
+  const latitude = p.latitude as number | undefined;
+  const longitude = p.longitude as number | undefined;
+
+  return {
+    styleMode: p.styleMode as WidgetConfig['styleMode'] | undefined,
+    bgColor: p.fillHex as string | undefined,
+    bezelColor: p.bezelHex as string | undefined,
+    bezelWidth: typeof p.bezelWidthDp === 'number' ? p.bezelWidthDp : undefined,
+    textColor: p.textHex as string | undefined,
+    accentColor: p.accentHex as string | undefined,
+    bgOpacity: typeof p.opacityPercent === 'number' ? p.opacityPercent : undefined,
+    clockScale: typeof p.clockScalePercent === 'number' ? p.clockScalePercent : undefined,
+    cityFontScale: typeof p.cityFontScalePercent === 'number' ? p.cityFontScalePercent : undefined,
+    iconScale: typeof p.iconScalePercent === 'number' ? p.iconScalePercent : undefined,
+    sideSpread: typeof p.sideSpread === 'number' ? p.sideSpread : undefined,
+    cityPosition:
+      cityPosition === 'below' ? 'below' : cityPosition === 'inside' ? 'inside' : undefined,
+    clockPosition:
+      clockPosition === 'above' ? 'above' : clockPosition === 'inside' ? 'inside' : undefined,
+    widgetSize: p.widgetSize as WidgetConfig['widgetSize'] | undefined,
+    weatherEffectMode: p.weatherEffectMode as WidgetConfig['weatherEffectMode'] | undefined,
+    previewChargingAnim:
+      typeof p.previewChargingAnim === 'boolean' ? p.previewChargingAnim : undefined,
+    animRing: typeof p.animRing === 'boolean' ? p.animRing : undefined,
+    animIcons3d: typeof p.animIcons3d === 'boolean' ? p.animIcons3d : undefined,
+    animWeatherFx: typeof p.animWeatherFx === 'boolean' ? p.animWeatherFx : undefined,
+    animCharging3d: typeof p.animCharging3d === 'boolean' ? p.animCharging3d : undefined,
+    ringMetric:
+      ringMode === 'minute'
+        ? 'seconds'
+        : ringMode === 'day'
+          ? 'day'
+          : ringMode === 'battery'
+            ? 'battery'
+            : undefined,
+    showDayWithSeconds:
+      typeof p.showDayWithSeconds === 'boolean' ? p.showDayWithSeconds : undefined,
+    fontId: p.fontId as WidgetConfig['fontId'] | undefined,
+    thinDigits: typeof p.thinDigits === 'boolean' ? p.thinDigits : undefined,
+    showSeconds: typeof p.showSeconds === 'boolean' ? p.showSeconds : undefined,
+    showSideCircles: typeof p.showSides === 'boolean' ? p.showSides : undefined,
+    showWeather: typeof p.showWeather === 'boolean' ? p.showWeather : undefined,
+    showDate: typeof p.showDate === 'boolean' ? p.showDate : undefined,
+    showIcons3d: typeof p.showIcons3d === 'boolean' ? p.showIcons3d : undefined,
+    use24Hour: typeof p.use24Hour === 'boolean' ? p.use24Hour : undefined,
+    tempUnit: typeof p.useFahrenheit === 'boolean' ? (p.useFahrenheit ? 'F' : 'C') : undefined,
+    city:
+      cityName && typeof latitude === 'number' && typeof longitude === 'number'
+        ? { name: cityName, latitude, longitude }
+        : undefined,
+  };
+}
+
 export function getNativeSettingsPatch(): Partial<WidgetConfig> | null {
   try {
     const raw = window.HoraWidgetBridge?.getSettingsJson();
     if (!raw) return null;
-    const p = JSON.parse(raw) as {
-      styleMode?: WidgetConfig['styleMode'];
-      fillHex?: string;
-      bezelHex?: string;
-      bezelWidthDp?: number;
-      textHex?: string;
-      accentHex?: string;
-      opacityPercent?: number;
-      clockScalePercent?: number;
-      cityFontScalePercent?: number;
-      iconScalePercent?: number;
-      sideSpread?: number;
-      cityPosition?: 'inside' | 'below';
-      clockPosition?: 'inside' | 'above';
-      widgetSize?: 'small' | 'medium' | 'large';
-      weatherEffectMode?: 'auto' | 'sun' | 'rain';
-      previewChargingAnim?: boolean;
-      animRing?: boolean;
-      animIcons3d?: boolean;
-      animWeatherFx?: boolean;
-      animCharging3d?: boolean;
-      ringMode?: 'minute' | 'battery' | 'day';
-      showDayWithSeconds?: boolean;
-      fontId?: 'outfit' | 'mono' | 'antonio' | 'fraunces';
-      thinDigits?: boolean;
-      showSeconds?: boolean;
-      showSides?: boolean;
-      showWeather?: boolean;
-      showDate?: boolean;
-      showIcons3d?: boolean;
-      use24Hour?: boolean;
-      useFahrenheit?: boolean;
-      cityName?: string;
-      latitude?: number;
-      longitude?: number;
-    };
-    return {
-      styleMode: p.styleMode,
-      bgColor: p.fillHex,
-      bezelColor: p.bezelHex,
-      bezelWidth: typeof p.bezelWidthDp === 'number' ? p.bezelWidthDp : undefined,
-      textColor: p.textHex,
-      accentColor: p.accentHex,
-      bgOpacity: typeof p.opacityPercent === 'number' ? p.opacityPercent : undefined,
-      clockScale: typeof p.clockScalePercent === 'number' ? p.clockScalePercent : undefined,
-      cityFontScale: typeof p.cityFontScalePercent === 'number' ? p.cityFontScalePercent : undefined,
-      iconScale: typeof p.iconScalePercent === 'number' ? p.iconScalePercent : undefined,
-      sideSpread: typeof p.sideSpread === 'number' ? p.sideSpread : undefined,
-      cityPosition: p.cityPosition === 'below' ? 'below' : p.cityPosition === 'inside' ? 'inside' : undefined,
-      clockPosition: p.clockPosition === 'above' ? 'above' : p.clockPosition === 'inside' ? 'inside' : undefined,
-      widgetSize: p.widgetSize,
-      weatherEffectMode: p.weatherEffectMode,
-      previewChargingAnim: typeof p.previewChargingAnim === 'boolean' ? p.previewChargingAnim : undefined,
-      animRing: typeof p.animRing === 'boolean' ? p.animRing : undefined,
-      animIcons3d: typeof p.animIcons3d === 'boolean' ? p.animIcons3d : undefined,
-      animWeatherFx: typeof p.animWeatherFx === 'boolean' ? p.animWeatherFx : undefined,
-      animCharging3d: typeof p.animCharging3d === 'boolean' ? p.animCharging3d : undefined,
-      ringMetric: p.ringMode === 'minute' ? 'seconds' : p.ringMode === 'day' ? 'day' : p.ringMode === 'battery' ? 'battery' : undefined,
-      showDayWithSeconds: typeof p.showDayWithSeconds === 'boolean' ? p.showDayWithSeconds : undefined,
-      fontId: p.fontId,
-      thinDigits: typeof p.thinDigits === 'boolean' ? p.thinDigits : undefined,
-      showSeconds: typeof p.showSeconds === 'boolean' ? p.showSeconds : undefined,
-      showSideCircles: typeof p.showSides === 'boolean' ? p.showSides : undefined,
-      showWeather: typeof p.showWeather === 'boolean' ? p.showWeather : undefined,
-      showDate: typeof p.showDate === 'boolean' ? p.showDate : undefined,
-      showIcons3d: typeof p.showIcons3d === 'boolean' ? p.showIcons3d : undefined,
-      use24Hour: typeof p.use24Hour === 'boolean' ? p.use24Hour : undefined,
-      tempUnit: typeof p.useFahrenheit === 'boolean' ? (p.useFahrenheit ? 'F' : 'C') : undefined,
-      city:
-        p.cityName && typeof p.latitude === 'number' && typeof p.longitude === 'number'
-          ? { name: p.cityName, latitude: p.latitude, longitude: p.longitude }
-          : undefined,
-    };
+    const p = JSON.parse(raw) as Record<string, unknown>;
+    return mapNativeJsonToConfigPatch(p);
   } catch {
     return null;
   }
@@ -199,5 +201,49 @@ export function applyNativeWallpaper(wallpaperId: string): boolean {
     return true;
   } catch {
     return false;
+  }
+}
+
+export function supportsFloatingWidget(): boolean {
+  return Boolean(window.HoraWidgetBridge?.toggleFloatingWidget);
+}
+
+export function getFloatingWidgetState(): FloatingWidgetState | null {
+  try {
+    const raw = window.HoraWidgetBridge?.getFloatingStateJson?.();
+    if (!raw) return null;
+    const p = JSON.parse(raw) as Partial<FloatingWidgetState>;
+    return {
+      running: Boolean(p.running),
+      locked: Boolean(p.locked),
+      hasPermission: Boolean(p.hasPermission),
+      scalePercent: typeof p.scalePercent === 'number' ? p.scalePercent : 85,
+    };
+  } catch {
+    return null;
+  }
+}
+
+export function toggleFloatingWidget(): boolean {
+  try {
+    return Boolean(window.HoraWidgetBridge?.toggleFloatingWidget?.());
+  } catch {
+    return false;
+  }
+}
+
+export function setFloatingWidgetLocked(locked: boolean): void {
+  try {
+    window.HoraWidgetBridge?.setFloatingLocked?.(locked);
+  } catch {
+    // Ignore outside APK.
+  }
+}
+
+export function setFloatingWidgetScale(percent: number): void {
+  try {
+    window.HoraWidgetBridge?.setFloatingScale?.(Math.round(percent));
+  } catch {
+    // Ignore outside APK.
   }
 }

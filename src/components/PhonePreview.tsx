@@ -3,6 +3,8 @@ import {
   BatteryCharging,
   Camera,
   Image as ImageIcon,
+  Layers,
+  Lock,
   Mail,
   Maximize2,
   MessageSquare,
@@ -10,8 +12,10 @@ import {
   Search,
   Settings,
   Signal,
+  Unlock,
   Wifi,
 } from 'lucide-react';
+import { FloatingWidgetState } from '../utils/androidBridge';
 import { WALLPAPERS } from '../data/presets';
 import { WeatherData, WidgetConfig } from '../types/widget';
 import { TripleCircleWidget } from './TripleCircleWidget';
@@ -31,6 +35,11 @@ interface PhonePreviewProps {
   onCyclePalette: () => void;
   onRefreshWeather: () => void;
   onOpenFullscreen: () => void;
+  floatingSupported?: boolean;
+  floatingState?: FloatingWidgetState | null;
+  onToggleFloating?: () => void;
+  onToggleFloatingLock?: () => void;
+  onChangeFloatingScale?: (percent: number) => void;
 }
 
 export const PhonePreview: React.FC<PhonePreviewProps> = ({
@@ -48,6 +57,11 @@ export const PhonePreview: React.FC<PhonePreviewProps> = ({
   onCyclePalette,
   onRefreshWeather,
   onOpenFullscreen,
+  floatingSupported = false,
+  floatingState = null,
+  onToggleFloating,
+  onToggleFloatingLock,
+  onChangeFloatingScale,
 }) => {
   const [imgFailed, setImgFailed] = useState<Record<string, boolean>>({});
   const activeWallpaper = WALLPAPERS.find((w) => w.id === wallpaperId) ?? WALLPAPERS[0];
@@ -279,8 +293,77 @@ export const PhonePreview: React.FC<PhonePreviewProps> = ({
             </button>
           ) : (
             <p className="text-[11px] leading-snug text-slate-500">
-              Usado na prévia e em Tela cheia. No APK instalado, permite aplicar este fundo na tela inicial do celular.
+              Usado na prévia e em Tela cheia. No APK instalado, permite aplicar este fundo e usar o widget flutuante 60 fps.
             </p>
+          )}
+
+          {isNativeApk && floatingSupported && onToggleFloating && (
+            <div className="space-y-2.5 rounded-xl border border-[#263041] bg-[#131822] p-3">
+              <div className="flex items-center justify-between gap-2">
+                <div className="min-w-0">
+                  <div className="flex items-center gap-1.5 text-xs font-semibold text-white">
+                    <Layers className="h-3.5 w-3.5 text-sky-400 shrink-0" />
+                    <span className="truncate">Widget flutuante (60 fps)</span>
+                  </div>
+                  <p className="mt-0.5 text-[11px] leading-tight text-slate-400">
+                    Mesmo visual, fontes e animações da prévia sobre outros apps.
+                  </p>
+                </div>
+                <button
+                  type="button"
+                  onClick={onToggleFloating}
+                  className={`min-h-[36px] shrink-0 rounded-lg px-3 text-xs font-semibold transition-colors whitespace-nowrap ${
+                    floatingState?.running
+                      ? 'bg-rose-500/20 text-rose-300 border border-rose-500/40 hover:bg-rose-500/30'
+                      : 'bg-sky-400 text-[#0D1015] hover:bg-sky-300'
+                  }`}
+                >
+                  {floatingState?.running ? 'Desativar' : 'Ativar'}
+                </button>
+              </div>
+
+              {floatingState?.running && (
+                <div className="space-y-2 border-t border-[#222B3A] pt-2.5">
+                  <div className="flex items-center justify-between gap-2">
+                    <button
+                      type="button"
+                      onClick={onToggleFloatingLock}
+                      className={`inline-flex min-h-[34px] items-center gap-1.5 rounded-lg border px-2.5 text-[11px] font-medium transition-colors ${
+                        floatingState.locked
+                          ? 'border-amber-400/50 bg-amber-400/15 text-amber-200'
+                          : 'border-[#2B3547] bg-[#1A212E] text-slate-200 hover:border-slate-500'
+                      }`}
+                    >
+                      {floatingState.locked ? (
+                        <Unlock className="h-3.5 w-3.5" />
+                      ) : (
+                        <Lock className="h-3.5 w-3.5" />
+                      )}
+                      {floatingState.locked ? 'Destravar toque' : 'Travar toque'}
+                    </button>
+                    <span className="text-[11px] text-slate-400 tabular-nums">
+                      Escala {floatingState.scalePercent}%
+                    </span>
+                  </div>
+
+                  {onChangeFloatingScale && (
+                    <input
+                      type="range"
+                      min={50}
+                      max={125}
+                      step={5}
+                      value={floatingState.scalePercent}
+                      onChange={(e) => onChangeFloatingScale(Number(e.target.value))}
+                      aria-label="Tamanho do widget flutuante"
+                      className="studio-range"
+                    />
+                  )}
+                  <p className="text-[10.5px] leading-snug text-slate-500">
+                    Arraste o widget na tela para posicionar ou toque nele para mostrar os botões rápidos.
+                  </p>
+                </div>
+              )}
+            </div>
           )}
         </div>
       </div>

@@ -82,6 +82,7 @@ class ClockWidgetProvider : AppWidgetProvider() {
                         .apply()
 
                     updateAllWidgets(context)
+                    FloatingWidgetService.notifySettingsChanged(context)
                 } catch (_: Exception) {
                     // Keep cached weather values when offline.
                 } finally {

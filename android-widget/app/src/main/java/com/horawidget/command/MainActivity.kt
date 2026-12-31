@@ -1,16 +1,20 @@
 package com.horawidget.command
 
+import android.Manifest
 import android.annotation.SuppressLint
 import android.app.WallpaperManager
 import android.appwidget.AppWidgetManager
 import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
+import android.content.pm.PackageManager
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
 import android.graphics.Color
+import android.net.Uri
 import android.os.Build
 import android.os.Bundle
+import android.provider.Settings
 import android.view.View
 import android.webkit.JavascriptInterface
 import android.webkit.WebResourceRequest
@@ -19,7 +23,9 @@ import android.webkit.WebSettings
 import android.webkit.WebView
 import android.webkit.WebViewClient
 import android.widget.Toast
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.appcompat.app.AppCompatActivity
+import androidx.core.content.ContextCompat
 import androidx.webkit.WebViewAssetLoader
 import org.json.JSONObject
 import kotlin.concurrent.thread
@@ -28,6 +34,44 @@ class MainActivity : AppCompatActivity() {
 
     private lateinit var webView: WebView
     private var appWidgetId: Int = AppWidgetManager.INVALID_APPWIDGET_ID
+    private var startOverlayAfterPermission: Boolean = false
+
+    private val overlayPermissionLauncher =
+        registerForActivityResult(ActivityResultContracts.StartActivityForResult()) {
+            if (startOverlayAfterPermission && FloatingWidgetService.canDrawOverlays(this)) {
+                startOverlayAfterPermission = false
+                launchFloatingService()
+            } else {
+                startOverlayAfterPermission = false
+            }
+        }
+
+    private val notificationPermissionLauncher =
+        registerForActivityResult(ActivityResultContracts.RequestPermission()) {
+            launchFloatingServiceInternal()
+        }
+
+    private fun launchFloatingService() {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&
+            ContextCompat.checkSelfPermission(this, Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED
+        ) {
+            notificationPermissionLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
+            return
+        }
+        launchFloatingServiceInternal()
+    }
+
+    private fun launchFloatingServiceInternal() {
+        val intent = Intent(this, FloatingWidgetService::class.java).apply {
+            action = FloatingWidgetService.ACTION_START
+        }
+        ContextCompat.startForegroundService(this, intent)
+        Toast.makeText(
+            this,
+            "Widget flutuante ativo! Arraste para posicionar.",
+            Toast.LENGTH_SHORT
+        ).show()
+    }
 
     @SuppressLint("SetJavaScriptEnabled")
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -238,6 +282,9 @@ class MainActivity : AppCompatActivity() {
                     ClockWidgetProvider.updateAllWidgets(this@MainActivity)
                 }
 
+                // Live push to floating WebView overlay if active
+                FloatingWidgetService.pushConfigToOverlay(jsonStr)
+
                 if (cityChanged || unitChanged) {
                     ClockWidgetProvider.fetchWeatherNow(this@MainActivity)
                 }
@@ -317,6 +364,79 @@ class MainActivity : AppCompatActivity() {
                         ).show()
                     }
                 }
+            }
+        }
+
+        @JavascriptInterface
+        fun isFloatingMode(): Boolean = false
+
+        @JavascriptInterface
+        fun getFloatingStateJson(): String {
+            return JSONObject()
+                .put("running", FloatingWidgetService.isRunning())
+                .put("locked", FloatingWidgetService.isLocked(this@MainActivity))
+                .put("hasPermission", FloatingWidgetService.canDrawOverlays(this@MainActivity))
+                .put("scalePercent", FloatingWidgetService.getScalePercent(this@MainActivity))
+                .toString()
+        }
+
+        @JavascriptInterface
+        fun toggleFloatingWidget(): Boolean {
+            if (FloatingWidgetService.isRunning()) {
+                runOnUiThread {
+                    stopService(Intent(this@MainActivity, FloatingWidgetService::class.java))
+                    Toast.makeText(this@MainActivity, "Widget flutuante fechado.", Toast.LENGTH_SHORT).show()
+                }
+                return false
+            }
+            if (!FloatingWidgetService.canDrawOverlays(this@MainActivity)) {
+                runOnUiThread {
+                    startOverlayAfterPermission = true
+                    Toast.makeText(
+                        this@MainActivity,
+                        "Ative 'Exibir sobre outros apps' para o HoraWidget.",
+                        Toast.LENGTH_LONG
+                    ).show()
+                    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
+                        val intent = Intent(
+                            Settings.ACTION_MANAGE_OVERLAY_PERMISSION,
+                            Uri.parse("package:$packageName")
+                        )
+                        overlayPermissionLauncher.launch(intent)
+                    }
+                }
+                return false
+            }
+            runOnUiThread { launchFloatingService() }
+            return true
+        }
+
+        @JavascriptInterface
+        fun setFloatingLocked(locked: Boolean) {
+            if (!FloatingWidgetService.isRunning()) return
+            runOnUiThread {
+                val intent = Intent(this@MainActivity, FloatingWidgetService::class.java).apply {
+                    action = FloatingWidgetService.ACTION_SET_LOCK
+                    putExtra(FloatingWidgetService.EXTRA_LOCKED, locked)
+                }
+                startService(intent)
+            }
+        }
+
+        @JavascriptInterface
+        fun setFloatingScale(percent: Int) {
+            val clamped = percent.coerceIn(50, 125)
+            getSharedPreferences(WidgetPrefs.PREFS_NAME, Context.MODE_PRIVATE)
+                .edit()
+                .putInt("overlay_scale_pct", clamped)
+                .apply()
+            if (!FloatingWidgetService.isRunning()) return
+            runOnUiThread {
+                val intent = Intent(this@MainActivity, FloatingWidgetService::class.java).apply {
+                    action = FloatingWidgetService.ACTION_SET_SCALE
+                    putExtra(FloatingWidgetService.EXTRA_SCALE, clamped)
+                }
+                startService(intent)
             }
         }
     }

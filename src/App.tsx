@@ -15,13 +15,19 @@ import { useOnlineStatus } from './hooks/useOnlineStatus';
 import { useWeather } from './hooks/useWeather';
 import { ActiveTab, SavedCity, WidgetConfig, WidgetPreset } from './types/widget';
 import {
+  FloatingWidgetState,
   applyNativeWallpaper,
   applyNativeWidget,
+  getFloatingWidgetState,
   getNativeDeviceInfo,
   getNativeSettingsPatch,
   isNativeAndroidApp,
   isNativeConfigureMode,
+  setFloatingWidgetLocked,
+  setFloatingWidgetScale,
+  supportsFloatingWidget,
   syncNativeSettings,
+  toggleFloatingWidget,
 } from './utils/androidBridge';
 
 const STORAGE_KEY = 'horawidget_command_v4';
@@ -71,6 +77,10 @@ export default function App() {
   const [nativeBattery, setNativeBattery] = useState(() =>
     inNativeApk ? getNativeDeviceInfo() : null
   );
+  const floatingSupported = inNativeApk && supportsFloatingWidget();
+  const [floatingState, setFloatingState] = useState<FloatingWidgetState | null>(() =>
+    floatingSupported ? getFloatingWidgetState() : null
+  );
 
   const webBattery = useBattery(config.previewBattery);
   const batteryLevel = nativeBattery ? nativeBattery.batteryPercent : webBattery.level;
@@ -97,15 +107,19 @@ export default function App() {
     }
   }, [wallpaperId]);
 
-  // Periodically refresh real Android battery info when inside the APK
+  // Periodically refresh real Android battery info and floating overlay state when inside the APK
   useEffect(() => {
     if (!inNativeApk) return;
     const id = window.setInterval(() => {
       const info = getNativeDeviceInfo();
       if (info) setNativeBattery(info);
-    }, 5000);
+      if (floatingSupported) {
+        const fs = getFloatingWidgetState();
+        if (fs) setFloatingState(fs);
+      }
+    }, 2000);
     return () => window.clearInterval(id);
-  }, [inNativeApk]);
+  }, [inNativeApk, floatingSupported]);
 
   // Live sync every adjustment directly to the native Android home-screen widget
   useEffect(() => {
@@ -166,6 +180,27 @@ export default function App() {
       setNativeToastMsg('Aplicando fundo na tela inicial…');
       window.setTimeout(() => setNativeToastMsg(null), 2400);
     }
+  };
+
+  const handleToggleFloating = () => {
+    syncNativeSettings(config, weather);
+    toggleFloatingWidget();
+    window.setTimeout(() => {
+      const fs = getFloatingWidgetState();
+      if (fs) setFloatingState(fs);
+    }, 300);
+  };
+
+  const handleToggleFloatingLock = () => {
+    if (!floatingState) return;
+    const nextLocked = !floatingState.locked;
+    setFloatingWidgetLocked(nextLocked);
+    setFloatingState({ ...floatingState, locked: nextLocked });
+  };
+
+  const handleChangeFloatingScale = (percent: number) => {
+    setFloatingWidgetScale(percent);
+    setFloatingState((prev) => (prev ? { ...prev, scalePercent: percent } : prev));
   };
 
   const navItems: { id: ActiveTab; label: string; Icon: React.FC<{ className?: string }> }[] = inNativeApk
@@ -280,6 +315,11 @@ export default function App() {
                   onCyclePalette={handleCyclePalette}
                   onRefreshWeather={refreshWeather}
                   onOpenFullscreen={() => setFullscreen(true)}
+                  floatingSupported={floatingSupported}
+                  floatingState={floatingState}
+                  onToggleFloating={handleToggleFloating}
+                  onToggleFloatingLock={handleToggleFloatingLock}
+                  onChangeFloatingScale={handleChangeFloatingScale}
                 />
               </div>
 
