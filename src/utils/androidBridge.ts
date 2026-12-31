@@ -132,6 +132,11 @@ export function getNativeSettingsPatch(): Partial<WidgetConfig> | null {
 export function syncNativeSettings(config: WidgetConfig, weather?: WeatherData | null): void {
   try {
     if (!window.HoraWidgetBridge) return;
+    const fmtTemp = (c?: number) => {
+      if (typeof c !== 'number' || !Number.isFinite(c)) return undefined;
+      const v = config.tempUnit === 'F' ? (c * 9) / 5 + 32 : c;
+      return `${Math.round(v)}°`;
+    };
     const payload = {
       styleMode: config.styleMode,
       fillHex: config.bgColor,
@@ -169,6 +174,9 @@ export function syncNativeSettings(config: WidgetConfig, weather?: WeatherData |
       longitude: config.city.longitude,
       weatherCode: weather?.weatherCode,
       currentTempC: weather?.temp,
+      tempText: fmtTemp(weather?.temp),
+      maxText: fmtTemp(weather?.maxTemp),
+      minText: fmtTemp(weather?.minTemp),
     };
     window.HoraWidgetBridge.syncSettings(JSON.stringify(payload));
   } catch {

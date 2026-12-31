@@ -182,6 +182,19 @@ class ClockWidgetProvider : AppWidgetProvider() {
                 }
             } else null
 
+            val cloudViewIds = if (showCloudsAnim) {
+                IntArray(16) { i ->
+                    val idx = i + 1
+                    val name = if (idx < 10) "cloud_img_0$idx" else "cloud_img_$idx"
+                    context.resources.getIdentifier(name, "id", context.packageName)
+                }
+            } else null
+            val cloudTintColor = when (condition) {
+                "sun" -> android.graphics.Color.parseColor("#FFF2C2")
+                "rain" -> android.graphics.Color.parseColor("#7387A1")
+                else -> android.graphics.Color.parseColor("#E8F0FA")
+            }
+
             val isLandscape = context.resources.configuration.orientation == Configuration.ORIENTATION_LANDSCAPE
             val density = context.resources.displayMetrics.density
 
@@ -245,15 +258,25 @@ class ClockWidgetProvider : AppWidgetProvider() {
 
                 // Dedicated giant-clock RemoteViews branch for the 6 realistic showcase styles
                 if (ShowcaseRenderer.isShowcaseMode(s.styleMode)) {
-                    val u = min(availW / 368f, availH / 216f)
+                    val sizeMult = when (s.widgetSize) {
+                        "small" -> 0.78f
+                        "large" -> 1.04f
+                        else -> 0.94f
+                    }
+                    val u = min((availW * sizeMult) / 368f, (availH * sizeMult) / 216f)
                     val ox = (availW - 368f * u) * 0.5f
                     val oy = (availH - 216f * u) * 0.5f
                     val clockScaleBoost = (s.clockScalePercent.coerceIn(82, 160) / 100f)
                     val views = RemoteViews(context.packageName, R.layout.widget_digital_clock)
                     views.setImageViewBitmap(R.id.img_widget_canvas, canvasBmp)
 
-                    // Enable live native weather animations (sun rays, drifting clouds, falling rain) inside showcase models!
+                    // Enable live native weather animations (sun rays, 16-frame tinted drifting clouds, 8-frame falling rain) inside showcase models!
                     views.setViewVisibility(R.id.flip_clouds_fx, if (showCloudsAnim) View.VISIBLE else View.GONE)
+                    if (showCloudsAnim && cloudViewIds != null) {
+                        for (cid in cloudViewIds) {
+                            if (cid != 0) views.setInt(cid, "setColorFilter", cloudTintColor)
+                        }
+                    }
                     views.setViewVisibility(R.id.flip_rain_fx, if (showRainAnim) View.VISIBLE else View.GONE)
                     views.setViewVisibility(R.id.prog_sun_rays, if (showSunAnim) View.VISIBLE else View.GONE)
                     views.setViewVisibility(R.id.prog_battery_orbit, View.GONE)
@@ -392,6 +415,11 @@ class ClockWidgetProvider : AppWidgetProvider() {
                     }
                 }
                 views.setViewVisibility(R.id.flip_clouds_fx, if (showCloudsAnim) View.VISIBLE else View.GONE)
+                if (showCloudsAnim && cloudViewIds != null) {
+                    for (cid in cloudViewIds) {
+                        if (cid != 0) views.setInt(cid, "setColorFilter", cloudTintColor)
+                    }
+                }
                 views.setViewVisibility(R.id.flip_rain_fx, if (showRainAnim) View.VISIBLE else View.GONE)
                 views.setViewVisibility(R.id.prog_sun_rays, if (showSunAnim) View.VISIBLE else View.GONE)
                 views.setViewVisibility(R.id.prog_battery_orbit, if (showChargeOrbit) View.VISIBLE else View.GONE)

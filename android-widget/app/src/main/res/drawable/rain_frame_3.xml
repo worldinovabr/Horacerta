@@ -5,11 +5,16 @@
     android:viewportWidth="200"
     android:viewportHeight="200">
     <group>
-        <clip-path android:pathData="M100,14 A86,86 0 1,1 99.99,14 Z" />
+        <clip-path android:pathData="M100,12 A88,88 0 1,1 99.99,12 Z" />
         <path
-            android:strokeColor="#AA7DD3FC"
+            android:strokeColor="#667DD3FC"
             android:strokeLineCap="round"
-            android:strokeWidth="2.0"
-            android:pathData="M44,76 L40,92 M72,66 L68,82 M106,80 L102,96 M130,98 L126,114 M64,22 L60,38 M96,36 L92,52 M126,44 L122,60 M150,28 L146,44 M60,120 L56,136 M92,136 L88,152 M122,146 L118,162 M144,122 L140,138" />
+            android:strokeWidth="1.4"
+            android:pathData="M82.0,89.0 L78.3,104.5 M176.0,158.9 L173.4,169.9 M112.0,44.8 L107.2,64.8 M48.0,114.7 L44.3,130.2 M142.0,184.6 L139.4,195.6 M78.0,70.6 L73.2,90.6 M172.0,140.5 L168.3,156.0" />
+        <path
+            android:strokeColor="#BABAE6FD"
+            android:strokeLineCap="round"
+            android:strokeWidth="2.1"
+            android:pathData="M35.0,54.0 L32.4,65.0 M129.0,123.9 L124.2,143.9 M65.0,9.8 L61.3,25.3 M159.0,79.8 L156.4,90.8 M95.0,149.7 L90.2,169.7 M31.0,35.6 L27.3,51.1 M125.0,105.5 L122.4,116.5" />
     </group>
 </vector>

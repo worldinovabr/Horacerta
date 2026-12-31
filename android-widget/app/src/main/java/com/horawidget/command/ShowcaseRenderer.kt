@@ -245,8 +245,13 @@ object ShowcaseRenderer {
         useNativeLauncherAnims: Boolean = false,
         weatherBmp: Bitmap? = null
     ) {
-        val sx = width / 368f
-        val sy = height / 216f
+        val sizeMult = when (settings.widgetSize) {
+            "small" -> 0.78f
+            "large" -> 1.04f
+            else -> 0.94f
+        }
+        val sx = (width * sizeMult) / 368f
+        val sy = (height * sizeMult) / 216f
         val u = min(sx, sy)
         val ox = (width - 368f * u) * 0.5f
         val oy = (height - 216f * u) * 0.5f
@@ -261,6 +266,8 @@ object ShowcaseRenderer {
         val cleanMin = minText.replace("▼", "").trim()
         val condition = WidgetPrefs.resolveWeatherCondition(settings.weatherEffectMode, weatherCode)
         val isChargingVisual = isCharging || settings.previewChargingAnim
+        val cityScale = (settings.cityFontScalePercent.coerceIn(85, 160) / 100f)
+        val iconScale = (settings.iconScalePercent.coerceIn(70, 145) / 100f)
 
         val textPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
             color = settings.resolvedTextColor()
@@ -275,12 +282,12 @@ object ShowcaseRenderer {
         canvas.scale(u, u)
 
         when (settings.styleMode) {
-            "gauges" -> drawGauges(canvas, settings, battPct, battFrac, isChargingVisual, currentTempC, tempFrac, cleanMin, cleanMax, cityText, secProgress, condition, animTimeSeconds, useNativeLauncherAnims, weatherBmp, textPaint, bmpPaint)
-            "matrix" -> drawMatrix(canvas, settings, battPct, battFrac, isChargingVisual, minC, currentTempC, maxC, cleanMin, tempText, cleanMax, cityText, condition, animTimeSeconds, useNativeLauncherAnims, weatherBmp, textPaint, bmpPaint)
-            "waves" -> drawWaves(canvas, settings, battPct, battFrac, isChargingVisual, minC, currentTempC, maxC, cleanMin, cleanMax, cityText, condition, animTimeSeconds, useNativeLauncherAnims, weatherBmp, textPaint, bmpPaint)
-            "radar" -> drawRadar(canvas, settings, battPct, battFrac, isChargingVisual, currentTempC, tempFrac, cleanMin, cleanMax, cityText, secProgress, condition, animTimeSeconds, useNativeLauncherAnims, weatherBmp, textPaint, bmpPaint)
-            "mesh" -> drawMesh(canvas, settings, battPct, battFrac, isChargingVisual, currentTempC, tempFrac, cleanMin, cleanMax, cityText, condition, animTimeSeconds, useNativeLauncherAnims, weatherBmp, textPaint, bmpPaint)
-            "candles" -> drawCandles(canvas, settings, battPct, battFrac, isChargingVisual, minC, currentTempC, maxC, cleanMin, tempText, cleanMax, cityText, condition, animTimeSeconds, useNativeLauncherAnims, weatherBmp, textPaint, bmpPaint)
+            "gauges" -> drawGauges(canvas, settings, battPct, battFrac, isChargingVisual, currentTempC, tempFrac, cleanMin, cleanMax, cityText, cityScale, iconScale, secProgress, condition, animTimeSeconds, useNativeLauncherAnims, weatherBmp, textPaint, bmpPaint)
+            "matrix" -> drawMatrix(canvas, settings, battPct, battFrac, isChargingVisual, minC, currentTempC, maxC, cleanMin, tempText, cleanMax, cityText, cityScale, iconScale, condition, animTimeSeconds, useNativeLauncherAnims, weatherBmp, textPaint, bmpPaint)
+            "waves" -> drawWaves(canvas, settings, battPct, battFrac, isChargingVisual, minC, currentTempC, maxC, cleanMin, cleanMax, cityText, cityScale, iconScale, condition, animTimeSeconds, useNativeLauncherAnims, weatherBmp, textPaint, bmpPaint)
+            "radar" -> drawRadar(canvas, settings, battPct, battFrac, isChargingVisual, currentTempC, tempFrac, cleanMin, cleanMax, cityText, cityScale, iconScale, secProgress, condition, animTimeSeconds, useNativeLauncherAnims, weatherBmp, textPaint, bmpPaint)
+            "mesh" -> drawMesh(canvas, settings, battPct, battFrac, isChargingVisual, currentTempC, tempFrac, cleanMin, cleanMax, cityText, cityScale, iconScale, condition, animTimeSeconds, useNativeLauncherAnims, weatherBmp, textPaint, bmpPaint)
+            "candles" -> drawCandles(canvas, settings, battPct, battFrac, isChargingVisual, minC, currentTempC, maxC, cleanMin, tempText, cleanMax, cityText, cityScale, iconScale, condition, animTimeSeconds, useNativeLauncherAnims, weatherBmp, textPaint, bmpPaint)
         }
 
         canvas.restore()
@@ -297,6 +304,8 @@ object ShowcaseRenderer {
         minLabel: String,
         maxLabel: String,
         cityText: String,
+        cityScale: Float,
+        iconScale: Float,
         secProgress: Float,
         condition: String,
         animT: Double,
@@ -388,13 +397,14 @@ object ShowcaseRenderer {
         }
 
         // Bottom weather icon + city label
-        textPaint.textSize = 14f
+        textPaint.textSize = 14f * cityScale
         textPaint.color = s.resolvedTextColor()
         val labelW = textPaint.measureText(cityText)
-        val iconSz = if (s.showIcons3d && weatherBmp != null) 28f else 0f
+        val iconSz = if (s.showIcons3d && weatherBmp != null) (28f * iconScale).coerceIn(18f, 38f) else 0f
         val startX = 184f - (iconSz + (if (iconSz > 0) 6f else 0f) + labelW) * 0.5f
         if (iconSz > 0f && weatherBmp != null) {
-            canvas.drawBitmap(weatherBmp, null, RectF(startX, 180f, startX + iconSz, 180f + iconSz), bmpPaint)
+            val iy = 194f - iconSz * 0.5f
+            canvas.drawBitmap(weatherBmp, null, RectF(startX, iy, startX + iconSz, iy + iconSz), bmpPaint)
         }
         textPaint.textAlign = Paint.Align.LEFT
         canvas.drawText(cityText, startX + iconSz + (if (iconSz > 0) 6f else 0f), 199f, textPaint)
@@ -414,6 +424,8 @@ object ShowcaseRenderer {
         tempText: String,
         maxLabel: String,
         cityText: String,
+        cityScale: Float,
+        iconScale: Float,
         condition: String,
         animT: Double,
         useNativeLauncherAnims: Boolean,
@@ -424,12 +436,13 @@ object ShowcaseRenderer {
         drawGlassCard(canvas, RectF(4f, 6f, 364f, 210f), 22f, s.opacityPercent, s, condition, animT, useNativeLauncherAnims)
 
         if (s.showIcons3d) {
-            WidgetArtworkRenderer.drawThermometerIcon(canvas, 214f, 44f, 28f, 1f, curC, animT, s.animIcons3d)
+            WidgetArtworkRenderer.drawThermometerIcon(canvas, 214f, 44f, (28f * iconScale).coerceIn(20f, 36f), 1f, curC, animT, s.animIcons3d)
         }
         if (s.showIcons3d && weatherBmp != null) {
-            canvas.drawBitmap(weatherBmp, null, RectF(248f, 16f, 290f, 58f), bmpPaint)
+            val ws = (42f * iconScale).coerceIn(28f, 52f)
+            canvas.drawBitmap(weatherBmp, null, RectF(269f - ws * 0.5f, 37f - ws * 0.5f, 269f + ws * 0.5f, 37f + ws * 0.5f), bmpPaint)
         }
-        textPaint.textSize = 11.5f
+        textPaint.textSize = (11.5f * cityScale).coerceIn(9.5f, 16f)
         textPaint.color = s.resolvedTextColor()
         canvas.drawText(cityText, 268f, 74f, textPaint)
 
@@ -503,6 +516,8 @@ object ShowcaseRenderer {
         minLabel: String,
         maxLabel: String,
         cityText: String,
+        cityScale: Float,
+        iconScale: Float,
         condition: String,
         animT: Double,
         useNativeLauncherAnims: Boolean,
@@ -513,9 +528,10 @@ object ShowcaseRenderer {
         drawGlassCard(canvas, RectF(4f, 6f, 364f, 210f), 22f, s.opacityPercent, s, condition, animT, useNativeLauncherAnims)
 
         if (s.showIcons3d && weatherBmp != null) {
-            canvas.drawBitmap(weatherBmp, null, RectF(248f, 16f, 290f, 58f), bmpPaint)
+            val ws = (42f * iconScale).coerceIn(28f, 52f)
+            canvas.drawBitmap(weatherBmp, null, RectF(269f - ws * 0.5f, 37f - ws * 0.5f, 269f + ws * 0.5f, 37f + ws * 0.5f), bmpPaint)
         }
-        textPaint.textSize = 11.5f; textPaint.color = s.resolvedTextColor()
+        textPaint.textSize = (11.5f * cityScale).coerceIn(9.5f, 16f); textPaint.color = s.resolvedTextColor()
         canvas.drawText(cityText, 268f, 74f, textPaint)
 
         // Left thermometer icon + min/max
@@ -586,6 +602,8 @@ object ShowcaseRenderer {
         minLabel: String,
         maxLabel: String,
         cityText: String,
+        cityScale: Float,
+        iconScale: Float,
         secProgress: Float,
         condition: String,
         animT: Double,
@@ -655,9 +673,10 @@ object ShowcaseRenderer {
             canvas.drawRoundRect(RectF(318f, y, 334f, y + 3.6f), 1.2f, 1.2f, Paint(Paint.ANTI_ALIAS_FLAG).apply { color = if (on) col else Color.argb(24, 255, 255, 255) })
         }
         if (s.showIcons3d && weatherBmp != null) {
-            canvas.drawBitmap(weatherBmp, null, RectF(306f, 140f, 346f, 180f), bmpPaint)
+            val ws = (40f * iconScale).coerceIn(26f, 50f)
+            canvas.drawBitmap(weatherBmp, null, RectF(326f - ws * 0.5f, 160f - ws * 0.5f, 326f + ws * 0.5f, 160f + ws * 0.5f), bmpPaint)
         }
-        textPaint.textSize = 10.5f; textPaint.color = s.resolvedTextColor()
+        textPaint.textSize = (10.5f * cityScale).coerceIn(9f, 14f); textPaint.color = s.resolvedTextColor()
         canvas.drawText(cityText, 326f, 198f, textPaint)
     }
 
@@ -672,6 +691,8 @@ object ShowcaseRenderer {
         minLabel: String,
         maxLabel: String,
         cityText: String,
+        cityScale: Float,
+        iconScale: Float,
         condition: String,
         animT: Double,
         useNativeLauncherAnims: Boolean,
@@ -735,9 +756,10 @@ object ShowcaseRenderer {
         canvas.drawRoundRect(RectF(318f, 66f, 350f, 126f), 8f, 8f, Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.STROKE; strokeWidth = 1.5f; color = Color.argb(152, 253, 224, 71) })
 
         if (s.showIcons3d && weatherBmp != null) {
-            canvas.drawBitmap(weatherBmp, null, RectF(306f, 144f, 344f, 182f), bmpPaint)
+            val ws = (38f * iconScale).coerceIn(26f, 48f)
+            canvas.drawBitmap(weatherBmp, null, RectF(325f - ws * 0.5f, 163f - ws * 0.5f, 325f + ws * 0.5f, 163f + ws * 0.5f), bmpPaint)
         }
-        textPaint.textSize = 11f; textPaint.color = s.resolvedTextColor()
+        textPaint.textSize = (11f * cityScale).coerceIn(9f, 15f); textPaint.color = s.resolvedTextColor()
         canvas.drawText(cityText, 324f, 200f, textPaint)
     }
 
@@ -754,6 +776,8 @@ object ShowcaseRenderer {
         tempText: String,
         maxLabel: String,
         cityText: String,
+        cityScale: Float,
+        iconScale: Float,
         condition: String,
         animT: Double,
         useNativeLauncherAnims: Boolean,
@@ -764,13 +788,14 @@ object ShowcaseRenderer {
         drawGlassCard(canvas, RectF(4f, 6f, 364f, 210f), 22f, s.opacityPercent, s, condition, animT, useNativeLauncherAnims)
 
         if (s.showIcons3d) {
-            WidgetArtworkRenderer.drawThermometerIcon(canvas, 198f, 38f, 26f, 1f, curC, animT, s.animIcons3d)
+            WidgetArtworkRenderer.drawThermometerIcon(canvas, 198f, 38f, (26f * iconScale).coerceIn(18f, 34f), 1f, curC, animT, s.animIcons3d)
         }
         if (s.showIcons3d && weatherBmp != null) {
-            canvas.drawBitmap(weatherBmp, null, RectF(264f, 18f, 302f, 56f), bmpPaint)
+            val ws = (38f * iconScale).coerceIn(26f, 48f)
+            canvas.drawBitmap(weatherBmp, null, RectF(283f - ws * 0.5f, 37f - ws * 0.5f, 283f + ws * 0.5f, 37f + ws * 0.5f), bmpPaint)
         }
         textPaint.textAlign = Paint.Align.RIGHT
-        textPaint.textSize = 12f; textPaint.color = s.resolvedTextColor()
+        textPaint.textSize = (12f * cityScale).coerceIn(9.5f, 16f); textPaint.color = s.resolvedTextColor()
         canvas.drawText(cityText, 258f, 43f, textPaint)
         textPaint.textAlign = Paint.Align.CENTER
 

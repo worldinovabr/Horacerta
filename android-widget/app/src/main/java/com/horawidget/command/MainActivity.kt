@@ -220,6 +220,18 @@ class MainActivity : AppCompatActivity() {
                     prefEdit.putFloat(WidgetPrefs.KEY_CURRENT_TEMP_C, obj.optDouble("currentTempC", 24.0).toFloat())
                     changedCache = true
                 }
+                if (obj.has("tempText") && !obj.isNull("tempText")) {
+                    prefEdit.putString(WidgetPrefs.KEY_TEMP, obj.optString("tempText"))
+                    changedCache = true
+                }
+                if (obj.has("maxText") && !obj.isNull("maxText")) {
+                    prefEdit.putString(WidgetPrefs.KEY_MAX, obj.optString("maxText"))
+                    changedCache = true
+                }
+                if (obj.has("minText") && !obj.isNull("minText")) {
+                    prefEdit.putString(WidgetPrefs.KEY_MIN, obj.optString("minText"))
+                    changedCache = true
+                }
                 if (changedCache) prefEdit.apply()
 
                 thread {

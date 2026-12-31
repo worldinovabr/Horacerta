@@ -13,82 +13,52 @@
         android:contentDescription="@null"
         android:scaleType="fitCenter" />
 
-    <!-- Native launcher drifting volumetric clouds (used in cloud, sun & rain modes!) -->
+    <!-- Native launcher smooth 16-frame drifting volumetric clouds (tinted dynamically for sun/cloud/rain!) -->
     <ViewFlipper
         android:id="@+id/flip_clouds_fx"
         android:layout_width="220dp"
         android:layout_height="128dp"
         android:layout_gravity="center"
         android:autoStart="true"
-        android:flipInterval="480"
+        android:flipInterval="240"
         android:visibility="gone">
 
-        <ImageView
-            android:layout_width="match_parent"
-            android:layout_height="match_parent"
-            android:contentDescription="@null"
-            android:scaleType="fitCenter"
-            android:src="@drawable/cloud_frame_1" />
-
-        <ImageView
-            android:layout_width="match_parent"
-            android:layout_height="match_parent"
-            android:contentDescription="@null"
-            android:scaleType="fitCenter"
-            android:src="@drawable/cloud_frame_2" />
-
-        <ImageView
-            android:layout_width="match_parent"
-            android:layout_height="match_parent"
-            android:contentDescription="@null"
-            android:scaleType="fitCenter"
-            android:src="@drawable/cloud_frame_3" />
-
-        <ImageView
-            android:layout_width="match_parent"
-            android:layout_height="match_parent"
-            android:contentDescription="@null"
-            android:scaleType="fitCenter"
-            android:src="@drawable/cloud_frame_4" />
+        <ImageView android:id="@+id/cloud_img_01" android:layout_width="match_parent" android:layout_height="match_parent" android:contentDescription="@null" android:scaleType="fitCenter" android:src="@drawable/cloud_frame_01" />
+        <ImageView android:id="@+id/cloud_img_02" android:layout_width="match_parent" android:layout_height="match_parent" android:contentDescription="@null" android:scaleType="fitCenter" android:src="@drawable/cloud_frame_02" />
+        <ImageView android:id="@+id/cloud_img_03" android:layout_width="match_parent" android:layout_height="match_parent" android:contentDescription="@null" android:scaleType="fitCenter" android:src="@drawable/cloud_frame_03" />
+        <ImageView android:id="@+id/cloud_img_04" android:layout_width="match_parent" android:layout_height="match_parent" android:contentDescription="@null" android:scaleType="fitCenter" android:src="@drawable/cloud_frame_04" />
+        <ImageView android:id="@+id/cloud_img_05" android:layout_width="match_parent" android:layout_height="match_parent" android:contentDescription="@null" android:scaleType="fitCenter" android:src="@drawable/cloud_frame_05" />
+        <ImageView android:id="@+id/cloud_img_06" android:layout_width="match_parent" android:layout_height="match_parent" android:contentDescription="@null" android:scaleType="fitCenter" android:src="@drawable/cloud_frame_06" />
+        <ImageView android:id="@+id/cloud_img_07" android:layout_width="match_parent" android:layout_height="match_parent" android:contentDescription="@null" android:scaleType="fitCenter" android:src="@drawable/cloud_frame_07" />
+        <ImageView android:id="@+id/cloud_img_08" android:layout_width="match_parent" android:layout_height="match_parent" android:contentDescription="@null" android:scaleType="fitCenter" android:src="@drawable/cloud_frame_08" />
+        <ImageView android:id="@+id/cloud_img_09" android:layout_width="match_parent" android:layout_height="match_parent" android:contentDescription="@null" android:scaleType="fitCenter" android:src="@drawable/cloud_frame_09" />
+        <ImageView android:id="@+id/cloud_img_10" android:layout_width="match_parent" android:layout_height="match_parent" android:contentDescription="@null" android:scaleType="fitCenter" android:src="@drawable/cloud_frame_10" />
+        <ImageView android:id="@+id/cloud_img_11" android:layout_width="match_parent" android:layout_height="match_parent" android:contentDescription="@null" android:scaleType="fitCenter" android:src="@drawable/cloud_frame_11" />
+        <ImageView android:id="@+id/cloud_img_12" android:layout_width="match_parent" android:layout_height="match_parent" android:contentDescription="@null" android:scaleType="fitCenter" android:src="@drawable/cloud_frame_12" />
+        <ImageView android:id="@+id/cloud_img_13" android:layout_width="match_parent" android:layout_height="match_parent" android:contentDescription="@null" android:scaleType="fitCenter" android:src="@drawable/cloud_frame_13" />
+        <ImageView android:id="@+id/cloud_img_14" android:layout_width="match_parent" android:layout_height="match_parent" android:contentDescription="@null" android:scaleType="fitCenter" android:src="@drawable/cloud_frame_14" />
+        <ImageView android:id="@+id/cloud_img_15" android:layout_width="match_parent" android:layout_height="match_parent" android:contentDescription="@null" android:scaleType="fitCenter" android:src="@drawable/cloud_frame_15" />
+        <ImageView android:id="@+id/cloud_img_16" android:layout_width="match_parent" android:layout_height="match_parent" android:contentDescription="@null" android:scaleType="fitCenter" android:src="@drawable/cloud_frame_16" />
     </ViewFlipper>
 
-    <!-- Native launcher falling rain animation (no AlarmManager throttling!) -->
+    <!-- Native launcher smooth 8-frame dual-depth falling rain animation (no AlarmManager throttling!) -->
     <ViewFlipper
         android:id="@+id/flip_rain_fx"
         android:layout_width="156dp"
         android:layout_height="156dp"
         android:layout_gravity="center"
         android:autoStart="true"
-        android:flipInterval="180"
+        android:flipInterval="115"
         android:visibility="gone">
 
-        <ImageView
-            android:layout_width="match_parent"
-            android:layout_height="match_parent"
-            android:contentDescription="@null"
-            android:scaleType="fitCenter"
-            android:src="@drawable/rain_frame_1" />
-
-        <ImageView
-            android:layout_width="match_parent"
-            android:layout_height="match_parent"
-            android:contentDescription="@null"
-            android:scaleType="fitCenter"
-            android:src="@drawable/rain_frame_2" />
-
-        <ImageView
-            android:layout_width="match_parent"
-            android:layout_height="match_parent"
-            android:contentDescription="@null"
-            android:scaleType="fitCenter"
-            android:src="@drawable/rain_frame_3" />
-
-        <ImageView
-            android:layout_width="match_parent"
-            android:layout_height="match_parent"
-            android:contentDescription="@null"
-            android:scaleType="fitCenter"
-            android:src="@drawable/rain_frame_4" />
+        <ImageView android:layout_width="match_parent" android:layout_height="match_parent" android:contentDescription="@null" android:scaleType="fitCenter" android:src="@drawable/rain_frame_1" />
+        <ImageView android:layout_width="match_parent" android:layout_height="match_parent" android:contentDescription="@null" android:scaleType="fitCenter" android:src="@drawable/rain_frame_2" />
+        <ImageView android:layout_width="match_parent" android:layout_height="match_parent" android:contentDescription="@null" android:scaleType="fitCenter" android:src="@drawable/rain_frame_3" />
+        <ImageView android:layout_width="match_parent" android:layout_height="match_parent" android:contentDescription="@null" android:scaleType="fitCenter" android:src="@drawable/rain_frame_4" />
+        <ImageView android:layout_width="match_parent" android:layout_height="match_parent" android:contentDescription="@null" android:scaleType="fitCenter" android:src="@drawable/rain_frame_5" />
+        <ImageView android:layout_width="match_parent" android:layout_height="match_parent" android:contentDescription="@null" android:scaleType="fitCenter" android:src="@drawable/rain_frame_6" />
+        <ImageView android:layout_width="match_parent" android:layout_height="match_parent" android:contentDescription="@null" android:scaleType="fitCenter" android:src="@drawable/rain_frame_7" />
+        <ImageView android:layout_width="match_parent" android:layout_height="match_parent" android:contentDescription="@null" android:scaleType="fitCenter" android:src="@drawable/rain_frame_8" />
     </ViewFlipper>
 
     <!-- Native 60fps rotating golden sun rays inside center circle -->
