@@ -48,11 +48,12 @@ function resolveWeatherCondition(
   return 'cloud';
 }
 
-const RAIN_DROPS = Array.from({ length: 16 }, (_, i) => ({
-  left: 6 + ((i * 19) % 88),
-  delay: (i * 0.21) % 1.4,
-  dur: 0.95 + (i % 4) * 0.18,
-  h: 11 + (i % 3) * 5,
+// 12 lightweight GPU-composited raindrops (smooth 60fps on Android WebView)
+const RAIN_DROPS = Array.from({ length: 12 }, (_, i) => ({
+  left: 8 + ((i * 21) % 84),
+  delay: (i * 0.24) % 1.4,
+  dur: 1.0 + (i % 3) * 0.22,
+  h: 12 + (i % 3) * 4,
 }));
 
 export const TripleCircleWidget: React.FC<TripleCircleWidgetProps> = ({
@@ -73,29 +74,49 @@ export const TripleCircleWidget: React.FC<TripleCircleWidgetProps> = ({
     ? rawHours.toString()
     : (rawHours % 12 || 12).toString();
   const minutes = now.getMinutes().toString().padStart(2, '0');
-  const seconds = now.getSeconds().toString().padStart(2, '0');
-  const colonVisible = !config.blinkColon || now.getMilliseconds() < 500;
+  const secondsNum = now.getSeconds();
+  const seconds = secondsNum.toString().padStart(2, '0');
+  const colonVisible = !config.blinkColon || secondsNum % 2 === 0;
 
   const weekdayShort = WEEKDAYS_SHORT_PT[now.getDay()];
   const dayNum = now.getDate().toString();
   const monthShort = MONTHS_SHORT_PT[now.getMonth()];
 
   const dayMinutes = now.getHours() * 60 + now.getMinutes();
-  const smoothMinuteProgress = (now.getSeconds() + now.getMilliseconds() / 1000) / 60;
+  const minuteProgress = secondsNum / 60;
   const progress =
     config.ringMetric === 'seconds'
-      ? smoothMinuteProgress
+      ? minuteProgress
       : config.ringMetric === 'day'
         ? dayMinutes / 1440
         : Math.max(0, Math.min(100, batteryLevel)) / 100;
 
   const sizeMultiplier =
-    config.widgetSize === 'small' ? 0.8 : config.widgetSize === 'large' ? 1.07 : 0.94;
-  const finalScale = scale * sizeMultiplier;
+    config.widgetSize === 'small' ? 0.8 : config.widgetSize === 'large' ? 1.06 : 0.94;
   const iconFactor = Math.max(0.6, Math.min(1.6, config.iconScale / 100));
 
+  // Side circles grow smoothly along with the 3D icon size so icons always have comfortable room!
+  const sideGrow =
+    iconFactor > 1 ? 1 + (iconFactor - 1) * 0.5 : 1 - (1 - iconFactor) * 0.14;
+  const sideSize = Math.round(142 * sideGrow);
+  const sideCenterOffset = 88 + (sideSize - 142) * 0.36;
   const baseW = 330;
   const baseH = 204;
+  const centerX = baseW / 2;
+  const leftCircleX = centerX - sideCenterOffset - sideSize / 2;
+  const rightCircleX = centerX + sideCenterOffset - sideSize / 2;
+
+  // Slightly auto-fit scale so large side circles don't overflow the preview frame
+  const requiredWidth = (sideCenterOffset + sideSize / 2) * 2 + 12;
+  const fitFactor = requiredWidth > baseW ? baseW / requiredWidth : 1;
+  const finalScale = scale * sizeMultiplier * fitFactor;
+
+  // Dynamic punch-out mask centered exactly on the center clock circle (cx=165, cy=102, r=98)
+  const leftMaskCx = centerX - leftCircleX;
+  const rightMaskCx = centerX - rightCircleX;
+  const halfSide = sideSize / 2;
+  const leftPunchMask = `radial-gradient(circle 98px at ${leftMaskCx}px ${halfSide}px, transparent 97.5px, black 98.5px)`;
+  const rightPunchMask = `radial-gradient(circle 98px at ${rightMaskCx}px ${halfSide}px, transparent 97.5px, black 98.5px)`;
 
   const r = 90;
   const circumference = 2 * Math.PI * r;
@@ -107,6 +128,8 @@ export const TripleCircleWidget: React.FC<TripleCircleWidgetProps> = ({
     isMinuteMode ? 0 : circumference * 0.02,
     trackLength * progress
   );
+  const dotAngleDeg = progress * 360;
+  const isWrapping = isMinuteMode && secondsNum === 0;
 
   const isTransparent = config.bgOpacity <= 35;
   const isFullyClear = config.bgOpacity <= 4;
@@ -117,7 +140,6 @@ export const TripleCircleWidget: React.FC<TripleCircleWidgetProps> = ({
     strokePx > 0.1
       ? `${strokePx}px solid ${hexToRgba(config.bezelColor, isTransparent ? 0.36 : 1)}`
       : 'none';
-  const centerBezelStroke = bezelStroke;
 
   const innerRim = isLightDial
     ? 'rgba(0, 0, 0, 0.12)'
@@ -156,11 +178,12 @@ export const TripleCircleWidget: React.FC<TripleCircleWidgetProps> = ({
         config.bgOpacity
       )} 100%)`;
 
+  // Lighter blur keeps translucent glass crisp while eliminating Android WebView frame drops
   const glassBlur =
-    !isFullyClear && config.bgOpacity < 95 ? 'blur(16px)' : undefined;
+    !isFullyClear && config.bgOpacity < 95 ? 'blur(8px)' : undefined;
 
   const textShadowStyle = isTransparent
-    ? '0 1px 10px rgba(0, 0, 0, 0.65)'
+    ? '0 1px 8px rgba(0, 0, 0, 0.65)'
     : undefined;
 
   const fontClass = getFontClass(config.fontId);
@@ -171,9 +194,6 @@ export const TripleCircleWidget: React.FC<TripleCircleWidgetProps> = ({
   const cityLabel = weather?.cityName || config.city.name;
   const clampedBatt = Math.max(0, Math.min(100, batteryLevel));
 
-  const isWrapping =
-    isMinuteMode && now.getSeconds() === 0 && now.getMilliseconds() < 250;
-
   const condition = resolveWeatherCondition(
     config.weatherEffectMode,
     weather?.weatherCode ?? 2
@@ -182,19 +202,16 @@ export const TripleCircleWidget: React.FC<TripleCircleWidgetProps> = ({
   const needsCharge = clampedBatt <= 20;
   const showCharge3d = batteryCharging || needsCharge || config.previewChargingAnim;
   const chargeColor = batteryCharging || config.previewChargingAnim ? '#34D399' : '#FB7185';
-
-  // Exact radial mask to punch out center circle (center at x=165, y=102, r=98)
-  // Left circle is at left=6, width=142 -> center circle relative center is (159, 71)
-  // Right circle is at right=6 (left=182), width=142 -> center circle relative center is (-17, 71)
-  const leftPunchMask = 'radial-gradient(circle 98px at 159px 71px, transparent 97.5px, black 98.5px)';
-  const rightPunchMask = 'radial-gradient(circle 98px at -17px 71px, transparent 97.5px, black 98.5px)';
+  const battIconSize = Math.round(30 * iconFactor);
+  const tempIconSize = Math.round(24 * iconFactor);
+  const weatherIconSize = Math.round(28 * iconFactor);
 
   return (
     <div
       className="relative flex items-center justify-center select-none"
       style={{
-        width: `${Math.round(baseW * finalScale)}px`,
-        height: `${Math.round(baseH * finalScale)}px`,
+        width: `${Math.round(baseW * scale * sizeMultiplier)}px`,
+        height: `${Math.round(baseH * scale * sizeMultiplier)}px`,
       }}
     >
       <div
@@ -202,20 +219,21 @@ export const TripleCircleWidget: React.FC<TripleCircleWidgetProps> = ({
         style={{
           width: `${baseW}px`,
           height: `${baseH}px`,
-          transform: `scale(${finalScale})`,
+          transform: `translateZ(0) scale(${finalScale})`,
         }}
       >
-        {/* LEFT CIRCLE (masked so border NEVER crosses inside transparent center circle!) */}
+        {/* LEFT CIRCLE: grows proportionally with iconScale & cleanly punched out */}
         <div
-          className={`absolute top-1/2 left-[6px] -translate-y-1/2 z-10 h-[142px] w-[142px] overflow-hidden rounded-full transition-all duration-300 ease-out ${
-            config.showSideCircles
-              ? 'opacity-100 translate-x-0 scale-100'
-              : 'opacity-0 translate-x-14 scale-75 pointer-events-none'
+          className={`absolute top-1/2 -translate-y-1/2 z-10 overflow-hidden rounded-full transition-opacity duration-300 ease-out ${
+            config.showSideCircles ? 'opacity-100' : 'opacity-0 pointer-events-none'
           }`}
           style={{
+            left: `${leftCircleX}px`,
+            width: `${sideSize}px`,
+            height: `${sideSize}px`,
             background: dialGradient,
             border: bezelStroke,
-            boxShadow: isFullyClear ? 'none' : '0 10px 26px rgba(0, 0, 0, 0.3)',
+            boxShadow: isFullyClear ? 'none' : '0 8px 20px rgba(0, 0, 0, 0.28)',
             color: config.textColor,
             backdropFilter: glassBlur,
             WebkitBackdropFilter: glassBlur,
@@ -231,14 +249,13 @@ export const TripleCircleWidget: React.FC<TripleCircleWidgetProps> = ({
             />
           )}
 
-          <div className="relative z-10 flex h-full flex-col justify-between pt-[18px]">
-            <div className="flex flex-col items-start pl-[18px] gap-1 text-[13.5px] leading-none tabular-nums">
+          <div className="relative z-10 flex h-full flex-col justify-between pt-[16px]">
+            <div
+              className="flex flex-col items-start gap-1 text-[13.5px] leading-none tabular-nums"
+              style={{ paddingLeft: `${Math.round(16 * sideGrow)}px` }}
+            >
               {config.showIcons3d && (
-                <Icon3D
-                  name="temperature"
-                  size={Math.round(24 * iconFactor)}
-                  animate
-                />
+                <Icon3D name="temperature" size={tempIconSize} animate />
               )}
               <div className="mt-0.5 flex items-center gap-1.5 font-light">
                 <span className="w-[24px] text-right">{maxText}</span>
@@ -270,7 +287,7 @@ export const TripleCircleWidget: React.FC<TripleCircleWidgetProps> = ({
               onClick={onOpenLocation}
               aria-label="Trocar cidade do clima"
               title="Trocar cidade"
-              className={`flex h-[34px] w-full items-center justify-center pr-[14px] pb-1 transition-colors ${
+              className={`flex h-[32px] w-full items-center justify-center pr-[12px] pb-1 transition-colors ${
                 interactive ? 'hover:bg-black/15 cursor-pointer' : 'cursor-default'
               }`}
               style={{ backgroundColor: sideFooterBg }}
@@ -284,17 +301,18 @@ export const TripleCircleWidget: React.FC<TripleCircleWidgetProps> = ({
           </div>
         </div>
 
-        {/* RIGHT CIRCLE (masked cleanly + 3D charging / low-battery animation!) */}
+        {/* RIGHT CIRCLE: grows proportionally with iconScale & 3D charging animation */}
         <div
-          className={`absolute top-1/2 right-[6px] -translate-y-1/2 z-10 h-[142px] w-[142px] overflow-hidden rounded-full transition-all duration-300 ease-out ${
-            config.showSideCircles
-              ? 'opacity-100 translate-x-0 scale-100'
-              : 'opacity-0 -translate-x-14 scale-75 pointer-events-none'
+          className={`absolute top-1/2 -translate-y-1/2 z-10 overflow-hidden rounded-full transition-opacity duration-300 ease-out ${
+            config.showSideCircles ? 'opacity-100' : 'opacity-0 pointer-events-none'
           }`}
           style={{
+            left: `${rightCircleX}px`,
+            width: `${sideSize}px`,
+            height: `${sideSize}px`,
             background: dialGradient,
             border: bezelStroke,
-            boxShadow: isFullyClear ? 'none' : '0 10px 26px rgba(0, 0, 0, 0.3)',
+            boxShadow: isFullyClear ? 'none' : '0 8px 20px rgba(0, 0, 0, 0.28)',
             color: config.textColor,
             backdropFilter: glassBlur,
             WebkitBackdropFilter: glassBlur,
@@ -310,19 +328,29 @@ export const TripleCircleWidget: React.FC<TripleCircleWidgetProps> = ({
             />
           )}
 
-          <div className="relative z-10 flex h-full flex-col justify-between pt-[22px]">
-            <div className="flex flex-col items-end pr-[16px] gap-1.5">
+          <div className="relative z-10 flex h-full flex-col justify-between pt-[18px]">
+            <div
+              className="flex flex-col items-end gap-1.5"
+              style={{ paddingRight: `${Math.round(16 * sideGrow)}px` }}
+            >
               <div className="relative flex flex-col items-center gap-1">
                 {showCharge3d && (
                   <>
-                    {/* Glowing aura + rotating 3D energy ring around battery icon */}
                     <span
-                      className="pointer-events-none absolute -top-2 h-[48px] w-[48px] rounded-full blur-md opacity-45"
-                      style={{ backgroundColor: chargeColor }}
+                      className="pointer-events-none absolute left-1/2 top-1/2 -translate-x-1/2 -translate-y-[62%] rounded-full opacity-35"
+                      style={{
+                        width: `${Math.round(battIconSize * 1.7)}px`,
+                        height: `${Math.round(battIconSize * 1.7)}px`,
+                        background: `radial-gradient(circle, ${chargeColor} 0%, transparent 72%)`,
+                      }}
                     />
                     <span
-                      className="anim-charge-orbit pointer-events-none absolute -top-[7px] h-[46px] w-[46px] rounded-full border-2 border-transparent"
+                      className="anim-charge-orbit pointer-events-none absolute left-1/2 top-0 rounded-full border-2 border-transparent"
                       style={{
+                        width: `${Math.round(battIconSize + 14)}px`,
+                        height: `${Math.round(battIconSize + 14)}px`,
+                        marginLeft: `-${Math.round((battIconSize + 14) / 2)}px`,
+                        marginTop: '-7px',
                         borderTopColor: chargeColor,
                         borderBottomColor: hexToRgba(chargeColor, 40),
                       }}
@@ -333,9 +361,9 @@ export const TripleCircleWidget: React.FC<TripleCircleWidgetProps> = ({
                         className="anim-spark-rise pointer-events-none absolute h-1.5 w-1.5 rounded-full"
                         style={{
                           backgroundColor: chargeColor,
-                          left: `${8 + idx * 11}px`,
-                          top: '16px',
-                          animationDelay: `${idx * 0.45}s`,
+                          left: `${Math.round(battIconSize * (0.2 + idx * 0.3))}px`,
+                          top: '14px',
+                          animationDelay: `${idx * 0.5}s`,
                         }}
                       />
                     ))}
@@ -346,7 +374,7 @@ export const TripleCircleWidget: React.FC<TripleCircleWidgetProps> = ({
                   <div className={showCharge3d ? 'anim-charge-battery-3d relative z-10' : 'relative z-10'}>
                     <Icon3D
                       name="battery"
-                      size={Math.round(31 * iconFactor)}
+                      size={battIconSize}
                       animate={!showCharge3d}
                     />
                   </div>
@@ -358,7 +386,6 @@ export const TripleCircleWidget: React.FC<TripleCircleWidgetProps> = ({
                       ? chargeColor
                       : undefined,
                   }}
-                  title={batteryCharging ? 'Carregando' : 'Nível da bateria'}
                 >
                   {clampedBatt}%{batteryCharging ? ' ⚡' : ''}
                 </span>
@@ -371,7 +398,7 @@ export const TripleCircleWidget: React.FC<TripleCircleWidgetProps> = ({
               onClick={onCyclePalette}
               aria-label="Trocar cor do mostrador"
               title="Trocar cor do mostrador"
-              className={`flex h-[34px] w-full items-center justify-center pl-[14px] pb-1 transition-colors ${
+              className={`flex h-[32px] w-full items-center justify-center pl-[12px] pb-1 transition-colors ${
                 interactive ? 'hover:bg-black/15 cursor-pointer' : 'cursor-default'
               }`}
               style={{ backgroundColor: sideFooterBg }}
@@ -386,26 +413,26 @@ export const TripleCircleWidget: React.FC<TripleCircleWidgetProps> = ({
           className="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 z-20 h-[196px] w-[196px] overflow-hidden rounded-full"
           style={{
             background: dialGradient,
-            border: centerBezelStroke,
-            boxShadow: isFullyClear ? 'none' : '0 14px 36px rgba(0, 0, 0, 0.36)',
+            border: bezelStroke,
+            boxShadow: isFullyClear ? 'none' : '0 12px 28px rgba(0, 0, 0, 0.34)',
             color: config.textColor,
             backdropFilter: glassBlur,
             WebkitBackdropFilter: glassBlur,
             textShadow: textShadowStyle,
           }}
         >
-          {/* Weather atmospheric effects (clipped strictly inside center circle) */}
+          {/* Weather atmospheric effects (pure GPU transforms) */}
           {config.showWeather && condition === 'sun' && (
             <div className="pointer-events-none absolute inset-0 overflow-hidden rounded-full">
               <div
-                className="anim-sun-glow absolute -top-6 left-1/2 -translate-x-1/2 h-[145px] w-[145px] rounded-full"
+                className="anim-sun-glow absolute -top-6 left-1/2 h-[145px] w-[145px] rounded-full"
                 style={{
                   background:
-                    'radial-gradient(circle, rgba(255,224,130,0.48) 0%, rgba(255,178,48,0.2) 48%, rgba(255,167,38,0) 74%)',
+                    'radial-gradient(circle, rgba(255,224,130,0.48) 0%, rgba(255,178,48,0.18) 48%, rgba(255,167,38,0) 74%)',
                 }}
               />
               <svg
-                className="anim-sun-rays absolute -top-[28px] left-1/2 -ml-[62px] h-[124px] w-[124px] opacity-40"
+                className="anim-sun-rays absolute -top-[28px] left-1/2 -ml-[62px] h-[124px] w-[124px] opacity-38"
                 viewBox="0 0 120 120"
                 aria-hidden="true"
               >
@@ -431,7 +458,7 @@ export const TripleCircleWidget: React.FC<TripleCircleWidgetProps> = ({
               className="pointer-events-none absolute inset-0 overflow-hidden rounded-full"
               style={{
                 background:
-                  'linear-gradient(180deg, rgba(56,189,248,0.22) 0%, rgba(15,23,42,0) 58%)',
+                  'linear-gradient(180deg, rgba(56,189,248,0.2) 0%, rgba(15,23,42,0) 58%)',
               }}
             >
               {RAIN_DROPS.map((drop, idx) => (
@@ -449,7 +476,7 @@ export const TripleCircleWidget: React.FC<TripleCircleWidgetProps> = ({
             </div>
           )}
 
-          {/* SVG Animated Border Progress Ring (Minute / Battery / Day) */}
+          {/* Smooth 60fps SVG Progress Ring (no expensive per-frame drop-shadow filter!) */}
           <svg
             className="pointer-events-none absolute inset-0 h-full w-full"
             viewBox="0 0 196 196"
@@ -472,29 +499,48 @@ export const TripleCircleWidget: React.FC<TripleCircleWidgetProps> = ({
               r={r}
               fill="none"
               stroke={config.accentColor}
+              strokeWidth="7"
+              strokeOpacity="0.22"
+              strokeDasharray={`${arcLength} ${circumference}`}
+              strokeLinecap="round"
+              transform={`rotate(${startRotate} 98 98)`}
+              style={{
+                transition: isWrapping
+                  ? 'none'
+                  : isMinuteMode
+                    ? 'stroke-dasharray 1000ms linear'
+                    : 'stroke-dasharray 500ms cubic-bezier(0.16, 1, 0.3, 1)',
+              }}
+            />
+            <circle
+              cx="98"
+              cy="98"
+              r={r}
+              fill="none"
+              stroke={config.accentColor}
               strokeWidth="3.6"
               strokeDasharray={`${arcLength} ${circumference}`}
               strokeLinecap="round"
               transform={`rotate(${startRotate} 98 98)`}
               style={{
-                filter: `drop-shadow(0 0 5px ${hexToRgba(config.accentColor, 0.55)})`,
                 transition: isWrapping
                   ? 'none'
                   : isMinuteMode
-                    ? 'stroke-dasharray 110ms linear'
+                    ? 'stroke-dasharray 1000ms linear'
                     : 'stroke-dasharray 500ms cubic-bezier(0.16, 1, 0.3, 1)',
               }}
             />
             {isMinuteMode && (
-              <circle
-                cx={98 + r * Math.cos(((progress * 360 - 90) * Math.PI) / 180)}
-                cy={98 + r * Math.sin(((progress * 360 - 90) * Math.PI) / 180)}
-                r="4.2"
-                fill={config.accentColor}
+              <g
                 style={{
-                  filter: `drop-shadow(0 0 6px ${config.accentColor})`,
+                  transform: `rotate(${dotAngleDeg}deg)`,
+                  transformOrigin: '98px 98px',
+                  transition: isWrapping ? 'none' : 'transform 1000ms linear',
                 }}
-              />
+              >
+                <circle cx="98" cy={98 - r} r="7.5" fill={config.accentColor} fillOpacity="0.32" />
+                <circle cx="98" cy={98 - r} r="4.2" fill={config.accentColor} />
+              </g>
             )}
           </svg>
 
@@ -511,11 +557,7 @@ export const TripleCircleWidget: React.FC<TripleCircleWidgetProps> = ({
                 }`}
               >
                 {config.showIcons3d && (
-                  <Icon3D
-                    name="weather"
-                    size={Math.round(30 * iconFactor)}
-                    animate
-                  />
+                  <Icon3D name="weather" size={weatherIconSize} animate />
                 )}
                 <span className="max-w-[138px] truncate text-[11px] font-normal tracking-tight opacity-90">
                   {cityLabel} | {tempText}

@@ -109,9 +109,9 @@ class ClockWidgetProvider : AppWidgetProvider() {
             val min = prefs.getString(WidgetPrefs.KEY_MIN, "--°") ?: "--°"
             val weatherCode = prefs.getInt(WidgetPrefs.KEY_WEATHER_CODE, 2)
 
-            // Crisp 540x318 bitmap (~680KB) keeps IPC lightweight while staying razor sharp on 4x2 widgets
-            val bmpW = 540
-            val bmpH = 318
+            // Crisp lightweight 480x282 bitmap (~540KB) keeps IPC fast and smooth on 4x2 widgets
+            val bmpW = 480
+            val bmpH = 282
             val canvasBmp = Bitmap.createBitmap(bmpW, bmpH, Bitmap.Config.ARGB_8888)
             val canvas = Canvas(canvasBmp)
 
@@ -198,7 +198,7 @@ class ClockWidgetProvider : AppWidgetProvider() {
                 condition == "rain" ||
                 condition == "sun"
 
-            val delayMs = if (animateFast) 4500L else 15 * 60 * 1000L
+            val delayMs = if (animateFast) 3500L else 15 * 60 * 1000L
             alarmManager.set(AlarmManager.RTC, System.currentTimeMillis() + delayMs, pending)
         }
 

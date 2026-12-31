@@ -8,6 +8,7 @@ import android.content.Intent
 import android.graphics.Color
 import android.os.Build
 import android.os.Bundle
+import android.view.View
 import android.webkit.JavascriptInterface
 import android.webkit.WebResourceRequest
 import android.webkit.WebResourceResponse
@@ -32,6 +33,7 @@ class MainActivity : AppCompatActivity() {
 
         webView = findViewById(R.id.studio_webview)
         webView.setBackgroundColor(Color.parseColor("#0D1015"))
+        webView.setLayerType(View.LAYER_TYPE_HARDWARE, null)
 
         val assetLoader = WebViewAssetLoader.Builder()
             .addPathHandler("/assets/", WebViewAssetLoader.AssetsPathHandler(this))

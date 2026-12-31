@@ -111,7 +111,7 @@ export default function App() {
     if (!inNativeApk) return;
     const timer = window.setTimeout(() => {
       syncNativeSettings(config, weather);
-    }, 90);
+    }, 180);
     return () => window.clearTimeout(timer);
   }, [inNativeApk, config, weather]);
 

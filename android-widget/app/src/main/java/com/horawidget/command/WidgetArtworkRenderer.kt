@@ -85,17 +85,29 @@ object WidgetArtworkRenderer {
         timeSecProgress: Float? = null,
         animTimeSeconds: Double = System.currentTimeMillis() / 1000.0
     ) {
-        val baseScale = min(width / 356f, height / 210f)
+        val iconScale = (settings.iconScalePercent.coerceIn(60, 160) / 100f)
+        // Side circles expand smoothly along with 3D icon size so icons always have comfortable room!
+        val sideGrow = if (iconScale > 1f) {
+            1f + (iconScale - 1f) * 0.50f
+        } else {
+            1f - (1f - iconScale) * 0.14f
+        }
+        val rawCenterR = 92f
+        val rawSideR = 64f * sideGrow
+        val rawSideOffset = 94f + (rawSideR - 64f) * 0.72f
+        val requiredHalfW = rawSideOffset + rawSideR + 6f
+        val requiredHalfH = maxOf(rawCenterR, rawSideR) + 10f
+
+        val baseScale = min(width / (requiredHalfW * 2f), height / (requiredHalfH * 2f))
         val sizeFactor = settings.sizeScale()
         val scale = baseScale * sizeFactor
-        val iconScale = (settings.iconScalePercent.coerceIn(60, 160) / 100f)
 
         val cx = width / 2f
         val cy = height / 2f
 
-        val centerR = 92f * scale
-        val sideR = 64f * scale
-        val sideOffset = 94f * scale
+        val centerR = rawCenterR * scale
+        val sideR = rawSideR * scale
+        val sideOffset = rawSideOffset * scale
         val lx = cx - sideOffset
         val rx = cx + sideOffset
 
