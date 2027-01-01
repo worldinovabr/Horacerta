@@ -81,12 +81,21 @@ export function useWeather(city: SavedCity) {
     setLoading(true);
     setError(null);
     try {
-      const url = `https://api.open-meteo.com/v1/forecast?latitude=${city.latitude}&longitude=${city.longitude}&current=temperature_2m,weather_code,is_day&daily=temperature_2m_max,temperature_2m_min&timezone=auto&forecast_days=1`;
+      const url = `https://api.open-meteo.com/v1/forecast?latitude=${city.latitude}&longitude=${city.longitude}&current=temperature_2m,weather_code,is_day,wind_speed_10m&daily=temperature_2m_max,temperature_2m_min,precipitation_probability_max&timezone=auto&forecast_days=1`;
       const res = await fetch(url);
       if (!res.ok) throw new Error('Clima indisponível');
       const data = (await res.json()) as {
-        current: { temperature_2m: number; weather_code: number; is_day: number };
-        daily: { temperature_2m_max: number[]; temperature_2m_min: number[] };
+        current: {
+          temperature_2m: number;
+          weather_code: number;
+          is_day: number;
+          wind_speed_10m?: number;
+        };
+        daily: {
+          temperature_2m_max: number[];
+          temperature_2m_min: number[];
+          precipitation_probability_max?: number[];
+        };
       };
       const next: WeatherData = {
         cityName: city.name,
@@ -95,6 +104,16 @@ export function useWeather(city: SavedCity) {
         minTemp: data.daily.temperature_2m_min[0] ?? data.current.temperature_2m,
         weatherCode: data.current.weather_code,
         isDay: data.current.is_day === 1,
+        windSpeedKmh:
+          typeof data.current.wind_speed_10m === 'number' &&
+          Number.isFinite(data.current.wind_speed_10m)
+            ? data.current.wind_speed_10m
+            : undefined,
+        rainProbability:
+          typeof data.daily.precipitation_probability_max?.[0] === 'number' &&
+          Number.isFinite(data.daily.precipitation_probability_max[0])
+            ? data.daily.precipitation_probability_max[0]
+            : undefined,
         updatedAt: Date.now(),
       };
       setWeather(next);

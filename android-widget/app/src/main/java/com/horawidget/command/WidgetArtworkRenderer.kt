@@ -235,7 +235,9 @@ object WidgetArtworkRenderer {
         drawSecondDot: Boolean = true,
         useNativeLauncherAnims: Boolean = false,
         drawProgressArc: Boolean = true,
-        currentTempC: Float = 24f
+        currentTempC: Float = 24f,
+        windSpeedKmh: Float = -1f,
+        rainProbPct: Int = -1
     ) {
         if (ShowcaseRenderer.isShowcaseMode(settings.styleMode)) {
             ShowcaseRenderer.render(
@@ -254,7 +256,9 @@ object WidgetArtworkRenderer {
                 weatherCode = weatherCode,
                 animTimeSeconds = animTimeSeconds,
                 useNativeLauncherAnims = useNativeLauncherAnims,
-                weatherBmp = if (settings.showIcons3d) getWeatherIcon(context) else null
+                weatherBmp = if (settings.showIcons3d) getWeatherIcon(context) else null,
+                windSpeedKmh = windSpeedKmh,
+                rainProbPct = rainProbPct
             )
             return
         }

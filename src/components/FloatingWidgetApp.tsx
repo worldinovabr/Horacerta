@@ -19,6 +19,8 @@ interface NativeWeatherCache {
   currentTempC?: number;
   maxC?: number;
   minC?: number;
+  windSpeedKmh?: number;
+  rainProbability?: number;
 }
 
 declare global {
@@ -87,6 +89,8 @@ export function FloatingWidgetApp() {
           minTemp: nativeWeatherFallback.minC ?? nativeWeatherFallback.currentTempC,
           weatherCode: nativeWeatherFallback.weatherCode ?? 2,
           isDay: true,
+          windSpeedKmh: nativeWeatherFallback.windSpeedKmh,
+          rainProbability: nativeWeatherFallback.rainProbability,
           updatedAt: Date.now(),
         }
       : null);
@@ -120,12 +124,22 @@ export function FloatingWidgetApp() {
         typeof parsed.weatherCode === 'number' && Number.isFinite(parsed.weatherCode)
           ? parsed.weatherCode
           : undefined;
-      if (curC !== undefined || code !== undefined) {
+      const wind =
+        typeof parsed.windSpeedKmh === 'number' && Number.isFinite(parsed.windSpeedKmh)
+          ? parsed.windSpeedKmh
+          : undefined;
+      const rain =
+        typeof parsed.rainProbability === 'number' && Number.isFinite(parsed.rainProbability)
+          ? parsed.rainProbability
+          : undefined;
+      if (curC !== undefined || code !== undefined || wind !== undefined || rain !== undefined) {
         setNativeWeatherFallback((prev) => ({
           weatherCode: code ?? prev?.weatherCode,
           currentTempC: curC ?? prev?.currentTempC,
           maxC: maxC ?? prev?.maxC,
           minC: minC ?? prev?.minC,
+          windSpeedKmh: wind ?? prev?.windSpeedKmh,
+          rainProbability: rain ?? prev?.rainProbability,
         }));
       }
     } catch {

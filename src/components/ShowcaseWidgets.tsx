@@ -10,6 +10,7 @@ import {
 import { Icon3D } from './Icon3D';
 import { WeatherFxLayer, resolveWeatherCondition } from './WeatherFxLayer';
 import { hexToRgba } from '../utils/color';
+import { getMoonPhase } from '../utils/moonPhase';
 
 export interface ShowcaseWidgetProps {
   config: WidgetConfig;
@@ -91,6 +92,198 @@ function smoothPath(pts: { x: number; y: number }[]): string {
   return d;
 }
 
+function radarTickColor(deg: number): string {
+  // 0 deg = top (emerald), 90 deg = right (amber/yellow), 180 deg = bottom (emerald), 270 deg = left (cyan)
+  const sinA = Math.sin((deg * Math.PI) / 180);
+  if (sinA >= 0) {
+    const k = sinA;
+    return `rgb(${Math.round(lerp(74, 250, k))}, ${Math.round(lerp(222, 204, k))}, ${Math.round(lerp(158, 72, k))})`;
+  }
+  const k = -sinA;
+  return `rgb(${Math.round(lerp(74, 56, k))}, ${Math.round(lerp(222, 198, k))}, ${Math.round(lerp(158, 248, k))})`;
+}
+
+function buildMoonLitPath(cx: number, cy: number, r: number, phase: number): string {
+  if (phase < 0.015 || phase > 0.985) return '';
+  if (phase > 0.485 && phase < 0.515) {
+    return `M ${cx} ${cy - r} A ${r} ${r} 0 1 1 ${cx} ${cy + r} A ${r} ${r} 0 1 1 ${cx} ${cy - r} Z`;
+  }
+  const cosP = Math.cos(phase * Math.PI * 2);
+  const rx = Math.max(0.01, Math.abs(cosP) * r);
+  const waxing = phase < 0.5;
+  if (waxing) {
+    // Right semicircle lit; terminator sweeps right->left as cosP goes 1 -> -1
+    const innerSweep = cosP >= 0 ? 0 : 1;
+    return `M ${cx} ${cy - r} A ${r} ${r} 0 0 1 ${cx} ${cy + r} A ${rx.toFixed(2)} ${r} 0 0 ${innerSweep} ${cx} ${cy - r} Z`;
+  }
+  // Waning: left semicircle lit; terminator sweeps left->right as cosP goes -1 -> 1
+  const innerSweep = cosP >= 0 ? 1 : 0;
+  return `M ${cx} ${cy - r} A ${r} ${r} 0 0 0 ${cx} ${cy + r} A ${rx.toFixed(2)} ${r} 0 0 ${innerSweep} ${cx} ${cy - r} Z`;
+}
+
+function renderMoonSphere(phase: number, size: number, uid: string, animate = false) {
+  const r = 10;
+  const litD = buildMoonLitPath(12, 12, r, phase);
+  const litGradId = `moon-lit-${uid}`;
+  const darkGradId = `moon-dark-${uid}`;
+  const clipId = `moon-clip-${uid}`;
+  return (
+    <svg
+      width={size}
+      height={size}
+      viewBox="0 0 24 24"
+      className={`shrink-0 overflow-visible ${animate ? 'anim-moon-glow' : ''}`}
+    >
+      <defs>
+        <radialGradient id={darkGradId} cx="35%" cy="30%" r="75%">
+          <stop offset="0%" stopColor="#334155" />
+          <stop offset="70%" stopColor="#1E293B" />
+          <stop offset="100%" stopColor="#0F172A" />
+        </radialGradient>
+        <radialGradient id={litGradId} cx="42%" cy="34%" r="70%">
+          <stop offset="0%" stopColor="#FFFDF2" />
+          <stop offset="55%" stopColor="#F1E7C8" />
+          <stop offset="100%" stopColor="#CBB98E" />
+        </radialGradient>
+        <clipPath id={clipId}>
+          <circle cx="12" cy="12" r={r} />
+        </clipPath>
+      </defs>
+      <circle
+        cx="12"
+        cy="12"
+        r={r + 1.4}
+        fill="rgba(253, 240, 196, 0.16)"
+        className={animate ? 'anim-gauge-pulse' : undefined}
+      />
+      <circle
+        cx="12"
+        cy="12"
+        r={r}
+        fill={`url(#${darkGradId})`}
+        stroke="rgba(226, 232, 240, 0.25)"
+        strokeWidth="0.6"
+      />
+      <g clipPath={`url(#${clipId})`}>
+        {litD && <path d={litD} fill={`url(#${litGradId})`} />}
+        <g opacity={litD ? 0.26 : 0.08}>
+          <circle cx="8.6" cy="8.4" r="1.9" fill="#645A47" />
+          <circle cx="14.4" cy="9.2" r="2.2" fill="#6E634D" />
+          <circle cx="11.2" cy="13.8" r="1.6" fill="#6E634D" />
+          <circle cx="15.8" cy="15.2" r="1.5" fill="#5B513E" />
+          <circle cx="8.2" cy="14.8" r="1.2" fill="#7C7058" />
+          <circle cx="12.2" cy="6.8" r="1.1" fill="#7C7058" />
+        </g>
+        <circle
+          cx="12"
+          cy="12"
+          r={r}
+          fill="none"
+          stroke="rgba(255,255,255,0.18)"
+          strokeWidth="0.8"
+        />
+      </g>
+    </svg>
+  );
+}
+
+function renderWindIcon(size: number, uid: string, animate = false, windKmh: number | null = null) {
+  const gId = `wind-g-${uid}`;
+  const speedSec = Math.max(1.05, Math.min(2.6, 2.5 - ((windKmh ?? 14) / 45) * 1.3));
+  return (
+    <svg
+      width={size}
+      height={size}
+      viewBox="0 0 24 24"
+      className={`shrink-0 overflow-visible ${animate ? 'anim-wind-gust' : ''}`}
+      style={animate ? { animationDuration: `${speedSec.toFixed(2)}s` } : undefined}
+    >
+      <defs>
+        <linearGradient id={gId} x1="0" y1="0" x2="1" y2="1">
+          <stop offset="0%" stopColor="#93E2FF" />
+          <stop offset="55%" stopColor="#38BDF8" />
+          <stop offset="100%" stopColor="#2563EB" />
+        </linearGradient>
+      </defs>
+      <path
+        d="M3 9 H14.5 A2.6 2.6 0 1 0 12.1 5.4"
+        fill="none"
+        stroke={`url(#${gId})`}
+        strokeWidth="2.1"
+        strokeLinecap="round"
+        className={animate ? 'anim-wind-stroke' : undefined}
+        style={animate ? { animationDuration: `${(speedSec * 0.72).toFixed(2)}s` } : undefined}
+      />
+      <path
+        d="M2.5 13 H18 A2.5 2.5 0 1 0 15.6 9.8"
+        fill="none"
+        stroke={`url(#${gId})`}
+        strokeWidth="2.1"
+        strokeLinecap="round"
+        opacity="0.95"
+        className={animate ? 'anim-wind-stroke' : undefined}
+        style={animate ? { animationDuration: `${(speedSec * 0.62).toFixed(2)}s`, animationDelay: '-0.35s' } : undefined}
+      />
+      <path
+        d="M5 17 H12.5 A2.2 2.2 0 1 1 10.6 20.1"
+        fill="none"
+        stroke={`url(#${gId})`}
+        strokeWidth="2"
+        strokeLinecap="round"
+        opacity="0.82"
+        className={animate ? 'anim-wind-stroke' : undefined}
+        style={animate ? { animationDuration: `${(speedSec * 0.85).toFixed(2)}s`, animationDelay: '-0.65s' } : undefined}
+      />
+    </svg>
+  );
+}
+
+function renderRainProbIcon(size: number, uid: string, animate = false, rainProb: number | null = null) {
+  const cId = `rainc-g-${uid}`;
+  const activeRain = (rainProb ?? 35) >= 10;
+  const dropSpeed = (rainProb ?? 35) >= 70 ? 0.82 : (rainProb ?? 35) >= 40 ? 1.05 : 1.35;
+  return (
+    <svg
+      width={size}
+      height={size}
+      viewBox="0 0 24 24"
+      className={`shrink-0 overflow-visible ${animate ? 'anim-icon-gentle' : ''}`}
+    >
+      <defs>
+        <linearGradient id={cId} x1="0" y1="0" x2="0" y2="1">
+          <stop offset="0%" stopColor="#E2E8F0" />
+          <stop offset="60%" stopColor="#94A3B8" />
+          <stop offset="100%" stopColor="#64748B" />
+        </linearGradient>
+      </defs>
+      <path
+        d="M6.8 14.2 H17.4 A3.5 3.5 0 0 0 17.6 7.3 A5.1 5.1 0 0 0 7.9 6.6 A3.8 3.8 0 0 0 6.8 14.2 Z"
+        fill={`url(#${cId})`}
+        stroke="rgba(255,255,255,0.45)"
+        strokeWidth="0.6"
+      />
+      <line
+        x1="8.2" y1="15.8" x2="7.1" y2="18.8"
+        stroke="#60A5FA" strokeWidth="1.6" strokeLinecap="round"
+        className={animate && activeRain ? 'anim-raindrop-mini' : undefined}
+        style={animate && activeRain ? { animationDuration: `${dropSpeed}s`, animationDelay: '0s' } : undefined}
+      />
+      <line
+        x1="12.1" y1="16.0" x2="11.0" y2="19.2"
+        stroke="#38BDF8" strokeWidth="1.6" strokeLinecap="round"
+        className={animate && activeRain ? 'anim-raindrop-mini' : undefined}
+        style={animate && activeRain ? { animationDuration: `${dropSpeed}s`, animationDelay: `${(-dropSpeed * 0.36).toFixed(2)}s` } : undefined}
+      />
+      <line
+        x1="16.0" y1="15.8" x2="14.9" y2="18.8"
+        stroke="#60A5FA" strokeWidth="1.6" strokeLinecap="round"
+        className={animate && activeRain ? 'anim-raindrop-mini' : undefined}
+        style={animate && activeRain ? { animationDuration: `${dropSpeed}s`, animationDelay: `${(-dropSpeed * 0.72).toFixed(2)}s` } : undefined}
+      />
+    </svg>
+  );
+}
+
 export const ShowcaseWidget: React.FC<ShowcaseWidgetProps> = React.memo(({
   config,
   now,
@@ -128,6 +321,15 @@ export const ShowcaseWidget: React.FC<ShowcaseWidgetProps> = React.memo(({
   const midText = weather ? formatTemp(midC, config.tempUnit) : '26°';
   const cityLabel = weather?.cityName || config.city.name;
   const tempFrac = Math.max(0.05, Math.min(0.95, (curC - minC) / Math.max(1, maxC - minC)));
+  const windKmh =
+    typeof weather?.windSpeedKmh === 'number' && Number.isFinite(weather.windSpeedKmh)
+      ? Math.round(weather.windSpeedKmh)
+      : null;
+  const rainProb =
+    typeof weather?.rainProbability === 'number' && Number.isFinite(weather.rainProbability)
+      ? Math.round(weather.rainProbability)
+      : null;
+  const moonInfo = getMoonPhase(now);
 
   const condition = resolveWeatherCondition(
     config.weatherEffectMode,
@@ -967,6 +1169,491 @@ export const ShowcaseWidget: React.FC<ShowcaseWidgetProps> = React.memo(({
         {config.showWeather && (
           <div className="absolute bottom-2 right-2 z-20">
             {renderWeatherPill(38, 12, true)}
+          </div>
+        )}
+      </div>
+    );
+  } else if (config.styleMode === 'radarpro' || config.styleMode === 'radarglow') {
+    const isGlow = config.styleMode === 'radarglow';
+    const dialSize = 160;
+    const dialCx = 80;
+    const dialCy = 80;
+    const segCount = 5;
+    const filledSegs = Math.max(isChargingVisual ? 1 : 0, Math.round(battFrac * segCount));
+    const segColor = clampedBatt <= 25 ? '#EF4444' : clampedBatt <= 55 ? '#F59E0B' : '#FACC15';
+    const sweepColor = config.accentColor || '#FACC15';
+    const sweepAngleDeg = secondsNum * 6;
+    const thermoHeight = Math.round(52 * Math.min(1.22, Math.max(0.75, iconFactor)));
+    const miniIconSize = Math.round(20 * Math.min(1.2, Math.max(0.78, iconFactor)));
+    const moonSize = Math.round(22 * Math.min(1.2, Math.max(0.8, iconFactor)));
+    // Exact vertical left-side crescent hugging the radar dial (180 deg = left, 144 deg = bottom-left, 216 deg = top-left)
+    const arcCx = isGlow ? 184 : 176;
+    const arcCy = 108;
+    const arcR = isGlow ? 146 : 106;
+    const arcStartDeg = isGlow ? 152 : 144;
+    const arcEndDeg = isGlow ? 208 : 216;
+    const arcD = describeArc(arcCx, arcCy, arcR, arcStartDeg, arcEndDeg);
+    const arcTopY = arcCy + arcR * Math.sin((arcEndDeg * Math.PI) / 180);
+    const arcBotY = arcCy + arcR * Math.sin((arcStartDeg * Math.PI) / 180);
+    const beadDeg = arcStartDeg + tempFrac * (arcEndDeg - arcStartDeg);
+    const beadRad = (beadDeg * Math.PI) / 180;
+    const beadX = arcCx + arcR * Math.cos(beadRad);
+    const beadY = arcCy + arcR * Math.sin(beadRad);
+    const beadColor = heatColor(tempFrac);
+    const arcGradId = `rp-arc-${uid}`;
+    const ringGradId = `rp-ring-${uid}`;
+    const sweepGradId = `rp-sweep-${uid}`;
+    const borderCss =
+      strokePx <= 0.1
+        ? 'none'
+        : `${Math.min(4.5, strokePx).toFixed(1)}px solid ${dialBorderColor}`;
+
+    body = (
+      <div
+        className="relative h-full w-full overflow-hidden rounded-[22px]"
+        style={
+          isFullyClear
+            ? { border: borderCss }
+            : {
+                background: isGlow
+                  ? `linear-gradient(155deg, ${hexToRgba(fillBase, Math.round(rawOpacityPct * 0.9))} 0%, ${hexToRgba('#0E151E', Math.min(96, Math.round(rawOpacityPct * 1.05)))} 100%)`
+                  : `linear-gradient(160deg, ${hexToRgba(fillBase, Math.min(96, Math.round(rawOpacityPct * 1.02)))} 0%, ${hexToRgba('#151C24', Math.min(98, Math.round(rawOpacityPct * 1.08)))} 100%)`,
+                border: borderCss,
+                boxShadow: isGlow
+                  ? '0 18px 42px rgba(0, 0, 0, 0.5), inset 0 1px 0 rgba(255, 255, 255, 0.24)'
+                  : '0 18px 42px rgba(0, 0, 0, 0.52), inset 0 1px 0 rgba(255, 255, 255, 0.18), inset 0 -1px 0 rgba(0, 0, 0, 0.4)',
+                backdropFilter: 'blur(16px)',
+                WebkitBackdropFilter: 'blur(16px)',
+              }
+        }
+      >
+        {/* Subtle technical grid / circuit backdrop on Radar Prisma when background is visible */}
+        {isGlow && !isFullyClear && (
+          <svg
+            className="pointer-events-none absolute inset-0 opacity-30"
+            width={baseW}
+            height={baseH}
+            viewBox={`0 0 ${baseW} ${baseH}`}
+          >
+            <g stroke="rgba(148, 163, 184, 0.28)" strokeWidth="0.7" fill="none">
+              <path d="M 88 46 H 122 V 62 M 74 88 H 104 M 72 132 H 106 V 150 H 126" />
+              <path d="M 282 52 H 256 V 76 M 286 112 H 262 M 280 156 H 252 V 142" />
+              <line x1="94" y1="32" x2="94" y2="184" opacity="0.4" />
+              <line x1="274" y1="32" x2="274" y2="184" opacity="0.4" />
+              <line x1="64" y1="68" x2="304" y2="68" opacity="0.25" />
+              <line x1="64" y1="148" x2="304" y2="148" opacity="0.25" />
+              <circle cx="88" cy="46" r="1.6" fill="rgba(125,211,252,0.55)" />
+              <circle cx="282" cy="52" r="1.6" fill="rgba(250,204,21,0.55)" />
+              <circle cx="72" cy="132" r="1.5" fill="rgba(52,211,153,0.5)" />
+              <circle cx="280" cy="156" r="1.5" fill="rgba(250,204,21,0.45)" />
+            </g>
+          </svg>
+        )}
+
+        {/* Weather ambient effects clipped inside card */}
+        {config.showWeather && (
+          <div className="pointer-events-none absolute inset-0 overflow-hidden rounded-[22px]">
+            <WeatherFxLayer
+              condition={condition}
+              animate={animFx}
+              variant="card"
+              sunTopPx={-46}
+              sunSizePx={195}
+              rainScale={0.95}
+              showBackdrop={!isFullyClear}
+            />
+          </div>
+        )}
+
+        {/* Left thermal curved gauge + 3D thermometer */}
+        {showSides && (
+          <div className="pointer-events-none absolute inset-y-0 left-0 w-[108px] z-10">
+            <svg width="108" height={baseH} viewBox={`0 0 108 ${baseH}`} className="overflow-visible">
+              <defs>
+                <linearGradient
+                  id={arcGradId}
+                  gradientUnits="userSpaceOnUse"
+                  x1="0"
+                  y1={arcBotY.toFixed(1)}
+                  x2="0"
+                  y2={arcTopY.toFixed(1)}
+                >
+                  <stop offset="0%" stopColor="#3B82F6" />
+                  <stop offset="34%" stopColor="#38BDF8" />
+                  <stop offset="68%" stopColor="#FACC15" />
+                  <stop offset="100%" stopColor="#EF4444" />
+                </linearGradient>
+              </defs>
+              {/* Soft glow halo behind curved thermal arc */}
+              <path
+                d={arcD}
+                fill="none"
+                stroke={`url(#${arcGradId})`}
+                strokeWidth={isGlow ? 8.5 : 9}
+                strokeLinecap="round"
+                opacity={isGlow ? 0.34 : 0.24}
+                className={animIcons ? 'anim-gauge-pulse' : undefined}
+              />
+              {/* Main curved thermal arc */}
+              <path
+                d={arcD}
+                fill="none"
+                stroke={`url(#${arcGradId})`}
+                strokeWidth={isGlow ? 4.2 : 5.2}
+                strokeLinecap="round"
+              />
+              {/* Current-temperature glowing indicator bead on the arc */}
+              <circle
+                cx={beadX.toFixed(2)}
+                cy={beadY.toFixed(2)}
+                r="6.2"
+                fill={beadColor}
+                opacity="0.34"
+                className={animIcons ? 'anim-gauge-pulse' : undefined}
+              />
+              <circle
+                cx={beadX.toFixed(2)}
+                cy={beadY.toFixed(2)}
+                r="2.9"
+                fill="#FFFFFF"
+                stroke={beadColor}
+                strokeWidth="1.2"
+              />
+              {/* Subtle vertical meniscus ticks beside the thermometer */}
+              <g stroke="rgba(226,232,240,0.46)" strokeWidth="1" strokeLinecap="round">
+                {Array.from({ length: 7 }, (_, i) => {
+                  const tx = isGlow ? 81 : 44;
+                  const ty = 86 + i * 7.2;
+                  const len = i % 3 === 0 ? 7 : 4;
+                  const isActive = Math.abs(1 - i / 6 - tempFrac) < 0.12;
+                  return (
+                    <line
+                      key={i}
+                      x1={tx}
+                      y1={ty}
+                      x2={tx + len}
+                      y2={ty}
+                      stroke={isActive ? '#FB7185' : 'rgba(226,232,240,0.46)'}
+                      strokeWidth={isActive ? 1.5 : 1}
+                      className={animIcons && isActive ? 'anim-gauge-pulse' : undefined}
+                    />
+                  );
+                })}
+              </g>
+            </svg>
+
+            {/* Max / Min temperature labels aligned cleanly with arc ends */}
+            <div
+              className={`absolute ${isGlow ? 'left-[22px] top-[20px]' : 'left-[48px] top-[26px]'} flex items-center gap-1 text-[12px] font-medium tabular-nums`}
+              style={{ color: config.textColor || '#F8FAFC', textShadow: '0 1px 8px rgba(0,0,0,0.85)' }}
+            >
+              <span>{maxText}</span>
+              <span className="text-[8px] text-rose-400">▲</span>
+            </div>
+            <div
+              className={`absolute ${isGlow ? 'left-[22px] bottom-[20px]' : 'left-[48px] bottom-[26px]'} flex items-center gap-1 text-[12px] font-medium tabular-nums`}
+              style={{ color: config.textColor || '#F8FAFC', textShadow: '0 1px 8px rgba(0,0,0,0.85)' }}
+            >
+              <span>{minText}</span>
+              <span className="text-[8px] text-sky-400">▼</span>
+            </div>
+
+            {/* 3D Thermometer positioned per model reference */}
+            {config.showIcons3d && (
+              <div
+                className={`absolute top-1/2 -translate-y-1/2 ${isGlow ? 'left-[53px]' : 'left-[16px]'} ${animIcons ? 'anim-icon-gentle' : ''}`}
+              >
+                <ThermometerIcon
+                  tempC={curC}
+                  height={thermoHeight}
+                  animate={animIcons}
+                />
+              </div>
+            )}
+          </div>
+        )}
+
+        {/* Center Circular Radar Dial — exact center (184, 108) */}
+        <div
+          className="absolute z-10 flex items-center justify-center"
+          style={{
+            width: `${dialSize}px`,
+            height: `${dialSize}px`,
+            left: `${(baseW - dialSize) / 2}px`,
+            top: `${(baseH - dialSize) / 2}px`,
+          }}
+        >
+          {/* Dial backing circle + range rings + 60 ticks */}
+          <svg
+            width={dialSize}
+            height={dialSize}
+            viewBox={`0 0 ${dialSize} ${dialSize}`}
+            className="absolute inset-0 overflow-visible"
+          >
+            <defs>
+              <linearGradient id={ringGradId} x1="0" y1="0.5" x2="1" y2="0.5">
+                <stop offset="0%" stopColor="#38BDF8" />
+                <stop offset="50%" stopColor="#34D399" />
+                <stop offset="100%" stopColor="#FACC15" />
+              </linearGradient>
+              <radialGradient id={`rp-fill-${uid}`} cx="50%" cy="45%" r="55%">
+                <stop offset="0%" stopColor={hexToRgba(fillBase, isFullyClear ? 0 : Math.min(92, Math.round(rawOpacityPct * 0.88)))} />
+                <stop offset="100%" stopColor={hexToRgba('#0B1118', isFullyClear ? 0 : Math.min(96, Math.round(rawOpacityPct * 1.05)))} />
+              </radialGradient>
+            </defs>
+
+            {/* Glow halo on Radar Prisma */}
+            {isGlow && (
+              <circle
+                cx={dialCx}
+                cy={dialCy}
+                r="76"
+                fill="none"
+                stroke={`url(#${ringGradId})`}
+                strokeWidth="7"
+                opacity="0.24"
+              />
+            )}
+
+            {/* Inner dial circle */}
+            <circle
+              cx={dialCx}
+              cy={dialCy}
+              r="75"
+              fill={isFullyClear ? 'rgba(0,0,0,0)' : `url(#rp-fill-${uid})`}
+            />
+
+            {/* Concentric range rings + crosshair */}
+            <g stroke="rgba(148,163,184,0.22)" strokeWidth="0.7" fill="none">
+              <circle cx={dialCx} cy={dialCy} r="58" />
+              <circle cx={dialCx} cy={dialCy} r="40" />
+              <circle cx={dialCx} cy={dialCy} r="22" />
+              <line x1={dialCx - 70} y1={dialCy} x2={dialCx + 70} y2={dialCy} opacity="0.65" />
+              <line x1={dialCx} y1={dialCy - 70} x2={dialCx} y2={dialCy + 70} opacity="0.65" />
+            </g>
+
+            {/* 60 color-graded radial ticks */}
+            {Array.from({ length: 60 }, (_, i) => {
+              const deg = i * 6;
+              const rad = ((deg - 90) * Math.PI) / 180;
+              const isMajor = i % 5 === 0;
+              const isCardinal = i % 15 === 0;
+              const rOut = 70.5;
+              const rIn = isCardinal ? 61.5 : isMajor ? 64 : 66.2;
+              return (
+                <line
+                  key={i}
+                  x1={(dialCx + Math.cos(rad) * rIn).toFixed(2)}
+                  y1={(dialCy + Math.sin(rad) * rIn).toFixed(2)}
+                  x2={(dialCx + Math.cos(rad) * rOut).toFixed(2)}
+                  y2={(dialCy + Math.sin(rad) * rOut).toFixed(2)}
+                  stroke={radarTickColor(deg)}
+                  strokeWidth={isCardinal ? 2.4 : isMajor ? 1.55 : 0.85}
+                  strokeLinecap="round"
+                  opacity={isMajor ? 0.96 : 0.62}
+                />
+              );
+            })}
+
+            {/* Outer dial bezel */}
+            {isGlow ? (
+              <circle
+                cx={dialCx}
+                cy={dialCy}
+                r="75.5"
+                fill="none"
+                stroke={`url(#${ringGradId})`}
+                strokeWidth="2.8"
+              />
+            ) : (
+              <>
+                <circle
+                  cx={dialCx}
+                  cy={dialCy}
+                  r="76"
+                  fill="none"
+                  stroke={hexToRgba(bezelBase, isFullyClear ? 52 : 76)}
+                  strokeWidth="2.6"
+                />
+                <circle
+                  cx={dialCx}
+                  cy={dialCy}
+                  r="73.5"
+                  fill="none"
+                  stroke="rgba(2, 6, 12, 0.7)"
+                  strokeWidth="1.4"
+                />
+              </>
+            )}
+          </svg>
+
+          {/* GPU-composited silky 60fps radar sweep cone + glowing needle + tip dot */}
+          <svg
+            width={dialSize}
+            height={dialSize}
+            viewBox={`0 0 ${dialSize} ${dialSize}`}
+            className={`pointer-events-none absolute inset-0 overflow-visible ${config.animRing ? 'anim-radar-sweep' : ''}`}
+            style={
+              config.animRing
+                ? undefined
+                : { transform: `rotate(${sweepAngleDeg}deg) translateZ(0)`, transformOrigin: 'center center' }
+            }
+          >
+            <defs>
+              <linearGradient id={sweepGradId} x1="0.2" y1="0.9" x2="0.8" y2="0.1">
+                <stop offset="0%" stopColor={sweepColor} stopOpacity="0" />
+                <stop offset="55%" stopColor={sweepColor} stopOpacity="0.14" />
+                <stop offset="100%" stopColor={sweepColor} stopOpacity="0.46" />
+              </linearGradient>
+            </defs>
+            {/* Translucent trailing sweep sector (~50 deg wide leading up to 12 o'clock) */}
+            <path
+              d={`M ${dialCx} ${dialCy} L ${(dialCx + Math.cos((-140 * Math.PI) / 180) * 71).toFixed(2)} ${(dialCy + Math.sin((-140 * Math.PI) / 180) * 71).toFixed(2)} A 71 71 0 0 1 ${dialCx} ${dialCy - 71} Z`}
+              fill={`url(#${sweepGradId})`}
+            />
+            {/* Leading luminous radar needle */}
+            <line
+              x1={dialCx}
+              y1={dialCy}
+              x2={dialCx}
+              y2={dialCy - 71}
+              stroke="#FEF08A"
+              strokeWidth="2.1"
+              strokeLinecap="round"
+              opacity="0.95"
+            />
+            {/* Tip halo + bright glowing dot */}
+            <circle cx={dialCx} cy={dialCy - 68} r="6.5" fill={sweepColor} opacity="0.32" />
+            <circle cx={dialCx} cy={dialCy - 68} r="3.2" fill="#FEF9C3" />
+          </svg>
+
+          {/* Center Clock & Date */}
+          <div className="relative z-10 flex flex-col items-center justify-center">
+            {renderClock(Math.min(48, 37 * clockScaleBoost), {
+              fontWeight: config.thinDigits ? 300 : 600,
+              letterSpacing: '-0.02em',
+            })}
+            {config.showDate && (
+              <div
+                className="mt-1 text-[10px] font-medium tracking-[0.11em] uppercase"
+                style={{
+                  color: hexToRgba(config.textColor || '#F8FAFC', 86),
+                  textShadow: '0 1px 8px rgba(0,0,0,0.85)',
+                }}
+              >
+                {dateLabel}
+              </div>
+            )}
+          </div>
+        </div>
+
+        {/* Right Dashboard Column: Battery, City|Temp, Wind, Rain %, Real Moon Phase */}
+        {showSides && (
+          <div className="absolute right-[10px] top-[24px] bottom-[22px] w-[86px] z-10 flex flex-col justify-between">
+            {/* Horizontal 3D segmented battery bar + % */}
+            <div className="flex items-center gap-1.5">
+              <div className="relative flex items-center">
+                <div
+                  className="flex h-[15px] w-[28px] items-center gap-[1.8px] rounded-[3.5px] border border-slate-300/60 bg-slate-950/65 p-[2px]"
+                  style={{ boxShadow: 'inset 0 1px 2px rgba(0,0,0,0.75)' }}
+                >
+                  {Array.from({ length: segCount }, (_, i) => {
+                    const active = i < filledSegs;
+                    return (
+                      <div
+                        key={i}
+                        className={`h-full flex-1 rounded-[1px] ${
+                          (isChargingVisual && config.animCharging3d && active) ||
+                          (animIcons && active && clampedBatt <= 20)
+                            ? 'anim-led-pulse'
+                            : ''
+                        }`}
+                        style={{
+                          backgroundColor: active ? segColor : 'rgba(255,255,255,0.12)',
+                          boxShadow: active ? `0 0 6px ${hexToRgba(segColor, 65)}` : undefined,
+                          animationDelay:
+                            isChargingVisual && config.animCharging3d
+                              ? `${(i * 0.14).toFixed(2)}s`
+                              : undefined,
+                        }}
+                      />
+                    );
+                  })}
+                </div>
+                <div className="h-[7px] w-[2.5px] rounded-r-[1.5px] bg-slate-300/65" />
+                {isChargingVisual && (
+                  <span
+                    className={`absolute -right-0.5 -top-2 text-[9px] text-amber-300 drop-shadow ${config.animCharging3d ? 'anim-gauge-pulse' : ''}`}
+                  >
+                    ⚡
+                  </span>
+                )}
+              </div>
+              <span
+                className={`text-[12px] font-semibold tabular-nums ${animIcons && clampedBatt <= 20 && !isChargingVisual ? 'anim-gauge-pulse' : ''}`}
+                style={{ color: segColor, textShadow: '0 1px 8px rgba(0,0,0,0.8)' }}
+              >
+                {clampedBatt}%
+              </span>
+            </div>
+
+            {/* City | Temp */}
+            {config.showWeather && (
+              <div
+                className="truncate font-medium tracking-tight"
+                style={{
+                  fontSize: `${Math.round(11.5 * Math.min(1.22, cityFontFactor))}px`,
+                  color: config.textColor || '#F8FAFC',
+                  textShadow: '0 1px 8px rgba(0,0,0,0.85)',
+                }}
+              >
+                {interactive ? (
+                  <button
+                    type="button"
+                    onClick={onRefreshWeather ?? onOpenLocation}
+                    className="cursor-pointer truncate hover:opacity-100 opacity-95"
+                  >
+                    {cityLabel} | {tempText}
+                  </button>
+                ) : (
+                  <span>{cityLabel} | {tempText}</span>
+                )}
+              </div>
+            )}
+
+            {/* Wind speed (real km/h) */}
+            <div className="flex items-center gap-1.5">
+              {renderWindIcon(miniIconSize, `${uid}-w`, animIcons, windKmh)}
+              <span
+                className="text-[11.5px] font-medium tabular-nums whitespace-nowrap"
+                style={{ color: config.textColor || '#F8FAFC', textShadow: '0 1px 8px rgba(0,0,0,0.8)' }}
+              >
+                {windKmh !== null ? `${windKmh} km/h` : '-- km/h'}
+              </span>
+            </div>
+
+            {/* Rain probability (real %) */}
+            <div className="flex items-center gap-1.5">
+              {renderRainProbIcon(miniIconSize, `${uid}-r`, animIcons, rainProb)}
+              <span
+                className="text-[11.5px] font-medium tabular-nums whitespace-nowrap"
+                style={{ color: config.textColor || '#F8FAFC', textShadow: '0 1px 8px rgba(0,0,0,0.8)' }}
+              >
+                {rainProb !== null ? `${rainProb}%` : '--%'}
+              </span>
+            </div>
+
+            {/* Moon phase (real astronomical synodic cycle) */}
+            <div className="flex items-center gap-1.5">
+              {renderMoonSphere(moonInfo.phase, moonSize, `${uid}-m`, animIcons)}
+              <span
+                className="text-[10.5px] font-medium leading-tight truncate"
+                style={{ color: config.textColor || '#F8FAFC', textShadow: '0 1px 8px rgba(0,0,0,0.8)' }}
+                title={`${moonInfo.label} (${moonInfo.illuminationPct}%)`}
+              >
+                {moonInfo.label}
+              </span>
+            </div>
           </div>
         )}
       </div>

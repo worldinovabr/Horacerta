@@ -7,7 +7,9 @@ export type WidgetStyleMode =
   | 'waves'
   | 'radar'
   | 'mesh'
-  | 'candles';
+  | 'candles'
+  | 'radarpro'
+  | 'radarglow';
 export type RingMetric = 'battery' | 'seconds' | 'day';
 export type TempUnit = 'C' | 'F';
 export type WidgetSize = 'small' | 'medium' | 'large';
@@ -30,6 +32,8 @@ export interface WeatherData {
   minTemp: number;
   weatherCode: number;
   isDay: boolean;
+  windSpeedKmh?: number;
+  rainProbability?: number;
   updatedAt: number;
 }
 

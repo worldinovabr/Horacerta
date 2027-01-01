@@ -123,6 +123,8 @@ class FloatingWidgetService : Service() {
                 .put("tempText", prefs.getString(WidgetPrefs.KEY_TEMP, "--°"))
                 .put("maxText", prefs.getString(WidgetPrefs.KEY_MAX, "--°"))
                 .put("minText", prefs.getString(WidgetPrefs.KEY_MIN, "--°"))
+                .put("windSpeedKmh", prefs.getFloat(WidgetPrefs.KEY_WIND_KMH, -1f).takeIf { it >= 0f }?.toDouble())
+                .put("rainProbability", prefs.getInt(WidgetPrefs.KEY_RAIN_PROB, -1).takeIf { it >= 0 })
                 .toString()
         }
 

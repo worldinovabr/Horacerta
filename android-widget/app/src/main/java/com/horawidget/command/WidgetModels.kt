@@ -24,7 +24,7 @@ data class WidgetPreset(
 
 data class StudioSettings(
     val modelId: String,
-    val styleMode: String, // "triple", "gauges", "matrix", "waves", "radar", "mesh", "candles"
+    val styleMode: String, // "triple", "gauges", "matrix", "waves", "radar", "mesh", "candles", "radarpro", "radarglow"
     val fillHex: String,
     val bezelHex: String,
     val bezelWidthDp: Float,
@@ -96,6 +96,37 @@ object WidgetPrefs {
     const val KEY_MAX = "max"
     const val KEY_MIN = "min"
     const val KEY_WEATHER_CODE = "weather_code"
+    const val KEY_WIND_KMH = "wind_speed_kmh"
+    const val KEY_RAIN_PROB = "rain_prob_pct"
+
+    data class MoonPhaseInfo(
+        val phase: Float,
+        val illuminationPct: Int,
+        val label: String,
+        val isWaxing: Boolean
+    )
+
+    fun computeMoonPhase(nowMs: Long = System.currentTimeMillis()): MoonPhaseInfo {
+        val synodicDays = 29.53058867
+        // Reference New Moon: 2000-01-06 18:14:00 UTC (epoch ms = 947182440000L)
+        val refNewMoonMs = 947182440000.0
+        val daysSince = (nowMs.toDouble() - refNewMoonMs) / 86_400_000.0
+        var phase = (daysSince % synodicDays) / synodicDays
+        if (phase < 0.0) phase += 1.0
+        val illum = ((1.0 - kotlin.math.cos(phase * Math.PI * 2.0)) * 0.5)
+        val illumPct = (illum * 100.0).toInt().coerceIn(0, 100)
+        val label = when {
+            phase < 0.035 || phase >= 0.965 -> "Nova"
+            phase < 0.215 -> "Crescente"
+            phase < 0.285 -> "Q. Crescente"
+            phase < 0.465 -> "Gibosa Cresc."
+            phase < 0.535 -> "Cheia"
+            phase < 0.715 -> "Gibosa Ming."
+            phase < 0.785 -> "Q. Minguante"
+            else -> "Minguante"
+        }
+        return MoonPhaseInfo(phase.toFloat(), illumPct, label, phase < 0.5)
+    }
 
     val PRESETS: List<WidgetPreset> = listOf(
         WidgetPreset("showcase_gauges", "Mostradores", "Ponteiros analógicos", "#1E242D", "#FFFFFF", 1.5f, "#F8FAFC", "#5AC8FA", 28, true, "inside", 108, "outfit", "below", false, "gauges"),
@@ -104,6 +135,8 @@ object WidgetPrefs {
         WidgetPreset("showcase_radar", "Radar HUD", "Anel orbital giratório", "#0E141E", "#38BDF8", 2.0f, "#F8FAFC", "#5AC8FA", 0, true, "inside", 108, "outfit", "below", false, "radar"),
         WidgetPreset("showcase_mesh", "Cristal 3D", "Malha térmica 3D", "#0D1117", "#7DD3FC", 1.5f, "#F8FAFC", "#38BDF8", 0, true, "inside", 114, "outfit", "below", false, "mesh"),
         WidgetPreset("showcase_candles", "Candle Vidro", "Barras e bateria dupla", "#17202E", "#FFFFFF", 1.2f, "#F8FAFC", "#F59E0B", 32, true, "inside", 112, "outfit", "below", false, "candles"),
+        WidgetPreset("showcase_radarpro", "Radar Aero", "Vento, chuva e lua", "#1F2833", "#94A3B8", 1.5f, "#F8FAFC", "#FACC15", 88, true, "inside", 100, "outfit", "below", false, "radarpro"),
+        WidgetPreset("showcase_radarglow", "Radar Prisma", "Aro neon, vento e lua", "#1B2430", "#FFFFFF", 1.4f, "#F8FAFC", "#34D399", 46, true, "inside", 100, "outfit", "below", false, "radarglow"),
         WidgetPreset("classic", "Clássico", "Grafite fosco", "#484B50", "#23262A", 4.0f, "#F8FAFC", "#5AC8FA", 96, true),
         WidgetPreset("glass", "Vidro", "Translúcido", "#1E293B", "#FFFFFF", 1.8f, "#FFFFFF", "#5AC8FA", 28, true),
         WidgetPreset("clear", "Transparente", "Sem fundo", "#000000", "#FFFFFF", 1.5f, "#FFFFFF", "#5AC8FA", 0, true),

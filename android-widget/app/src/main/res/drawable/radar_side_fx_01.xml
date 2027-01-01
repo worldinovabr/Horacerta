@@ -1,0 +1,29 @@
+<?xml version="1.0" encoding="utf-8"?>
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="368dp"
+    android:height="216dp"
+    android:viewportWidth="368"
+    android:viewportHeight="216">
+    <!-- Frame 1: subtle pulsing glow overlays for right wind, rain drops, moon halo, and battery -->
+    <!-- Battery shimmer highlight -->
+    <path
+        android:fillColor="#44FACC15"
+        android:pathData="M275.5,35.5 L283,35.5 L283,47.5 L275.5,47.5 Z" />
+    <!-- Wind animated gust streaks -->
+    <path
+        android:strokeColor="#B87DD3FC"
+        android:strokeLineCap="round"
+        android:strokeWidth="1.4"
+        android:pathData="M276,105.9 L282,105.9 M275,109.3 L285,109.3" />
+    <!-- Falling rain droplets (row 1 - top) -->
+    <path
+        android:strokeColor="#EE38BDF8"
+        android:strokeLineCap="round"
+        android:strokeWidth="1.45"
+        android:pathData="M280.6,144.8 L279.6,147.6 M284.2,145.6 L283.2,148.6 M287.8,144.6 L286.8,147.4" />
+    <!-- Moon soft breathing halo ring (outer pulse phase 1) -->
+    <path
+        android:strokeColor="#55FEF3C7"
+        android:strokeWidth="1.1"
+        android:pathData="M284,162.8 A11.2,11.2 0 1,1 283.99,162.8 Z" />
+</vector>

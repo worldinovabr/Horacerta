@@ -287,6 +287,14 @@ class MainActivity : AppCompatActivity() {
                     prefEdit.putString(WidgetPrefs.KEY_MIN, obj.optString("minText"))
                     changedCache = true
                 }
+                if (obj.has("windSpeedKmh") && !obj.isNull("windSpeedKmh")) {
+                    prefEdit.putFloat(WidgetPrefs.KEY_WIND_KMH, obj.optDouble("windSpeedKmh", 0.0).toFloat())
+                    changedCache = true
+                }
+                if (obj.has("rainProbability") && !obj.isNull("rainProbability")) {
+                    prefEdit.putInt(WidgetPrefs.KEY_RAIN_PROB, obj.optDouble("rainProbability", 0.0).toInt().coerceIn(0, 100))
+                    changedCache = true
+                }
                 if (changedCache) prefEdit.apply()
 
                 thread {

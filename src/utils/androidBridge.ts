@@ -179,6 +179,8 @@ export function syncNativeSettings(config: WidgetConfig, weather?: WeatherData |
       tempText: fmtTemp(weather?.temp),
       maxText: fmtTemp(weather?.maxTemp),
       minText: fmtTemp(weather?.minTemp),
+      windSpeedKmh: weather?.windSpeedKmh,
+      rainProbability: weather?.rainProbability,
     };
     window.HoraWidgetBridge.syncSettings(JSON.stringify(payload));
   } catch {
