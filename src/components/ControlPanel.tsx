@@ -215,7 +215,7 @@ export const ControlPanel: React.FC<ControlPanelProps> = React.memo(({
 
         <div className="space-y-2 pt-1">
           <div className="flex items-center justify-between text-xs">
-            <span className="text-slate-300">Tamanho da cidade e graus</span>
+            <span className="text-slate-300">Tamanho da cidade, data e graus</span>
             <span className="font-mono tabular-nums text-slate-200">
               {config.cityFontScale}%
             </span>
@@ -223,7 +223,7 @@ export const ControlPanel: React.FC<ControlPanelProps> = React.memo(({
           <input
             type="range"
             min={80}
-            max={180}
+            max={220}
             value={config.cityFontScale}
             onChange={(e) => onChange({ cityFontScale: Number(e.target.value) })}
             className="studio-range"
@@ -389,6 +389,53 @@ export const ControlPanel: React.FC<ControlPanelProps> = React.memo(({
             checked={config.animRing}
             onToggle={() => onChange({ animRing: !config.animRing })}
           />
+          <div className="space-y-2 rounded-xl border border-[#1F2633] bg-[#12161E]/70 px-3 py-2.5 my-1">
+            <div className="flex items-center justify-between gap-2 text-xs">
+              <span className="font-medium text-slate-200">Velocidade do ponteiro do radar</span>
+              <span className="font-mono tabular-nums text-sky-300">
+                {(() => {
+                  const sp = Math.max(25, Math.min(600, config.radarSpeed ?? 100));
+                  const mult = sp / 100;
+                  const sec = Math.round(60 / mult);
+                  return sp === 100 ? '1× (60s · relógio)' : `${mult % 1 === 0 ? mult.toFixed(0) : mult.toFixed(2).replace(/0$/, '')}× (${sec}s)`;
+                })()}
+              </span>
+            </div>
+            <input
+              type="range"
+              min={25}
+              max={600}
+              step={25}
+              value={Math.max(25, Math.min(600, config.radarSpeed ?? 100))}
+              onChange={(e) => onChange({ radarSpeed: Number(e.target.value) })}
+              className="studio-range"
+            />
+            <div className="flex flex-wrap items-center gap-1.5 pt-0.5">
+              {[
+                { val: 50, label: '0.5×' },
+                { val: 100, label: '1× (60s)' },
+                { val: 200, label: '2×' },
+                { val: 400, label: '4×' },
+                { val: 600, label: '6×' },
+              ].map((preset) => {
+                const active = (config.radarSpeed ?? 100) === preset.val;
+                return (
+                  <button
+                    key={preset.val}
+                    type="button"
+                    onClick={() => onChange({ radarSpeed: preset.val })}
+                    className={`min-h-[28px] rounded-md px-2.5 text-[11px] font-medium transition-colors ${
+                      active
+                        ? 'bg-sky-400 text-[#0D1015]'
+                        : 'bg-[#1A212E] text-slate-300 hover:bg-[#232C3D] hover:text-white'
+                    }`}
+                  >
+                    {preset.label}
+                  </button>
+                );
+              })}
+            </div>
+          </div>
           <ToggleRow
             label="Ícones 3D animados"
             description="Flutuação leve nos ícones de clima, temperatura, bateria e paleta."
@@ -554,7 +601,7 @@ export const ControlPanel: React.FC<ControlPanelProps> = React.memo(({
                   } else {
                     onChange({
                       clockPosition: 'inside',
-                      clockScale: Math.min(config.clockScale, 165),
+                      clockScale: Math.min(config.clockScale, 200),
                     });
                   }
                 }}
@@ -582,8 +629,8 @@ export const ControlPanel: React.FC<ControlPanelProps> = React.memo(({
           <input
             type="range"
             min={75}
-            max={config.clockPosition === 'above' ? 240 : 165}
-            value={Math.min(config.clockScale, config.clockPosition === 'above' ? 240 : 165)}
+            max={config.clockPosition === 'above' ? 240 : 200}
+            value={Math.min(config.clockScale, config.clockPosition === 'above' ? 240 : 200)}
             onChange={(e) => onChange({ clockScale: Number(e.target.value) })}
             className="studio-range"
           />

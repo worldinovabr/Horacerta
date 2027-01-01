@@ -117,8 +117,8 @@ object WidgetArtworkRenderer {
 
         val clockAbove = settings.clockPosition == "above"
         val iconScale = settings.iconScalePercent.coerceIn(60, 160) / 100f
-        val clockFactor = settings.clockScalePercent.coerceIn(75, if (clockAbove) 240 else 165) / 100f
-        val cityFontFactor = settings.cityFontScalePercent.coerceIn(80, 180) / 100f
+        val clockFactor = settings.clockScalePercent.coerceIn(75, if (clockAbove) 240 else 200) / 100f
+        val cityFontFactor = settings.cityFontScalePercent.coerceIn(80, 220) / 100f
         val spread = settings.sideSpread.coerceIn(0, 48).toFloat()
         val cityBelow = settings.showWeather && settings.cityPosition == "below"
 

@@ -196,6 +196,7 @@ class MainActivity : AppCompatActivity() {
                 .put("weatherEffectMode", s.weatherEffectMode)
                 .put("previewChargingAnim", s.previewChargingAnim)
                 .put("animRing", s.animRing)
+                .put("radarSpeedPercent", s.radarSpeedPercent)
                 .put("animIcons3d", s.animIcons3d)
                 .put("animWeatherFx", s.animWeatherFx)
                 .put("animCharging3d", s.animCharging3d)
@@ -236,7 +237,7 @@ class MainActivity : AppCompatActivity() {
                     accentHex = obj.optString("accentHex", current.accentHex),
                     opacityPercent = obj.optInt("opacityPercent", current.opacityPercent).coerceIn(0, 100),
                     clockScalePercent = obj.optInt("clockScalePercent", current.clockScalePercent).coerceIn(75, 240),
-                    cityFontScalePercent = obj.optInt("cityFontScalePercent", current.cityFontScalePercent).coerceIn(80, 180),
+                    cityFontScalePercent = obj.optInt("cityFontScalePercent", current.cityFontScalePercent).coerceIn(80, 220),
                     iconScalePercent = obj.optInt("iconScalePercent", current.iconScalePercent).coerceIn(60, 160),
                     sideSpread = obj.optInt("sideSpread", current.sideSpread).coerceIn(0, 48),
                     cityPosition = obj.optString("cityPosition", current.cityPosition),
@@ -245,6 +246,7 @@ class MainActivity : AppCompatActivity() {
                     weatherEffectMode = obj.optString("weatherEffectMode", current.weatherEffectMode),
                     previewChargingAnim = obj.optBoolean("previewChargingAnim", current.previewChargingAnim),
                     animRing = obj.optBoolean("animRing", current.animRing),
+                    radarSpeedPercent = obj.optInt("radarSpeedPercent", current.radarSpeedPercent).coerceIn(25, 600),
                     animIcons3d = obj.optBoolean("animIcons3d", current.animIcons3d),
                     animWeatherFx = obj.optBoolean("animWeatherFx", current.animWeatherFx),
                     animCharging3d = obj.optBoolean("animCharging3d", current.animCharging3d),

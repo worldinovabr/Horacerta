@@ -91,6 +91,7 @@ export function mapNativeJsonToConfigPatch(
     previewChargingAnim:
       typeof p.previewChargingAnim === 'boolean' ? p.previewChargingAnim : undefined,
     animRing: typeof p.animRing === 'boolean' ? p.animRing : undefined,
+    radarSpeed: typeof p.radarSpeedPercent === 'number' ? p.radarSpeedPercent : undefined,
     animIcons3d: typeof p.animIcons3d === 'boolean' ? p.animIcons3d : undefined,
     animWeatherFx: typeof p.animWeatherFx === 'boolean' ? p.animWeatherFx : undefined,
     animCharging3d: typeof p.animCharging3d === 'boolean' ? p.animCharging3d : undefined,
@@ -157,6 +158,7 @@ export function syncNativeSettings(config: WidgetConfig, weather?: WeatherData |
       weatherEffectMode: config.weatherEffectMode,
       previewChargingAnim: config.previewChargingAnim,
       animRing: config.animRing,
+      radarSpeedPercent: Math.round(config.radarSpeed ?? 100),
       animIcons3d: config.animIcons3d,
       animWeatherFx: config.animWeatherFx,
       animCharging3d: config.animCharging3d,

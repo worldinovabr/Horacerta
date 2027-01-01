@@ -57,6 +57,7 @@ export interface WidgetConfig {
   weatherEffectMode: WeatherEffectMode;
   previewChargingAnim: boolean;
   animRing: boolean;
+  radarSpeed: number; // 25 to 600 (%, 100 = 60s real clock seconds)
   animIcons3d: boolean;
   animWeatherFx: boolean;
   animCharging3d: boolean;
@@ -66,8 +67,8 @@ export interface WidgetConfig {
   bezelColor: string; // Outer ring frame
   bezelWidth: number; // 0 to 7 dp
   bgOpacity: number; // 0 to 100
-  clockScale: number; // 75 to 165 (%) inside, up to 240 (%) above
-  cityFontScale: number; // 80 to 180 (%)
+  clockScale: number; // 75 to 200 (%) inside, up to 240 (%) above
+  cityFontScale: number; // 80 to 220 (%)
   iconScale: number; // 60 to 160 (%)
   sideSpread: number; // 0 to 48 px separation between side circles and center circle
   cityPosition: CityPosition; // 'inside' top of center circle or 'below' outside after date

@@ -123,9 +123,9 @@ export const TripleCircleWidget: React.FC<TripleCircleWidgetProps> = React.memo(
     config.widgetSize === 'small' ? 0.72 : config.widgetSize === 'large' ? 1.04 : 0.88;
   const iconFactor = Math.max(0.6, Math.min(1.6, config.iconScale / 100));
   const clockAbove = config.clockPosition === 'above';
-  const clockMaxFactor = clockAbove ? 2.4 : 1.65;
+  const clockMaxFactor = clockAbove ? 2.4 : 2.0;
   const clockFactor = Math.max(0.75, Math.min(clockMaxFactor, config.clockScale / 100));
-  const cityFontFactor = Math.max(0.8, Math.min(1.8, (config.cityFontScale ?? 100) / 100));
+  const cityFontFactor = Math.max(0.8, Math.min(2.2, (config.cityFontScale ?? 100) / 100));
 
   const spread = Math.max(0, Math.min(48, config.sideSpread ?? 0));
   const cityBelow = config.showWeather && config.cityPosition === 'below';
@@ -857,14 +857,18 @@ export const TripleCircleWidget: React.FC<TripleCircleWidgetProps> = React.memo(
               {config.showDate && (
                 <div
                   className={`flex items-baseline gap-1.5 tracking-[0.06em] opacity-90 ${
-                    clockAbove ? 'text-[11.5px] mb-3' : 'text-[10px] mb-2'
+                    clockAbove ? 'mb-3' : 'mb-2'
                   }`}
+                  style={{
+                    fontSize: `${Math.round((clockAbove ? 11.5 : 10) * Math.min(1.48, cityFontFactor))}px`,
+                  }}
                 >
                   <span>{weekdayShort}</span>
                   <span
-                    className={`${
-                      clockAbove ? 'text-[22px]' : 'text-[16px]'
-                    } font-light leading-none tabular-nums`}
+                    className="font-light leading-none tabular-nums"
+                    style={{
+                      fontSize: `${Math.round((clockAbove ? 22 : 16) * Math.min(1.48, cityFontFactor))}px`,
+                    }}
                   >
                     {dayNum}
                   </span>

@@ -27,6 +27,7 @@ export const DEFAULT_CONFIG: WidgetConfig = {
   weatherEffectMode: 'auto',
   previewChargingAnim: false,
   animRing: true,
+  radarSpeed: 100,
   animIcons3d: true,
   animWeatherFx: true,
   animCharging3d: true,

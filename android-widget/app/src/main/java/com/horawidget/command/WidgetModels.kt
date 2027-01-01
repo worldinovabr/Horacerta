@@ -31,8 +31,8 @@ data class StudioSettings(
     val textHex: String,
     val accentHex: String,
     val opacityPercent: Int, // 0..100
-    val clockScalePercent: Int, // 75..165 inside, up to 240 above
-    val cityFontScalePercent: Int, // 80..180
+    val clockScalePercent: Int, // 75..200 inside, up to 240 above
+    val cityFontScalePercent: Int, // 80..220
     val iconScalePercent: Int, // 60..160
     val sideSpread: Int, // 0..48 separation between side circles and center circle
     val cityPosition: String, // "inside", "below"
@@ -41,6 +41,7 @@ data class StudioSettings(
     val weatherEffectMode: String, // "auto", "sun", "rain", "storm"
     val previewChargingAnim: Boolean, // lets user preview 3D charging animation anytime
     val animRing: Boolean,
+    val radarSpeedPercent: Int = 100, // 25..600 (100 = 60s real clock seconds)
     val animIcons3d: Boolean,
     val animWeatherFx: Boolean,
     val animCharging3d: Boolean,
@@ -204,6 +205,7 @@ object WidgetPrefs {
             weatherEffectMode = p.getString("weather_effect_mode", "auto") ?: "auto",
             previewChargingAnim = p.getBoolean("preview_charging_anim", false),
             animRing = p.getBoolean("anim_ring", true),
+            radarSpeedPercent = p.getInt("radar_speed_percent", 100).coerceIn(25, 600),
             animIcons3d = p.getBoolean("anim_icons3d", true),
             animWeatherFx = p.getBoolean("anim_weather_fx", true),
             animCharging3d = p.getBoolean("anim_charging_3d", true),
@@ -248,6 +250,7 @@ object WidgetPrefs {
             .putString("weather_effect_mode", s.weatherEffectMode)
             .putBoolean("preview_charging_anim", s.previewChargingAnim)
             .putBoolean("anim_ring", s.animRing)
+            .putInt("radar_speed_percent", s.radarSpeedPercent.coerceIn(25, 600))
             .putBoolean("anim_icons3d", s.animIcons3d)
             .putBoolean("anim_weather_fx", s.animWeatherFx)
             .putBoolean("anim_charging_3d", s.animCharging3d)

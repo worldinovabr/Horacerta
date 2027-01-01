@@ -101,6 +101,7 @@ class FloatingWidgetService : Service() {
                 .put("weatherEffectMode", s.weatherEffectMode)
                 .put("previewChargingAnim", s.previewChargingAnim)
                 .put("animRing", s.animRing)
+                .put("radarSpeedPercent", s.radarSpeedPercent)
                 .put("animIcons3d", s.animIcons3d)
                 .put("animWeatherFx", s.animWeatherFx)
                 .put("animCharging3d", s.animCharging3d)
