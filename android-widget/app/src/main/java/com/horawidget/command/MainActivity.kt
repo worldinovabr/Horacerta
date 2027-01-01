@@ -121,6 +121,7 @@ class MainActivity : AppCompatActivity() {
                 webViewLoaded = true
             }
 
+            @SuppressLint("NewApi")
             override fun onRenderProcessGone(
                 view: WebView?,
                 detail: RenderProcessGoneDetail?

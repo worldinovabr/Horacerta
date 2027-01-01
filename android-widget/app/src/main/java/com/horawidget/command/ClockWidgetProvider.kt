@@ -874,13 +874,14 @@ class ClockWidgetProvider : AppWidgetProvider() {
                 s.weatherEffectMode,
                 prefs.getInt(WidgetPrefs.KEY_WEATHER_CODE, 2)
             )
+            val isRadarTelemetryMode = s.styleMode == "radarpro" || s.styleMode == "radarglow"
             val animateFast = (s.ringMode == "minute" && s.animRing) ||
                 s.animCharging3d ||
                 (isRadarTelemetryMode && s.showSides && s.animIcons3d) ||
                 (s.animWeatherFx && (condition == "rain" || condition == "storm" || condition == "sun" || condition == "cloud"))
 
             val speedPct = s.radarSpeedPercent.coerceIn(25, 1200)
-            val isRadarTelemetry = (s.styleMode == "radarpro" || s.styleMode == "radarglow") && s.animRing
+            val isRadarTelemetry = isRadarTelemetryMode && s.animRing
             val useFastNativeRadar = (s.styleMode == "radar" || s.styleMode == "radarpro" || s.styleMode == "radarglow") && s.animRing && speedPct != 100
             val nowMs = System.currentTimeMillis()
             val msToNextMinute = (60_000L - (nowMs % 60_000L)).coerceAtLeast(1000L)
