@@ -4,26 +4,8 @@
     android:height="216dp"
     android:viewportWidth="368"
     android:viewportHeight="216">
-    <!-- Frame 2: mid-cycle pulse for battery, wind gusts, falling rain drops, and moon halo -->
-    <!-- Battery shimmer highlight (shifted right) -->
-    <path
-        android:fillColor="#4AFACC15"
-        android:pathData="M282,35.5 L291,35.5 L291,47.5 L282,47.5 Z" />
-    <!-- Wind animated gust streaks (mid sweep) -->
-    <path
-        android:strokeColor="#E038BDF8"
-        android:strokeLineCap="round"
-        android:strokeWidth="1.6"
-        android:pathData="M280,105.9 L288,105.9 M279,109.3 L291,109.3 M278,113.0 L285,113.0" />
-    <!-- Falling rain droplets (row 2 - mid) -->
-    <path
-        android:strokeColor="#FF7DD3FC"
-        android:strokeLineCap="round"
-        android:strokeWidth="1.5"
-        android:pathData="M279.8,146.6 L278.8,149.6 M283.4,147.6 L282.4,150.8 M287.0,146.4 L286.0,149.4" />
-    <!-- Moon soft breathing halo ring (expanded glow) -->
-    <path
-        android:strokeColor="#88FEF3C7"
-        android:strokeWidth="1.6"
-        android:pathData="M284,161.4 A12.6,12.6 0 1,1 283.99,161.4 Z" />
+    <path android:fillColor="#55FACC15" android:pathData="M282,35.5 L290,35.5 L290,47.5 L282,47.5 Z" />
+    <path android:strokeColor="#F038BDF8" android:strokeLineCap="round" android:strokeWidth="1.75" android:pathData="M276.5,103.5 L287.5,103.5 M275.5,108.0 L290.5,108.0 M278,112.5 L287,112.5" />
+    <path android:strokeColor="#FF7DD3FC" android:strokeLineCap="round" android:strokeWidth="1.65" android:pathData="M278.8,145.4 L277.6,149.0 M283.5,147.2 L282.3,150.8 M288.2,145.2 L287.0,148.8" />
+    <path android:strokeColor="#9EFEF3C7" android:strokeWidth="1.75" android:pathData="M285,162.0 A12.0,12.0 0 1,1 284.99,162.0 Z" />
 </vector>

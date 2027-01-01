@@ -1,0 +1,42 @@
+<?xml version="1.0" encoding="utf-8"?>
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="200dp"
+    android:height="200dp"
+    android:viewportWidth="200"
+    android:viewportHeight="200">
+    <!-- Inner radar phosphor veil (r=65 keeps outer 60-tick ring vivid while dimming date/city until the beam sweeps over) -->
+    <path
+        android:fillColor="#D40C121D"
+        android:pathData="M100,100 L100,35 A65,65 0 1,1 35.25,105.67 Z" />
+    <!-- Trailing phosphor fade transition sector (265 to 295 deg) -->
+    <path
+        android:fillColor="#6E0C121D"
+        android:pathData="M100,100 L35.25,105.67 A65,65 0 0,1 41.09,72.53 Z" />
+    <!-- Layered translucent golden radar sweep beam trailing behind 12 o'clock -->
+    <path
+        android:fillColor="#18FACC15"
+        android:pathData="M100,100 L35.65,46.01 A84,84 0 0,1 100,16 Z" />
+    <path
+        android:fillColor="#26FACC15"
+        android:pathData="M100,100 L51.82,31.19 A84,84 0 0,1 100,16 Z" />
+    <path
+        android:fillColor="#38FACC15"
+        android:pathData="M100,100 L69.90,21.58 A84,84 0 0,1 100,16 Z" />
+    <path
+        android:fillColor="#52FDE047"
+        android:pathData="M100,100 L88.31,16.82 A84,84 0 0,1 100,16 Z" />
+    <!-- Bright leading radar beam -->
+    <path
+        android:strokeColor="#F5FEF08A"
+        android:strokeLineCap="round"
+        android:strokeWidth="2.6"
+        android:pathData="M100,100 L100,16" />
+    <!-- Outer halo glow at needle tip -->
+    <path
+        android:fillColor="#62FACC15"
+        android:pathData="M100,12 A8,8 0 1,1 99.99,12 Z" />
+    <!-- Crisp bright tip dot -->
+    <path
+        android:fillColor="#FFFEF9C3"
+        android:pathData="M100,16.2 A3.8,3.8 0 1,1 99.99,16.2 Z" />
+</vector>

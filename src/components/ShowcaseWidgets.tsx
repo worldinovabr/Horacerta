@@ -243,8 +243,8 @@ function renderWindIcon(size: number, uid: string, animate = false, windKmh: num
 
 function renderRainProbIcon(size: number, uid: string, animate = false, rainProb: number | null = null) {
   const cId = `rainc-g-${uid}`;
-  const activeRain = (rainProb ?? 35) >= 10;
-  const dropSpeed = (rainProb ?? 35) >= 70 ? 0.82 : (rainProb ?? 35) >= 40 ? 1.05 : 1.35;
+  const prob = rainProb ?? 35;
+  const dropSpeed = prob >= 70 ? 0.78 : prob >= 35 ? 0.98 : 1.25;
   return (
     <svg
       width={size}
@@ -267,21 +267,21 @@ function renderRainProbIcon(size: number, uid: string, animate = false, rainProb
       />
       <line
         x1="8.2" y1="15.8" x2="7.1" y2="18.8"
-        stroke="#60A5FA" strokeWidth="1.6" strokeLinecap="round"
-        className={animate && activeRain ? 'anim-raindrop-mini' : undefined}
-        style={animate && activeRain ? { animationDuration: `${dropSpeed}s`, animationDelay: '0s' } : undefined}
+        stroke="#60A5FA" strokeWidth="1.65" strokeLinecap="round"
+        className={animate ? 'anim-raindrop-mini' : undefined}
+        style={animate ? { animationDuration: `${dropSpeed}s`, animationDelay: '0s' } : undefined}
       />
       <line
         x1="12.1" y1="16.0" x2="11.0" y2="19.2"
-        stroke="#38BDF8" strokeWidth="1.6" strokeLinecap="round"
-        className={animate && activeRain ? 'anim-raindrop-mini' : undefined}
-        style={animate && activeRain ? { animationDuration: `${dropSpeed}s`, animationDelay: `${(-dropSpeed * 0.36).toFixed(2)}s` } : undefined}
+        stroke="#38BDF8" strokeWidth="1.65" strokeLinecap="round"
+        className={animate ? 'anim-raindrop-mini' : undefined}
+        style={animate ? { animationDuration: `${dropSpeed}s`, animationDelay: `${(-dropSpeed * 0.36).toFixed(2)}s` } : undefined}
       />
       <line
         x1="16.0" y1="15.8" x2="14.9" y2="18.8"
-        stroke="#60A5FA" strokeWidth="1.6" strokeLinecap="round"
-        className={animate && activeRain ? 'anim-raindrop-mini' : undefined}
-        style={animate && activeRain ? { animationDuration: `${dropSpeed}s`, animationDelay: `${(-dropSpeed * 0.72).toFixed(2)}s` } : undefined}
+        stroke="#60A5FA" strokeWidth="1.65" strokeLinecap="round"
+        className={animate ? 'anim-raindrop-mini' : undefined}
+        style={animate ? { animationDuration: `${dropSpeed}s`, animationDelay: `${(-dropSpeed * 0.72).toFixed(2)}s` } : undefined}
       />
     </svg>
   );
@@ -349,15 +349,21 @@ export const ShowcaseWidget: React.FC<ShowcaseWidgetProps> = React.memo(({
   onRefreshWeather,
 }) => {
   const uid = useId().replace(/:/g, '');
-  const radarSyncRef = React.useRef<{ cycleSec: number; delaySec: number } | null>(null);
+  const radarSyncRef = React.useRef<{ cycleSec: number; animOn: boolean; delaySec: number } | null>(null);
   const speedPct = Math.max(25, Math.min(1200, config.radarSpeed ?? 100));
   const radarCycleSec = 60 / (speedPct / 100);
-  if (!radarSyncRef.current || Math.abs(radarSyncRef.current.cycleSec - radarCycleSec) > 0.001) {
+  const radarAnimActive = Boolean(config.animRing);
+  if (
+    !radarSyncRef.current ||
+    Math.abs(radarSyncRef.current.cycleSec - radarCycleSec) > 0.001 ||
+    radarSyncRef.current.animOn !== radarAnimActive
+  ) {
+    const liveNow = new Date();
     const delaySec =
       speedPct === 100
-        ? now.getSeconds() + now.getMilliseconds() / 1000
-        : (now.getTime() / 1000) % radarCycleSec;
-    radarSyncRef.current = { cycleSec: radarCycleSec, delaySec };
+        ? liveNow.getSeconds() + liveNow.getMilliseconds() / 1000
+        : (liveNow.getTime() / 1000) % radarCycleSec;
+    radarSyncRef.current = { cycleSec: radarCycleSec, animOn: radarAnimActive, delaySec };
   }
   const rawHours = now.getHours();
   const displayHours = config.use24Hour
@@ -399,6 +405,10 @@ export const ShowcaseWidget: React.FC<ShowcaseWidgetProps> = React.memo(({
     config.weatherEffectMode,
     weather?.weatherCode ?? 2
   );
+  const weatherIconCondition =
+    config.weatherEffectMode === 'auto' && (weather?.weatherCode ?? 2) === 2
+      ? 'partly'
+      : condition;
 
   const sizeMultiplier =
     config.widgetSize === 'small'
@@ -473,27 +483,46 @@ export const ShowcaseWidget: React.FC<ShowcaseWidgetProps> = React.memo(({
     </div>
   );
 
-  const renderWeatherPill = (size = 30, textPx = 13.5, stackVertical = false) => {
+  const fitTextPx = (text: string, targetPx: number, maxWidthPx: number, minPx = 8) => {
+    const estW = Math.max(1, text.length * targetPx * 0.56);
+    if (estW <= maxWidthPx) return Math.round(targetPx);
+    return Math.max(minPx, Math.floor((targetPx * maxWidthPx) / estW));
+  };
+
+  const renderWeatherPill = (
+    size = 30,
+    textPx = 13.5,
+    stackVertical = false,
+    maxWidthPx = 126
+  ) => {
+    const labelStr = `${cityLabel} | ${tempText}`;
+    const iconSz = Math.round(size * Math.min(1.95, Math.max(0.65, iconFactor)));
+    const textBudget = stackVertical
+      ? maxWidthPx
+      : Math.max(48, maxWidthPx - (config.showIcons3d ? iconSz + 8 : 0));
+    const fittedPx = fitTextPx(labelStr, textPx * cityFontFactor, textBudget, 8);
     const content = (
       <div
-        className={`flex ${
-          stackVertical ? 'flex-col items-center gap-0.5' : 'flex-row items-center gap-2'
+        className={`flex max-w-full ${
+          stackVertical ? 'flex-col items-center gap-0.5' : 'flex-row items-center gap-1.5'
         }`}
+        style={{ maxWidth: `${maxWidthPx}px` }}
       >
         {config.showIcons3d && (
-          <div className={animIcons ? 'anim-icon-gentle' : ''}>
-            <Icon3D name="weather" size={Math.round(size * Math.min(1.95, Math.max(0.65, iconFactor)))} animate={animIcons} />
+          <div className={`shrink-0 ${animIcons ? 'anim-icon-gentle' : ''}`}>
+            <Icon3D name="weather" weatherCondition={weatherIconCondition} size={iconSz} animate={animIcons} />
           </div>
         )}
         <span
-          className="font-medium tracking-tight whitespace-nowrap"
+          className="block truncate font-medium tracking-tight"
           style={{
-            fontSize: `${Math.round(textPx * cityFontFactor)}px`,
+            maxWidth: `${textBudget}px`,
+            fontSize: `${fittedPx}px`,
             color: config.textColor || '#F8FAFC',
             textShadow: '0 1px 10px rgba(0, 0, 0, 0.82)',
           }}
         >
-          {cityLabel} | {tempText}
+          {labelStr}
         </span>
       </div>
     );
@@ -502,7 +531,7 @@ export const ShowcaseWidget: React.FC<ShowcaseWidgetProps> = React.memo(({
       <button
         type="button"
         onClick={onRefreshWeather ?? onOpenLocation}
-        className="cursor-pointer transition-opacity hover:opacity-100 opacity-95"
+        className="max-w-full cursor-pointer transition-opacity hover:opacity-100 opacity-95"
       >
         {content}
       </button>
@@ -772,7 +801,7 @@ export const ShowcaseWidget: React.FC<ShowcaseWidgetProps> = React.memo(({
                 </span>
               )}
               {config.showWeather && !cityBelow && (
-                <div className="pointer-events-auto">{renderWeatherPill(24, 11.5, true)}</div>
+                <div className="pointer-events-auto">{renderWeatherPill(24, 11.5, true, 108)}</div>
               )}
             </div>
           </>
@@ -788,14 +817,14 @@ export const ShowcaseWidget: React.FC<ShowcaseWidgetProps> = React.memo(({
               </span>
             )}
             {config.showWeather && !cityBelow && (
-              <div className="pointer-events-auto mt-1">{renderWeatherPill(20, 10.5, false)}</div>
+              <div className="pointer-events-auto mt-1">{renderWeatherPill(20, 10.5, false, 116)}</div>
             )}
           </div>
         )}
 
         {config.showWeather && cityBelow && (
-          <div className="absolute bottom-1 left-1/2 z-20 -translate-x-1/2 flex items-center justify-center">
-            {renderWeatherPill(28, 14.5, false)}
+          <div className="absolute bottom-1 left-1/2 z-20 flex max-w-[344px] -translate-x-1/2 items-center justify-center">
+            {renderWeatherPill(28, 14.5, false, 336)}
           </div>
         )}
       </div>
@@ -822,11 +851,11 @@ export const ShowcaseWidget: React.FC<ShowcaseWidgetProps> = React.memo(({
                 </div>
               )}
             </div>
-            <div className="pt-0.5 flex items-center gap-1.5">
+            <div className="pt-0.5 flex items-center gap-1.5 max-w-[138px]">
               {config.showIcons3d && (
                 <ThermometerIcon tempC={curC} height={Math.round(30 * Math.min(1.9, Math.max(0.65, iconFactor)))} animate={animIcons} />
               )}
-              {renderWeatherPill(38, 12.2, true)}
+              {renderWeatherPill(38, 12.2, true, 104)}
             </div>
           </div>
 
@@ -948,7 +977,7 @@ export const ShowcaseWidget: React.FC<ShowcaseWidgetProps> = React.memo(({
                 </div>
               )}
             </div>
-            <div className="pt-0.5">{renderWeatherPill(40, 12.5, true)}</div>
+            <div className="pt-0.5 max-w-[126px]">{renderWeatherPill(40, 12.5, true, 122)}</div>
           </div>
 
           <div className="relative flex items-end gap-2 pt-2">
@@ -1168,7 +1197,7 @@ export const ShowcaseWidget: React.FC<ShowcaseWidgetProps> = React.memo(({
                 </span>
               )}
               {config.showWeather && !cityBelow && (
-                <div className="pointer-events-auto">{renderWeatherPill(26, 11, true)}</div>
+                <div className="pointer-events-auto">{renderWeatherPill(26, 11, true, 114)}</div>
               )}
             </div>
           </>
@@ -1187,18 +1216,18 @@ export const ShowcaseWidget: React.FC<ShowcaseWidgetProps> = React.memo(({
               </span>
             )}
             {config.showWeather && !cityBelow && (
-              <div className="pointer-events-auto mt-1">{renderWeatherPill(20, 10, false)}</div>
+              <div className="pointer-events-auto mt-1">{renderWeatherPill(20, 10, false, 124)}</div>
             )}
           </div>
         )}
 
         {/* Right vertical LED battery + animated icon + 3D weather */}
         <div
-          className="absolute top-3 bottom-3 z-20 flex w-[78px] flex-col items-center justify-between"
-          style={{ right: `${Math.max(0, 8 - Math.round(spreadShift * 0.5))}px` }}
+          className="absolute top-3 bottom-3 z-20 flex w-[92px] flex-col items-end justify-between"
+          style={{ right: `${Math.max(2, 8 - Math.round(spreadShift * 0.5))}px` }}
         >
           {showSides ? (
-          <div className="flex flex-col items-center gap-1">
+          <div className="flex w-[74px] flex-col items-center gap-1 self-end">
             <div className="flex items-center gap-1">
               {config.showIcons3d && (
                 <DynamicBatteryIcon
@@ -1229,7 +1258,7 @@ export const ShowcaseWidget: React.FC<ShowcaseWidgetProps> = React.memo(({
             </div>
           </div>
           ) : <div />}
-          {config.showWeather && cityBelow && renderWeatherPill(38, 10.5, true)}
+          {config.showWeather && cityBelow && renderWeatherPill(38, 10.5, true, 90)}
         </div>
       </div>
     );
@@ -1361,8 +1390,8 @@ export const ShowcaseWidget: React.FC<ShowcaseWidgetProps> = React.memo(({
         </div>
         )}
         {config.showWeather && (
-          <div className="absolute bottom-2 right-2 z-20">
-            {renderWeatherPill(38, 12, true)}
+          <div className="absolute bottom-2 right-2 z-20 max-w-[104px]">
+            {renderWeatherPill(38, 12, true, 102)}
           </div>
         )}
       </div>
@@ -1734,59 +1763,63 @@ export const ShowcaseWidget: React.FC<ShowcaseWidgetProps> = React.memo(({
           </svg>
 
           {/* Synchronized radar sweep cone + glowing needle + tip dot (speed configurable) */}
-          <svg
-            key={`sweep-${speedPct}`}
-            width={dialSize}
-            height={dialSize}
-            viewBox={`0 0 ${dialSize} ${dialSize}`}
-            className={`pointer-events-none absolute inset-0 overflow-visible ${config.animRing ? 'anim-radar-sweep' : ''}`}
+          <div
+            key={`sweep-${speedPct}-${radarAnimActive ? 1 : 0}`}
+            className={`pointer-events-none absolute inset-0 ${radarAnimActive ? 'anim-radar-sweep' : ''}`}
             style={
-              config.animRing
+              radarAnimActive
                 ? { animationDuration: durCss, animationDelay: dateDelay }
                 : { transform: `rotate(${sweepAngleDeg}deg) translateZ(0)`, transformOrigin: 'center center' }
             }
           >
-            <defs>
-              <linearGradient id={sweepGradId} x1="0.2" y1="0.9" x2="0.8" y2="0.1">
-                <stop offset="0%" stopColor={sweepColor} stopOpacity="0" />
-                <stop offset="55%" stopColor={sweepColor} stopOpacity="0.15" />
-                <stop offset="100%" stopColor={sweepColor} stopOpacity="0.48" />
-              </linearGradient>
-            </defs>
-            {/* Translucent trailing sweep sector (~50 deg wide leading up to 12 o'clock) */}
-            <path
-              d={`M ${dialCx} ${dialCy} L ${(dialCx + Math.cos((-140 * Math.PI) / 180) * 60).toFixed(2)} ${(dialCy + Math.sin((-140 * Math.PI) / 180) * 60).toFixed(2)} A 60 60 0 0 1 ${dialCx} ${dialCy - 60} Z`}
-              fill={`url(#${sweepGradId})`}
-            />
-            {/* Leading luminous radar needle */}
-            <line
-              x1={dialCx}
-              y1={dialCy}
-              x2={dialCx}
-              y2={dialCy - 60}
-              stroke="#FEF08A"
-              strokeWidth="2.0"
-              strokeLinecap="round"
-              opacity="0.96"
-            />
-            {/* Tip halo + bright glowing dot */}
-            <circle cx={dialCx} cy={dialCy - 57} r="6.0" fill={sweepColor} opacity="0.34" />
-            <circle cx={dialCx} cy={dialCy - 57} r="3.0" fill="#FEF9C3" />
-          </svg>
+            <svg
+              width={dialSize}
+              height={dialSize}
+              viewBox={`0 0 ${dialSize} ${dialSize}`}
+              className="overflow-visible"
+            >
+              <defs>
+                <linearGradient id={sweepGradId} x1="0.2" y1="0.9" x2="0.8" y2="0.1">
+                  <stop offset="0%" stopColor={sweepColor} stopOpacity="0" />
+                  <stop offset="55%" stopColor={sweepColor} stopOpacity="0.16" />
+                  <stop offset="100%" stopColor={sweepColor} stopOpacity="0.52" />
+                </linearGradient>
+              </defs>
+              {/* Translucent trailing sweep sector (~50 deg wide leading up to 12 o'clock) */}
+              <path
+                d={`M ${dialCx} ${dialCy} L ${(dialCx + Math.cos((-140 * Math.PI) / 180) * 60).toFixed(2)} ${(dialCy + Math.sin((-140 * Math.PI) / 180) * 60).toFixed(2)} A 60 60 0 0 1 ${dialCx} ${dialCy - 60} Z`}
+                fill={`url(#${sweepGradId})`}
+              />
+              {/* Leading luminous radar needle */}
+              <line
+                x1={dialCx}
+                y1={dialCy}
+                x2={dialCx}
+                y2={dialCy - 60}
+                stroke="#FEF08A"
+                strokeWidth="2.0"
+                strokeLinecap="round"
+                opacity="0.96"
+              />
+              {/* Tip halo + bright glowing dot */}
+              <circle cx={dialCx} cy={dialCy - 57} r="6.0" fill={sweepColor} opacity="0.34" />
+              <circle cx={dialCx} cy={dialCy - 57} r="3.0" fill="#FEF9C3" />
+            </svg>
+          </div>
 
           {/* Inside circle: Date with full weekday name (TOP, reveals at 0s) & City (BOTTOM, reveals at half-cycle) */}
-          <div className="relative z-10 flex h-full w-full flex-col items-center justify-between py-[23px] px-[10px] pointer-events-none">
+          <div className="relative z-10 flex h-full w-full flex-col items-center justify-between py-[23px] px-[14px] pointer-events-none">
             {config.showDate ? (
               <div
-                key={`date-${speedPct}`}
-                className={`text-center font-semibold tracking-[0.02em] leading-tight ${config.animRing ? 'anim-radar-phosphor' : ''}`}
+                key={`date-${speedPct}-${radarAnimActive ? 1 : 0}`}
+                className={`max-w-[96px] truncate text-center font-semibold tracking-[0.02em] leading-tight ${radarAnimActive ? 'anim-radar-phosphor' : ''}`}
                 style={{
-                  fontSize: `${Math.min(21, Math.round(11.5 * Math.min(1.85, cityFontFactor)))}px`,
+                  fontSize: `${fitTextPx(fullDateLabel, 11.5 * Math.min(1.85, cityFontFactor), 94, 8)}px`,
                   color: config.textColor || '#F8FAFC',
-                  textShadow: `0 0 10px ${hexToRgba(sweepColor, 70)}, 0 1px 6px rgba(0,0,0,0.9)`,
-                  animationDuration: config.animRing ? durCss : undefined,
-                  animationDelay: config.animRing ? dateDelay : undefined,
-                  opacity: config.animRing ? undefined : 0.92,
+                  textShadow: `0 0 10px ${hexToRgba(sweepColor, 72)}, 0 1px 6px rgba(0,0,0,0.9)`,
+                  animationDuration: radarAnimActive ? durCss : undefined,
+                  animationDelay: radarAnimActive ? dateDelay : undefined,
+                  opacity: radarAnimActive ? undefined : 0.92,
                 }}
               >
                 {fullDateLabel}
@@ -1797,15 +1830,15 @@ export const ShowcaseWidget: React.FC<ShowcaseWidgetProps> = React.memo(({
 
             {config.showWeather ? (
               <div
-                key={`city-${speedPct}`}
-                className={`max-w-full truncate text-center font-semibold tracking-[0.02em] ${config.animRing ? 'anim-radar-phosphor' : ''}`}
+                key={`city-${speedPct}-${radarAnimActive ? 1 : 0}`}
+                className={`max-w-[92px] truncate text-center font-semibold tracking-[0.02em] ${radarAnimActive ? 'anim-radar-phosphor' : ''}`}
                 style={{
-                  fontSize: `${Math.min(22, Math.round(12 * Math.min(1.85, cityFontFactor)))}px`,
+                  fontSize: `${fitTextPx(cityLabel, 12 * Math.min(1.85, cityFontFactor), 90, 8)}px`,
                   color: config.textColor || '#F8FAFC',
-                  textShadow: `0 0 10px ${hexToRgba(sweepColor, 70)}, 0 1px 6px rgba(0,0,0,0.9)`,
-                  animationDuration: config.animRing ? durCss : undefined,
-                  animationDelay: config.animRing ? cityDelay : undefined,
-                  opacity: config.animRing ? undefined : 0.92,
+                  textShadow: `0 0 10px ${hexToRgba(sweepColor, 72)}, 0 1px 6px rgba(0,0,0,0.9)`,
+                  animationDuration: radarAnimActive ? durCss : undefined,
+                  animationDelay: radarAnimActive ? cityDelay : undefined,
+                  opacity: radarAnimActive ? undefined : 0.92,
                 }}
               >
                 {cityLabel}
@@ -1957,11 +1990,11 @@ export const ShowcaseWidget: React.FC<ShowcaseWidgetProps> = React.memo(({
                 </div>
               )}
             </div>
-            <div className="pt-0.5 flex items-center gap-1.5">
+            <div className="pt-0.5 flex items-center gap-1.5 max-w-[138px]">
               {config.showIcons3d && (
                 <ThermometerIcon tempC={curC} height={Math.round(28 * Math.min(1.9, Math.max(0.65, iconFactor)))} animate={animIcons} />
               )}
-              {renderWeatherPill(36, 12.2, false)}
+              {renderWeatherPill(36, 12.2, false, 108)}
             </div>
           </div>
 

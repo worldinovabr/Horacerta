@@ -39,10 +39,36 @@ const ICON_MAP: Record<
   },
 };
 
+export type Weather3DCondition = 'sun' | 'partly' | 'cloud' | 'rain' | 'storm';
+
+const WEATHER_3D_SRC: Record<Weather3DCondition, { src: string; alt: string }> = {
+  sun: {
+    src: './src/assets/images/opt/icon_3d_sun_glow_1798842624225.jpg',
+    alt: 'Ícone 3D de sol',
+  },
+  partly: {
+    src: './src/assets/images/opt/icon_3d_weather_suncloud_1798684863613.jpg',
+    alt: 'Ícone 3D de sol com nuvens',
+  },
+  cloud: {
+    src: './src/assets/images/opt/icon_3d_cloud_fluffy_1798842625003.jpg',
+    alt: 'Ícone 3D de nuvens',
+  },
+  rain: {
+    src: './src/assets/images/opt/icon_3d_rain_cloud_1798842625519.jpg',
+    alt: 'Ícone 3D de chuva',
+  },
+  storm: {
+    src: './src/assets/images/opt/icon_3d_storm_bolt_1798842625151.jpg',
+    alt: 'Ícone 3D de tempestade',
+  },
+};
+
 interface Icon3DProps {
   name: Icon3DName;
   size?: number;
   animate?: boolean;
+  weatherCondition?: Weather3DCondition;
   className?: string;
 }
 
@@ -50,10 +76,14 @@ export const Icon3D: React.FC<Icon3DProps> = React.memo(({
   name,
   size = 28,
   animate = true,
+  weatherCondition,
   className = '',
 }) => {
   const [failed, setFailed] = useState(false);
   const entry = ICON_MAP[name];
+  const weatherOverride = name === 'weather' && weatherCondition ? WEATHER_3D_SRC[weatherCondition] : null;
+  const imgSrc = weatherOverride?.src ?? entry.src;
+  const imgAlt = weatherOverride?.alt ?? entry.alt;
   const Fallback = entry.Fallback;
 
   if (failed) {
@@ -75,8 +105,8 @@ export const Icon3D: React.FC<Icon3DProps> = React.memo(({
       style={{ width: size, height: size }}
     >
       <img
-        src={entry.src}
-        alt={entry.alt}
+        src={imgSrc}
+        alt={imgAlt}
         decoding="async"
         draggable={false}
         referrerPolicy="no-referrer"

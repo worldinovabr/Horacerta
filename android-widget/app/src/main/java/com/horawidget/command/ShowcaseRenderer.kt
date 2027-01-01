@@ -355,12 +355,13 @@ object ShowcaseRenderer {
             "radar" -> drawRadar(canvas, settings, battPct, battFrac, isChargingVisual, currentTempC, tempFrac, cleanMin, cleanMax, cityText, cityScale, iconScale, secProgress, condition, animTimeSeconds, useNativeLauncherAnims, weatherBmp, textPaint, bmpPaint)
             "mesh" -> drawMesh(canvas, settings, battPct, battFrac, isChargingVisual, currentTempC, tempFrac, cleanMin, cleanMax, cityText, cityScale, iconScale, condition, animTimeSeconds, useNativeLauncherAnims, weatherBmp, textPaint, bmpPaint)
             "candles" -> drawCandles(canvas, settings, battPct, battFrac, isChargingVisual, minC, currentTempC, maxC, cleanMin, tempText, cleanMax, cityText, cityScale, iconScale, condition, animTimeSeconds, useNativeLauncherAnims, weatherBmp, textPaint, bmpPaint)
-            "radarpro" -> drawRadarTelemetry(canvas, settings, isGlow = false, battPct, battFrac, isChargingVisual, currentTempC, tempFrac, cleanMin, cleanMax, tempText, cityScale, iconScale, secProgress, condition, animTimeSeconds, useNativeLauncherAnims, windSpeedKmh, rainProbPct, textPaint)
-            "radarglow" -> drawRadarTelemetry(canvas, settings, isGlow = true, battPct, battFrac, isChargingVisual, currentTempC, tempFrac, cleanMin, cleanMax, tempText, cityScale, iconScale, secProgress, condition, animTimeSeconds, useNativeLauncherAnims, windSpeedKmh, rainProbPct, textPaint)
+            "radarpro" -> drawRadarTelemetry(context, canvas, settings, isGlow = false, battPct, battFrac, isChargingVisual, currentTempC, tempFrac, cleanMin, cleanMax, tempText, cityScale, iconScale, secProgress, condition, animTimeSeconds, useNativeLauncherAnims, windSpeedKmh, rainProbPct, textPaint)
+            "radarglow" -> drawRadarTelemetry(context, canvas, settings, isGlow = true, battPct, battFrac, isChargingVisual, currentTempC, tempFrac, cleanMin, cleanMax, tempText, cityScale, iconScale, secProgress, condition, animTimeSeconds, useNativeLauncherAnims, windSpeedKmh, rainProbPct, textPaint)
         }
 
         if (showFooterTelemetry) {
             drawTelemetryStrip(
+                context = context,
                 canvas = canvas,
                 cx = 184f,
                 cy = 226f,
@@ -368,11 +369,43 @@ object ShowcaseRenderer {
                 textColor = settings.resolvedTextColor(),
                 windSpeedKmh = windSpeedKmh,
                 rainProbPct = rainProbPct,
-                textPaint = textPaint
+                textPaint = textPaint,
+                animT = animTimeSeconds,
+                animate = settings.animIcons3d
             )
         }
 
         canvas.restore()
+    }
+
+    private fun drawFittedText(
+        canvas: Canvas,
+        text: String,
+        x: Float,
+        y: Float,
+        maxWidth: Float,
+        baseTextSize: Float,
+        minTextSize: Float,
+        paint: Paint
+    ) {
+        val savedSize = paint.textSize
+        paint.textSize = baseTextSize
+        val w = paint.measureText(text)
+        if (w > maxWidth && w > 1f) {
+            val scaled = (baseTextSize * (maxWidth / w)).coerceAtLeast(minTextSize)
+            paint.textSize = scaled
+            if (paint.measureText(text) > maxWidth) {
+                var trimmed = text
+                while (trimmed.length > 2 && paint.measureText("$trimmed…") > maxWidth) {
+                    trimmed = trimmed.dropLast(1)
+                }
+                canvas.drawText(if (trimmed == text) text else "$trimmed…", x, y, paint)
+                paint.textSize = savedSize
+                return
+            }
+        }
+        canvas.drawText(text, x, y, paint)
+        paint.textSize = savedSize
     }
 
     private fun dayProgressFrac(): Float {
@@ -552,28 +585,40 @@ object ShowcaseRenderer {
         // Weather icon + city label (respects cityPosition: inside center dial vs below)
         if (s.showWeather) {
             if (s.cityPosition == "inside") {
-                textPaint.textSize = (10.2f * cityScale.coerceAtMost(1.32f)).coerceIn(8.5f, 13.5f)
+                val baseSize = (10.2f * cityScale.coerceAtMost(1.32f)).coerceIn(8.5f, 13.5f)
                 textPaint.color = s.resolvedTextColor()
                 val iconSz = if (s.showIcons3d && weatherBmp != null) (20f * iconScale).coerceIn(14f, 26f) else 0f
-                val maxLabel = if (cityText.length > 15) cityText.take(14) + "…" else cityText
                 if (iconSz > 0f && weatherBmp != null) {
                     val iy = 54f - iconSz * 0.5f
                     canvas.drawBitmap(weatherBmp, null, RectF(184f - iconSz * 0.5f, iy, 184f + iconSz * 0.5f, iy + iconSz), bmpPaint)
                 }
                 textPaint.textAlign = Paint.Align.CENTER
-                canvas.drawText(maxLabel, 184f, if (s.clockPosition == "above") 138f else 144f, textPaint)
+                drawFittedText(canvas, cityText, 184f, if (s.clockPosition == "above") 138f else 144f, 102f, baseSize, 7.5f, textPaint)
             } else {
-                textPaint.textSize = 14f * cityScale
-                textPaint.color = s.resolvedTextColor()
-                val labelW = textPaint.measureText(cityText)
                 val iconSz = if (s.showIcons3d && weatherBmp != null) (28f * iconScale).coerceIn(18f, 38f) else 0f
-                val startX = 184f - (iconSz + (if (iconSz > 0) 6f else 0f) + labelW) * 0.5f
+                val gap = if (iconSz > 0f) 6f else 0f
+                val maxLabelW = (340f - iconSz - gap).coerceAtLeast(100f)
+                val baseSize = (14f * cityScale).coerceIn(10f, 28f)
+                textPaint.textSize = baseSize
+                val rawW = textPaint.measureText(cityText)
+                val fitSize = if (rawW > maxLabelW && rawW > 1f) (baseSize * (maxLabelW / rawW)).coerceAtLeast(9f) else baseSize
+                textPaint.textSize = fitSize
+                var renderLabel = cityText
+                if (textPaint.measureText(renderLabel) > maxLabelW) {
+                    while (renderLabel.length > 2 && textPaint.measureText("$renderLabel…") > maxLabelW) {
+                        renderLabel = renderLabel.dropLast(1)
+                    }
+                    if (renderLabel != cityText) renderLabel = "$renderLabel…"
+                }
+                val labelW = textPaint.measureText(renderLabel)
+                textPaint.color = s.resolvedTextColor()
+                val startX = 184f - (iconSz + gap + labelW) * 0.5f
                 if (iconSz > 0f && weatherBmp != null) {
                     val iy = 194f - iconSz * 0.5f
                     canvas.drawBitmap(weatherBmp, null, RectF(startX, iy, startX + iconSz, iy + iconSz), bmpPaint)
                 }
                 textPaint.textAlign = Paint.Align.LEFT
-                canvas.drawText(cityText, startX + iconSz + (if (iconSz > 0) 6f else 0f), 199f, textPaint)
+                canvas.drawText(renderLabel, startX + iconSz + gap, 199f, textPaint)
                 textPaint.textAlign = Paint.Align.CENTER
             }
         }
@@ -609,11 +654,10 @@ object ShowcaseRenderer {
             }
             if (s.showIcons3d && weatherBmp != null) {
                 val ws = (42f * iconScale).coerceIn(28f, 64f)
-                canvas.drawBitmap(weatherBmp, null, RectF(269f - ws * 0.5f, 37f - ws * 0.5f, 269f + ws * 0.5f, 37f + ws * 0.5f), bmpPaint)
+                canvas.drawBitmap(weatherBmp, null, RectF(264f - ws * 0.5f, 37f - ws * 0.5f, 264f + ws * 0.5f, 37f + ws * 0.5f), bmpPaint)
             }
-            textPaint.textSize = (11.5f * cityScale).coerceIn(9.5f, 19f)
             textPaint.color = s.resolvedTextColor()
-            canvas.drawText(cityText, 268f, 74f, textPaint)
+            drawFittedText(canvas, cityText, 262f, 74f, 88f, (11.5f * cityScale).coerceIn(9.5f, 19f), 7.5f, textPaint)
         }
 
         // Bottom thermal LED dot-matrix
@@ -705,10 +749,10 @@ object ShowcaseRenderer {
         if (s.showWeather) {
             if (s.showIcons3d && weatherBmp != null) {
                 val ws = (42f * iconScale).coerceIn(28f, 64f)
-                canvas.drawBitmap(weatherBmp, null, RectF(269f - ws * 0.5f, 37f - ws * 0.5f, 269f + ws * 0.5f, 37f + ws * 0.5f), bmpPaint)
+                canvas.drawBitmap(weatherBmp, null, RectF(266f - ws * 0.5f, 37f - ws * 0.5f, 266f + ws * 0.5f, 37f + ws * 0.5f), bmpPaint)
             }
-            textPaint.textSize = (11.5f * cityScale).coerceIn(9.5f, 19f); textPaint.color = s.resolvedTextColor()
-            canvas.drawText(cityText, 268f, 74f, textPaint)
+            textPaint.color = s.resolvedTextColor()
+            drawFittedText(canvas, cityText, 264f, 74f, 96f, (11.5f * cityScale).coerceIn(9.5f, 19f), 7.5f, textPaint)
         }
 
         // Left thermometer icon + min/max
@@ -907,10 +951,10 @@ object ShowcaseRenderer {
             if (s.showWeather && s.cityPosition != "inside") {
                 if (s.showIcons3d && weatherBmp != null) {
                     val ws = (40f * iconScale).coerceIn(26f, 60f)
-                    canvas.drawBitmap(weatherBmp, null, RectF(326f - ws * 0.5f, 160f - ws * 0.5f, 326f + ws * 0.5f, 160f + ws * 0.5f), bmpPaint)
+                    canvas.drawBitmap(weatherBmp, null, RectF(320f - ws * 0.5f, 160f - ws * 0.5f, 320f + ws * 0.5f, 160f + ws * 0.5f), bmpPaint)
                 }
-                textPaint.textSize = (10.5f * cityScale).coerceIn(9f, 17f); textPaint.color = s.resolvedTextColor()
-                canvas.drawText(cityText, 326f, 198f, textPaint)
+                textPaint.color = s.resolvedTextColor()
+                drawFittedText(canvas, cityText, 316f, 198f, 84f, (10.5f * cityScale).coerceIn(9f, 17f), 7.2f, textPaint)
             }
             canvas.restore()
         }
@@ -919,9 +963,8 @@ object ShowcaseRenderer {
                 val ws = (22f * iconScale).coerceIn(15f, 34f)
                 canvas.drawBitmap(weatherBmp, null, RectF(184f - ws * 0.5f, 60f - ws * 0.5f, 184f + ws * 0.5f, 60f + ws * 0.5f), bmpPaint)
             }
-            val shortCity = if (cityText.length > 15) cityText.take(14) + "…" else cityText
-            textPaint.textSize = (10.2f * cityScale.coerceAtMost(1.45f)).coerceIn(8.5f, 15f); textPaint.color = s.resolvedTextColor()
-            canvas.drawText(shortCity, 184f, if (s.clockPosition == "above") 148f else 156f, textPaint)
+            textPaint.color = s.resolvedTextColor()
+            drawFittedText(canvas, cityText, 184f, if (s.clockPosition == "above") 148f else 156f, 112f, (10.2f * cityScale.coerceAtMost(1.45f)).coerceIn(8.5f, 15f), 7.2f, textPaint)
         }
     }
 
@@ -1010,10 +1053,10 @@ object ShowcaseRenderer {
         if (s.showWeather) {
             if (s.showIcons3d && weatherBmp != null) {
                 val ws = (38f * iconScale).coerceIn(26f, 58f)
-                canvas.drawBitmap(weatherBmp, null, RectF(325f - ws * 0.5f, 163f - ws * 0.5f, 325f + ws * 0.5f, 163f + ws * 0.5f), bmpPaint)
+                canvas.drawBitmap(weatherBmp, null, RectF(320f - ws * 0.5f, 163f - ws * 0.5f, 320f + ws * 0.5f, 163f + ws * 0.5f), bmpPaint)
             }
-            textPaint.textSize = (11f * cityScale).coerceIn(9f, 18f); textPaint.color = s.resolvedTextColor()
-            canvas.drawText(cityText, 324f, 200f, textPaint)
+            textPaint.color = s.resolvedTextColor()
+            drawFittedText(canvas, cityText, 316f, 200f, 88f, (11f * cityScale).coerceIn(9f, 18f), 7.2f, textPaint)
         }
     }
 
@@ -1050,8 +1093,8 @@ object ShowcaseRenderer {
                 canvas.drawBitmap(weatherBmp, null, RectF(283f - ws * 0.5f, 37f - ws * 0.5f, 283f + ws * 0.5f, 37f + ws * 0.5f), bmpPaint)
             }
             textPaint.textAlign = Paint.Align.RIGHT
-            textPaint.textSize = (12f * cityScale).coerceIn(9.5f, 19f); textPaint.color = s.resolvedTextColor()
-            canvas.drawText(cityText, 258f, 43f, textPaint)
+            textPaint.color = s.resolvedTextColor()
+            drawFittedText(canvas, cityText, 258f, 43f, 96f, (12f * cityScale).coerceIn(9.5f, 19f), 7.5f, textPaint)
             textPaint.textAlign = Paint.Align.CENTER
         }
 
@@ -1121,138 +1164,175 @@ object ShowcaseRenderer {
         }
     }
 
-    internal fun drawWindGlyph(canvas: Canvas, cx: Float, cy: Float, r: Float) {
+    internal fun drawWindGlyph(
+        context: Context,
+        canvas: Canvas,
+        cx: Float,
+        cy: Float,
+        r: Float,
+        animT: Double = 0.0,
+        animate: Boolean = false
+    ) {
+        val gustShiftX = if (animate) (sin(animT * 3.8) * r * 0.22).toFloat() else 0f
+        val gustShiftY = if (animate) (cos(animT * 2.4) * r * 0.07).toFloat() else 0f
+        if (animate) {
+            val streakP = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+                style = Paint.Style.STROKE
+                strokeCap = Paint.Cap.ROUND
+                strokeWidth = max(1.1f, r * 0.13f)
+            }
+            for (i in 0..1) {
+                val phase = ((animT * 1.45 + i * 0.5) % 1.0).toFloat()
+                val alpha = (sin(phase * Math.PI).toFloat() * 190f).toInt().coerceIn(0, 210)
+                val sx = cx - r * 1.05f + phase * r * 1.45f
+                val sy = cy + (if (i == 0) -r * 0.36f else r * 0.38f)
+                streakP.color = Color.argb(alpha, 125, 211, 252)
+                canvas.drawLine(sx, sy, sx + r * 0.58f, sy, streakP)
+            }
+        }
+        val bmp = WidgetArtworkRenderer.getWindIcon(context)
+        if (!bmp.isRecycled) {
+            val s = r * 2.25f
+            val p = Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG)
+            canvas.drawBitmap(bmp, null, RectF(cx + gustShiftX - s * 0.5f, cy + gustShiftY - s * 0.5f, cx + gustShiftX + s * 0.5f, cy + gustShiftY + s * 0.5f), p)
+            return
+        }
         val p = Paint(Paint.ANTI_ALIAS_FLAG).apply {
             style = Paint.Style.STROKE
             strokeWidth = max(1.6f, r * 0.2f)
             strokeCap = Paint.Cap.ROUND
-            shader = LinearGradient(
-                cx - r, cy - r, cx + r, cy + r,
-                intArrayOf(Color.parseColor("#93E2FF"), Color.parseColor("#38BDF8"), Color.parseColor("#2563EB")),
-                floatArrayOf(0f, 0.55f, 1f), Shader.TileMode.CLAMP
-            )
-        }
-        val path1 = Path().apply {
-            moveTo(cx - r * 0.85f, cy - r * 0.22f)
-            lineTo(cx + r * 0.25f, cy - r * 0.22f)
-            arcTo(RectF(cx + r * 0.02f, cy - r * 0.68f, cx + r * 0.48f, cy - r * 0.22f), 90f, -250f, false)
-        }
-        val path2 = Path().apply {
-            moveTo(cx - r * 0.9f, cy + r * 0.14f)
-            lineTo(cx + r * 0.55f, cy + r * 0.14f)
-            arcTo(RectF(cx + r * 0.32f, cy - r * 0.32f, cx + r * 0.78f, cy + r * 0.14f), 90f, -230f, false)
-        }
-        val path3 = Path().apply {
-            moveTo(cx - r * 0.65f, cy + r * 0.52f)
-            lineTo(cx + r * 0.12f, cy + r * 0.52f)
-            arcTo(RectF(cx - r * 0.08f, cy + r * 0.52f, cx + r * 0.32f, cy + r * 0.92f), -90f, 220f, false)
-        }
-        canvas.drawPath(path1, p)
-        canvas.drawPath(path2, p)
-        p.alpha = 215
-        canvas.drawPath(path3, p)
-    }
-
-    internal fun drawRainProbGlyph(canvas: Canvas, cx: Float, cy: Float, r: Float) {
-        val cloud = Path().apply {
-            addCircle(cx - r * 0.35f, cy - r * 0.08f, r * 0.38f, Path.Direction.CW)
-            addCircle(cx + r * 0.04f, cy - r * 0.28f, r * 0.45f, Path.Direction.CW)
-            addCircle(cx + r * 0.42f, cy - r * 0.08f, r * 0.34f, Path.Direction.CW)
-            addRoundRect(RectF(cx - r * 0.7f, cy - r * 0.1f, cx + r * 0.74f, cy + r * 0.28f), r * 0.22f, r * 0.22f, Path.Direction.CW)
-        }
-        val fill = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-            shader = LinearGradient(
-                cx, cy - r * 0.75f, cx, cy + r * 0.3f,
-                intArrayOf(Color.parseColor("#E2E8F0"), Color.parseColor("#94A3B8"), Color.parseColor("#64748B")),
-                floatArrayOf(0f, 0.6f, 1f), Shader.TileMode.CLAMP
-            )
-        }
-        canvas.drawPath(cloud, fill)
-        val drop = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-            style = Paint.Style.STROKE
-            strokeWidth = max(1.3f, r * 0.16f)
-            strokeCap = Paint.Cap.ROUND
             color = Color.parseColor("#38BDF8")
         }
-        canvas.drawLine(cx - r * 0.36f, cy + r * 0.44f, cx - r * 0.48f, cy + r * 0.78f, drop)
-        canvas.drawLine(cx + r * 0.02f, cy + r * 0.46f, cx - r * 0.1f, cy + r * 0.84f, drop)
-        canvas.drawLine(cx + r * 0.4f, cy + r * 0.44f, cx + r * 0.28f, cy + r * 0.78f, drop)
+        canvas.drawLine(cx + gustShiftX - r * 0.8f, cy + gustShiftY, cx + gustShiftX + r * 0.6f, cy + gustShiftY, p)
     }
 
-    internal fun drawMoonPhaseDisc(canvas: Canvas, cx: Float, cy: Float, r: Float, phase: Float) {
-        // Outer soft halo
-        canvas.drawCircle(cx, cy, r * 1.18f, Paint(Paint.ANTI_ALIAS_FLAG).apply {
-            color = Color.argb(38, 253, 240, 196)
-        })
-        // Dark shadowed lunar body
-        val darkPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-            shader = RadialGradient(
-                cx - r * 0.3f, cy - r * 0.3f, r * 1.6f,
-                intArrayOf(Color.parseColor("#334155"), Color.parseColor("#1E293B"), Color.parseColor("#0F172A")),
-                floatArrayOf(0f, 0.7f, 1f), Shader.TileMode.CLAMP
-            )
+    internal fun drawRainProbGlyph(
+        context: Context,
+        canvas: Canvas,
+        cx: Float,
+        cy: Float,
+        r: Float,
+        animT: Double = 0.0,
+        animate: Boolean = false
+    ) {
+        val hoverY = if (animate) (sin(animT * 2.9) * r * 0.10).toFloat() else 0f
+        val bmp = WidgetArtworkRenderer.getRainIcon(context)
+        if (!bmp.isRecycled) {
+            val s = r * 2.28f
+            val p = Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG)
+            canvas.drawBitmap(bmp, null, RectF(cx - s * 0.5f, cy + hoverY - s * 0.5f, cx + s * 0.5f, cy + hoverY + s * 0.5f), p)
+        } else {
+            val drop = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+                color = Color.parseColor("#38BDF8")
+                style = Paint.Style.FILL
+            }
+            canvas.drawCircle(cx, cy + hoverY, r * 0.6f, drop)
         }
-        canvas.drawCircle(cx, cy, r, darkPaint)
+        if (animate) {
+            val dropP = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+                style = Paint.Style.STROKE
+                strokeCap = Paint.Cap.ROUND
+                strokeWidth = max(1.25f, r * 0.14f)
+            }
+            for (i in 0..2) {
+                val p = ((animT * 1.55 + i * 0.34) % 1.0).toFloat()
+                val dx = cx + (i - 1) * r * 0.44f - p * r * 0.16f
+                val dy = cy + r * 0.32f + p * r * 0.62f
+                val a = (sin(p * Math.PI).toFloat() * 235f).toInt().coerceIn(0, 245)
+                dropP.color = Color.argb(a, 96, 165, 250)
+                canvas.drawLine(dx, dy, dx - r * 0.12f, dy + r * 0.34f, dropP)
+            }
+        }
+    }
 
-        val clip = Path().apply { addCircle(cx, cy, r, Path.Direction.CW) }
+    internal fun drawMoonPhaseDisc(
+        context: Context,
+        canvas: Canvas,
+        cx: Float,
+        cy: Float,
+        r: Float,
+        phase: Float,
+        animT: Double = 0.0,
+        animate: Boolean = false
+    ) {
+        val pulse = if (animate) (0.5f + 0.5f * sin(animT * 2.4).toFloat()) else 0.4f
+        val floatY = if (animate) (sin(animT * 2.1 + 1.0) * r * 0.08).toFloat() else 0f
+        val drawCy = cy + floatY
+        // Warm outer moonlight halo scaled by illuminated fraction + breathing pulse
+        val illumFrac = (0.5f * (1f - cos(phase * Math.PI * 2.0).toFloat())).coerceIn(0f, 1f)
+        val haloAlpha = (24 + illumFrac * 44 + (if (animate) pulse * 48f else 0f)).roundToInt().coerceIn(18, 128)
+        val haloRadius = r * (if (animate) (1.24f + pulse * 0.22f) else 1.24f)
+        canvas.drawCircle(cx, drawCy, haloRadius, Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            shader = RadialGradient(
+                cx, drawCy, haloRadius,
+                intArrayOf(Color.argb(haloAlpha, 254, 243, 199), Color.argb(0, 254, 243, 199)),
+                floatArrayOf(0.50f, 1f), Shader.TileMode.CLAMP
+            )
+        })
+
+        val clip = Path().apply { addCircle(cx, drawCy, r, Path.Direction.CW) }
         canvas.save()
         canvas.clipPath(clip)
 
-        val litPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-            shader = RadialGradient(
-                cx - r * 0.15f, cy - r * 0.2f, r * 1.35f,
-                intArrayOf(Color.parseColor("#FFFDF2"), Color.parseColor("#F1E7C8"), Color.parseColor("#CBB98E")),
-                floatArrayOf(0f, 0.55f, 1f), Shader.TileMode.CLAMP
-            )
+        // Draw realistic 3D cratered lunar sphere texture
+        val moonBmp = WidgetArtworkRenderer.getMoonIcon(context)
+        if (!moonBmp.isRecycled) {
+            val bmpPaint = Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG)
+            canvas.drawBitmap(moonBmp, null, RectF(cx - r, drawCy - r, cx + r, drawCy + r), bmpPaint)
+        } else {
+            canvas.drawCircle(cx, drawCy, r, Paint(Paint.ANTI_ALIAS_FLAG).apply { color = Color.parseColor("#E7DFC6") })
         }
 
-        if (phase > 0.015f && phase < 0.985f) {
-            if (phase > 0.485f && phase < 0.515f) {
-                canvas.drawCircle(cx, cy, r, litPaint)
-            } else {
-                val cosP = cos(phase * Math.PI * 2.0).toFloat()
-                val rx = (kotlin.math.abs(cosP) * r).coerceAtLeast(0.05f)
-                val waxing = phase < 0.5f
-                val litPath = Path()
-                val circleRect = RectF(cx - r, cy - r, cx + r, cy + r)
-                val termRect = RectF(cx - rx, cy - r, cx + rx, cy + r)
-                if (waxing) {
-                    litPath.arcTo(circleRect, -90f, 180f, true)
-                    if (cosP >= 0f) {
-                        litPath.arcTo(termRect, 90f, -180f, false)
-                    } else {
-                        litPath.arcTo(termRect, 90f, 180f, false)
-                    }
+        // Overlay dark astronomical night shadow terminator so earthshine craters stay subtly visible
+        val shadowPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            style = Paint.Style.FILL
+            color = Color.argb(214, 7, 11, 20)
+        }
+        if (phase <= 0.015f || phase >= 0.985f) {
+            // New Moon (almost fully shadowed)
+            canvas.drawCircle(cx, drawCy, r, shadowPaint)
+        } else if (phase < 0.485f || phase > 0.515f) {
+            // Build lit path, then clip shadow via Difference or draw inverted night shadow directly
+            val cosP = cos(phase * Math.PI * 2.0).toFloat()
+            val rx = (kotlin.math.abs(cosP) * r).coerceAtLeast(0.05f)
+            val waxing = phase < 0.5f
+            val litPath = Path()
+            val circleRect = RectF(cx - r, drawCy - r, cx + r, drawCy + r)
+            val termRect = RectF(cx - rx, drawCy - r, cx + rx, drawCy + r)
+            if (waxing) {
+                litPath.arcTo(circleRect, -90f, 180f, true)
+                if (cosP >= 0f) {
+                    litPath.arcTo(termRect, 90f, -180f, false)
                 } else {
-                    litPath.arcTo(circleRect, -90f, -180f, true)
-                    if (cosP >= 0f) {
-                        litPath.arcTo(termRect, 90f, 180f, false)
-                    } else {
-                        litPath.arcTo(termRect, 90f, -180f, false)
-                    }
+                    litPath.arcTo(termRect, 90f, 180f, false)
                 }
-                litPath.close()
-                canvas.drawPath(litPath, litPaint)
+            } else {
+                litPath.arcTo(circleRect, -90f, -180f, true)
+                if (cosP >= 0f) {
+                    litPath.arcTo(termRect, 90f, 180f, false)
+                } else {
+                    litPath.arcTo(termRect, 90f, -180f, false)
+                }
             }
+            litPath.close()
+            val fullMoonPath = Path().apply { addCircle(cx, drawCy, r + 1f, Path.Direction.CW) }
+            val shadowPath = Path().apply {
+                op(fullMoonPath, litPath, Path.Op.DIFFERENCE)
+            }
+            canvas.drawPath(shadowPath, shadowPaint)
         }
-
-        // Subtle crater texture
-        val craterAlpha = if (phase > 0.03f && phase < 0.97f) 66 else 22
-        val crater = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = Color.argb(craterAlpha, 98, 88, 68) }
-        canvas.drawCircle(cx - r * 0.34f, cy - r * 0.36f, r * 0.19f, crater)
-        canvas.drawCircle(cx + r * 0.24f, cy - r * 0.28f, r * 0.22f, crater)
-        canvas.drawCircle(cx - r * 0.08f, cy + r * 0.18f, r * 0.16f, crater)
-        canvas.drawCircle(cx + r * 0.38f, cy + r * 0.32f, r * 0.15f, crater)
         canvas.restore()
 
-        canvas.drawCircle(cx, cy, r, Paint(Paint.ANTI_ALIAS_FLAG).apply {
+        // Crisp 3D rim outline
+        canvas.drawCircle(cx, drawCy, r, Paint(Paint.ANTI_ALIAS_FLAG).apply {
             style = Paint.Style.STROKE
-            strokeWidth = 0.7f
-            color = Color.argb(72, 226, 232, 240)
+            strokeWidth = 0.75f
+            color = Color.argb((92 + (if (animate) pulse * 48f else 0f)).roundToInt(), 254, 243, 199)
         })
     }
 
     internal fun drawTelemetryStrip(
+        context: Context,
         canvas: Canvas,
         cx: Float,
         cy: Float,
@@ -1260,7 +1340,9 @@ object ShowcaseRenderer {
         textColor: Int,
         windSpeedKmh: Float,
         rainProbPct: Int,
-        textPaint: Paint
+        textPaint: Paint,
+        animT: Double = 0.0,
+        animate: Boolean = false
     ) {
         val windLabel = if (windSpeedKmh >= 0f) "${windSpeedKmh.roundToInt()} km/h" else "-- km/h"
         val rainLabel = if (rainProbPct in 0..100) "$rainProbPct%" else "--%"
@@ -1271,7 +1353,7 @@ object ShowcaseRenderer {
         val savedColor = textPaint.color
         val savedTypeface = textPaint.typeface
 
-        val iconR = 5.6f * scale
+        val iconR = 6.2f * scale
         val gapIcon = 3.5f * scale
         val gapSep = 9f * scale
         val sepH = 9f * scale
@@ -1298,19 +1380,19 @@ object ShowcaseRenderer {
             strokeWidth = max(0.8f, 1.0f * scale)
         }
 
-        drawWindGlyph(canvas, x + iconR, cy, iconR)
+        drawWindGlyph(context, canvas, x + iconR, cy, iconR, animT, animate)
         canvas.drawText(windLabel, x + iconR * 2f + gapIcon, baseTextY, textPaint)
         x += item1W + gapSep
         canvas.drawLine(x, cy - sepH * 0.5f, x, cy + sepH * 0.5f, sepPaint)
         x += gapSep
 
-        drawRainProbGlyph(canvas, x + iconR, cy, iconR)
+        drawRainProbGlyph(context, canvas, x + iconR, cy, iconR, animT, animate)
         canvas.drawText(rainLabel, x + iconR * 2f + gapIcon, baseTextY, textPaint)
         x += item2W + gapSep
         canvas.drawLine(x, cy - sepH * 0.5f, x, cy + sepH * 0.5f, sepPaint)
         x += gapSep
 
-        drawMoonPhaseDisc(canvas, x + iconR, cy, iconR, moon.phase)
+        drawMoonPhaseDisc(context, canvas, x + iconR, cy, iconR, moon.phase, animT, animate)
         canvas.drawText(moon.label, x + iconR * 2f + gapIcon, baseTextY, textPaint)
 
         textPaint.textAlign = savedAlign
@@ -1322,14 +1404,15 @@ object ShowcaseRenderer {
     private fun radarPhosphorAlpha(sweepDeg: Float, targetDeg: Float): Float {
         val behind = ((sweepDeg - targetDeg) % 360f + 360f) % 360f
         return when {
-            behind >= 348f -> (behind - 348f) / 12f
-            behind <= 24f -> 1f
-            behind <= 158f -> (1f - (behind - 24f) / 134f).toDouble().pow(1.45).toFloat()
+            behind >= 354f -> (behind - 354f) / 6f
+            behind <= 14f -> 1f
+            behind <= 90f -> (1f - (behind - 14f) / 76f).toDouble().pow(1.65).toFloat()
             else -> 0f
         }.coerceIn(0f, 1f)
     }
 
     private fun drawRadarTelemetry(
+        context: Context,
         canvas: Canvas,
         s: StudioSettings,
         isGlow: Boolean,
@@ -1643,7 +1726,7 @@ object ShowcaseRenderer {
         textPaint.textAlign = Paint.Align.CENTER
         val phosphorPaint = Paint(textPaint)
         if (s.showDate) {
-            val dateAlpha = if (!s.animRing) 0.92f else if (useNativeFastSweep) 0.88f else radarPhosphorAlpha(sweepDeg, 0f)
+            val dateAlpha = if (!s.animRing) 0.92f else if (useNativeFastSweep) 1f else radarPhosphorAlpha(sweepDeg, 0f)
             if (dateAlpha > 0.02f) {
                 val calNow = java.util.Calendar.getInstance()
                 val weekDays = arrayOf("Domingo", "Segunda", "Terça", "Quarta", "Quinta", "Sexta", "Sábado")
@@ -1653,27 +1736,23 @@ object ShowcaseRenderer {
                 val mon = months[calNow.get(java.util.Calendar.MONTH).coerceIn(0, 11)]
                 val dateLabel = "$dow, $dom $mon"
                 phosphorPaint.color = tintAlpha(s.resolvedTextColor(), (dateAlpha * 255f).roundToInt())
-                phosphorPaint.textSize = (10.6f * cityScale.coerceAtMost(1.85f)).coerceIn(8.5f, 21f)
                 phosphorPaint.setShadowLayer(
                     6f * (0.4f + dateAlpha * 0.6f), 0f, 0f,
                     tintAlpha(sweepCol, (dateAlpha * 160f).roundToInt())
                 )
-                canvas.drawText(dateLabel, cx, cy - 23f, phosphorPaint)
+                drawFittedText(canvas, dateLabel, cx, cy - 23f, 88f, (10.6f * cityScale.coerceAtMost(1.85f)).coerceIn(8.5f, 21f), 7.2f, phosphorPaint)
             }
         }
         if (s.showWeather) {
-            val cityAlpha = if (!s.animRing) 0.92f else if (useNativeFastSweep) 0.88f else radarPhosphorAlpha(sweepDeg, 180f)
+            val cityAlpha = if (!s.animRing) 0.92f else if (useNativeFastSweep) 1f else radarPhosphorAlpha(sweepDeg, 180f)
             if (cityAlpha > 0.02f) {
-                val maxCityChars = 15
                 val cleanCity = s.cityName.trim().ifEmpty { "Local" }
-                val shortCity = if (cleanCity.length > maxCityChars) cleanCity.take(maxCityChars - 1) + "…" else cleanCity
                 phosphorPaint.color = tintAlpha(s.resolvedTextColor(), (cityAlpha * 255f).roundToInt())
-                phosphorPaint.textSize = (11.4f * cityScale.coerceAtMost(1.85f)).coerceIn(9f, 22f)
                 phosphorPaint.setShadowLayer(
                     6f * (0.4f + cityAlpha * 0.6f), 0f, 0f,
                     tintAlpha(sweepCol, (cityAlpha * 160f).roundToInt())
                 )
-                canvas.drawText(shortCity, cx, cy + 28f, phosphorPaint)
+                drawFittedText(canvas, cleanCity, cx, cy + 28f, 84f, (11.4f * cityScale.coerceAtMost(1.85f)).coerceIn(9f, 22f), 7.2f, phosphorPaint)
             }
         }
         textPaint.textAlign = savedAlign
@@ -1722,30 +1801,30 @@ object ShowcaseRenderer {
             // Current temperature readout (city name shines exclusively inside the radar circle)
             if (s.showWeather) {
                 textPaint.color = s.resolvedTextColor()
-                textPaint.textSize = (11.8f * cityScale.coerceAtMost(1.38f)).coerceIn(9.5f, 16f)
-                canvas.drawText("$tempText agora", colX, 78f, textPaint)
+                drawFittedText(canvas, "$tempText agora", colX, 78f, 80f, (11.8f * cityScale.coerceAtMost(1.38f)).coerceIn(9.5f, 16f), 8f, textPaint)
             }
 
-            // Wind speed (real km/h)
-            drawWindGlyph(canvas, colX + 10f, 108f, 9.5f)
+            // Wind speed (real km/h) with animated 3D swirling glass wind icon
+            val animTeleIcons = s.animIcons3d && !useNativeLauncherAnims
+            drawWindGlyph(context, canvas, colX + 11f, 108f, 10.8f, animT, animTeleIcons)
             textPaint.color = s.resolvedTextColor()
             textPaint.textSize = 11.2f
             val windLabel = if (windSpeedKmh >= 0f) "${windSpeedKmh.roundToInt()} km/h" else "-- km/h"
-            canvas.drawText(windLabel, colX + 25f, 112f, textPaint)
+            canvas.drawText(windLabel, colX + 26f, 112f, textPaint)
 
-            // Rain probability (real %)
-            drawRainProbGlyph(canvas, colX + 10f, 141f, 9.5f)
+            // Rain probability (real %) with animated 3D storm cloud & falling glass droplets
+            drawRainProbGlyph(context, canvas, colX + 11f, 141f, 10.8f, animT, animTeleIcons)
             textPaint.color = s.resolvedTextColor()
             textPaint.textSize = 11.2f
             val rainLabel = if (rainProbPct in 0..100) "$rainProbPct%" else "--%"
-            canvas.drawText(rainLabel, colX + 25f, 145f, textPaint)
+            canvas.drawText(rainLabel, colX + 26f, 145f, textPaint)
 
-            // Realistic Moon phase disc (exact real astronomical calculation)
+            // Realistic 3D cratered Moon phase disc with pulsing halo
             val moon = WidgetPrefs.computeMoonPhase()
-            drawMoonPhaseDisc(canvas, colX + 10f, 174f, 9.5f, moon.phase)
+            drawMoonPhaseDisc(context, canvas, colX + 11f, 174f, 10.2f, moon.phase, animT, animTeleIcons)
             textPaint.color = s.resolvedTextColor()
             textPaint.textSize = 9.8f
-            canvas.drawText(moon.label, colX + 25f, 177.5f, textPaint)
+            canvas.drawText(moon.label, colX + 26f, 177.5f, textPaint)
             canvas.restore()
         }
     }

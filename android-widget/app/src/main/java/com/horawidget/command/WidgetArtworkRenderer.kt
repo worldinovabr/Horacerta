@@ -22,57 +22,58 @@ import kotlin.math.sqrt
 
 object WidgetArtworkRenderer {
 
-    private var cachedWeatherBmp: Bitmap? = null
-    private var cachedTempBmp: Bitmap? = null
-    private var cachedBatteryBmp: Bitmap? = null
-    private var cachedPaletteBmp: Bitmap? = null
+    private val alphaCache = HashMap<String, Bitmap>()
 
-    private fun getIcon(context: Context, key: String, resId: Int, size: Int): Bitmap {
-        val current = when (key) {
-            "weather" -> cachedWeatherBmp
-            "temp" -> cachedTempBmp
-            "battery" -> cachedBatteryBmp
-            else -> cachedPaletteBmp
-        }
-        if (current != null && !current.isRecycled) return current
-        val created = makeCircularIcon(context, resId, size)
-        when (key) {
-            "weather" -> cachedWeatherBmp = created
-            "temp" -> cachedTempBmp = created
-            "battery" -> cachedBatteryBmp = created
-            else -> cachedPaletteBmp = created
-        }
-        return created
-    }
-
-    internal fun getWeatherIcon(context: Context): Bitmap =
-        getIcon(context, "weather", R.drawable.ic_3d_weather, 96)
-
-    private fun makeCircularIcon(context: Context, resId: Int, size: Int): Bitmap {
-        return try {
-            val opts = BitmapFactory.Options().apply { inSampleSize = 4 }
+    private fun getAlphaIcon(context: Context, key: String, resId: Int, size: Int): Bitmap {
+        val existing = alphaCache[key]
+        if (existing != null && !existing.isRecycled) return existing
+        val created = try {
+            val opts = BitmapFactory.Options().apply { inPreferredConfig = Bitmap.Config.ARGB_8888 }
             val src = BitmapFactory.decodeResource(context.resources, resId, opts)
                 ?: return Bitmap.createBitmap(size, size, Bitmap.Config.ARGB_8888)
-            val scaled = Bitmap.createScaledBitmap(src, size, size, true)
-            val out = Bitmap.createBitmap(size, size, Bitmap.Config.ARGB_8888)
-            val canvas = Canvas(out)
-            val p = Paint(Paint.ANTI_ALIAS_FLAG)
-            val r = size / 2f
-            canvas.drawCircle(r, r, r - 2f, p)
-            p.xfermode = PorterDuffXfermode(PorterDuff.Mode.SRC_IN)
-            canvas.drawBitmap(scaled, 0f, 0f, p)
-            p.xfermode = null
-            val rim = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-                style = Paint.Style.STROKE
-                strokeWidth = 2f
-                color = Color.argb(72, 255, 255, 255)
-            }
-            canvas.drawCircle(r, r, r - 2f, rim)
-            out
+            if (src.width == size && src.height == size) src else Bitmap.createScaledBitmap(src, size, size, true)
         } catch (_: Throwable) {
             Bitmap.createBitmap(size, size, Bitmap.Config.ARGB_8888)
         }
+        alphaCache[key] = created
+        return created
     }
+
+    internal fun getWeatherIconForState(context: Context, effectMode: String, weatherCode: Int): Bitmap {
+        val key = when {
+            effectMode == "sun" -> "sun"
+            effectMode == "rain" -> "rain"
+            effectMode == "storm" -> "storm"
+            weatherCode in setOf(0, 1) -> "sun"
+            weatherCode == 2 -> "partly"
+            weatherCode in setOf(95, 96, 99) -> "storm"
+            weatherCode in setOf(51, 53, 55, 56, 57, 61, 63, 65, 66, 67, 71, 73, 75, 77, 80, 81, 82, 85, 86) -> "rain"
+            else -> "cloud"
+        }
+        val resId = when (key) {
+            "sun" -> R.drawable.ic_3d_sun_alpha
+            "partly" -> R.drawable.ic_3d_weather_alpha
+            "rain" -> R.drawable.ic_3d_rain_alpha
+            "storm" -> R.drawable.ic_3d_storm_alpha
+            else -> R.drawable.ic_3d_cloud_alpha
+        }
+        return getAlphaIcon(context, "w_$key", resId, 144)
+    }
+
+    internal fun getWeatherIcon(context: Context): Bitmap =
+        getAlphaIcon(context, "w_partly", R.drawable.ic_3d_weather_alpha, 144)
+
+    internal fun getWindIcon(context: Context): Bitmap =
+        getAlphaIcon(context, "wind", R.drawable.ic_3d_wind_alpha, 96)
+
+    internal fun getRainIcon(context: Context): Bitmap =
+        getAlphaIcon(context, "rain_badge", R.drawable.ic_3d_rain_alpha, 96)
+
+    internal fun getMoonIcon(context: Context): Bitmap =
+        getAlphaIcon(context, "moon", R.drawable.ic_3d_moon_alpha, 96)
+
+    internal fun getPaletteIcon(context: Context): Bitmap =
+        getAlphaIcon(context, "palette", R.drawable.ic_3d_palette_alpha, 112)
 
     data class WidgetLayoutMetrics(
         val dpScale: Float,
@@ -257,7 +258,7 @@ object WidgetArtworkRenderer {
                 weatherCode = weatherCode,
                 animTimeSeconds = animTimeSeconds,
                 useNativeLauncherAnims = useNativeLauncherAnims,
-                weatherBmp = if (settings.showIcons3d) getWeatherIcon(context) else null,
+                weatherBmp = if (settings.showIcons3d) getWeatherIconForState(context, settings.weatherEffectMode, weatherCode) else null,
                 windSpeedKmh = windSpeedKmh,
                 rainProbPct = rainProbPct
             )
@@ -669,16 +670,19 @@ object WidgetArtworkRenderer {
                 sideTextPaint.color = textColor
             }
 
-            // Right bottom 3D palette icon scaled cleanly with iconScale
-            val palBmp = getIcon(context, "palette", R.drawable.ic_3d_palette, 96)
+            // Right bottom transparent 3D palette wheel scaled cleanly with iconScale
+            val palBmp = getPaletteIcon(context)
+            canvas.drawCircle(palX, btnY + 1.2f * scale, paletteIconBase * 0.45f, Paint(Paint.ANTI_ALIAS_FLAG).apply {
+                color = Color.argb(64, 0, 0, 0)
+            })
             canvas.drawBitmap(
                 palBmp,
                 null,
                 RectF(
-                    palX - paletteIconBase / 2f,
-                    btnY - paletteIconBase / 2f,
-                    palX + paletteIconBase / 2f,
-                    btnY + paletteIconBase / 2f
+                    palX - paletteIconBase * 0.54f,
+                    btnY - paletteIconBase * 0.54f,
+                    palX + paletteIconBase * 0.54f,
+                    btnY + paletteIconBase * 0.54f
                 ),
                 bmpPaint
             )
@@ -739,11 +743,19 @@ object WidgetArtworkRenderer {
                     }
                     canvas.drawCircle(cx, wCy, haloR, haloPaint)
                 }
-                val wBmp = getIcon(context, "weather", R.drawable.ic_3d_weather, 96)
+                val wBmp = getWeatherIconForState(context, settings.weatherEffectMode, weatherCode)
+                val iconDrawSize = weatherIconBase * 1.18f
+                canvas.drawCircle(cx, wCy + 2f * scale, iconDrawSize * 0.34f, Paint(Paint.ANTI_ALIAS_FLAG).apply {
+                    shader = RadialGradient(
+                        cx, wCy + 2f * scale, iconDrawSize * 0.42f,
+                        intArrayOf(Color.argb(86, 0, 0, 0), Color.argb(0, 0, 0, 0)),
+                        null, Shader.TileMode.CLAMP
+                    )
+                })
                 canvas.drawBitmap(
                     wBmp,
                     null,
-                    RectF(cx - weatherIconBase / 2f, wCy - weatherIconBase / 2f, cx + weatherIconBase / 2f, wCy + weatherIconBase / 2f),
+                    RectF(cx - iconDrawSize / 2f, wCy - iconDrawSize / 2f, cx + iconDrawSize / 2f, wCy + iconDrawSize / 2f),
                     bmpPaint
                 )
             }
@@ -755,15 +767,19 @@ object WidgetArtworkRenderer {
                 var drawSize = m.cityTextPx
                 textPaint.textSize = drawSize
                 val measured = textPaint.measureText(cityText)
-                val maxCityW = width * 0.92f
+                val maxCityW = width * 0.90f
                 if (measured > maxCityW && measured > 1f) {
                     drawSize *= maxCityW / measured
                     textPaint.textSize = drawSize
                 }
+                val safeCityY = minOf(
+                    cy + centerR + drawSize * 1.02f,
+                    height - 22f * scale
+                )
                 canvas.drawText(
                     cityText,
                     cx,
-                    cy + centerR + m.cityTextPx * 1.02f,
+                    safeCityY,
                     textPaint
                 )
             } else {
@@ -826,6 +842,7 @@ object WidgetArtworkRenderer {
         // 8. Real-data bottom telemetry strip (wind speed, rain probability, moon phase) on classic triple/compact models
         if (settings.showWeather) {
             ShowcaseRenderer.drawTelemetryStrip(
+                context = context,
                 canvas = canvas,
                 cx = cx,
                 cy = height - 10f * scale,
@@ -833,7 +850,9 @@ object WidgetArtworkRenderer {
                 textColor = textColor,
                 windSpeedKmh = windSpeedKmh,
                 rainProbPct = rainProbPct,
-                textPaint = textPaint
+                textPaint = textPaint,
+                animT = animTimeSeconds,
+                animate = settings.animIcons3d
             )
         }
     }
@@ -1358,16 +1377,37 @@ object WidgetArtworkRenderer {
         }
         canvas.drawCircle(bulbCx, bulbCy, glowR, glowPaint)
 
-        // Outer glass casing (stem + bulb)
+        // Outer metallic glass casing (stem + bulb) with brushed rim shader
         val bodyFill = Paint(Paint.ANTI_ALIAS_FLAG).apply {
             style = Paint.Style.FILL
-            color = Color.argb(160, 15, 23, 42)
+            shader = LinearGradient(
+                ox + 10f * s, oy, ox + 22f * s, oy,
+                intArrayOf(Color.argb(195, 30, 41, 59), Color.argb(150, 15, 23, 42), Color.argb(205, 51, 65, 85)),
+                floatArrayOf(0f, 0.52f, 1f),
+                Shader.TileMode.CLAMP
+            )
         }
         val bodyStroke = Paint(Paint.ANTI_ALIAS_FLAG).apply {
             style = Paint.Style.STROKE
-            strokeWidth = (1.35f * s).coerceAtLeast(1f)
-            color = Color.argb(165, 255, 255, 255)
+            strokeWidth = (1.45f * s).coerceAtLeast(1f)
+            shader = LinearGradient(
+                ox + 10f * s, oy, ox + 22f * s, oy + 48f * s,
+                intArrayOf(Color.argb(220, 255, 255, 255), Color.argb(105, 148, 163, 184), Color.argb(185, 226, 232, 240)),
+                floatArrayOf(0f, 0.5f, 1f),
+                Shader.TileMode.CLAMP
+            )
         }
+        // Metallic top cap
+        val topCap = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            style = Paint.Style.FILL
+            shader = LinearGradient(
+                ox + 13f * s, oy, ox + 19f * s, oy,
+                intArrayOf(Color.parseColor("#94A3B8"), Color.parseColor("#F8FAFC"), Color.parseColor("#64748B")),
+                floatArrayOf(0f, 0.5f, 1f),
+                Shader.TileMode.CLAMP
+            )
+        }
+        canvas.drawRoundRect(RectF(ox + 13.4f * s, oy + 1.4f * s, ox + 18.6f * s, oy + 3.8f * s), 1.3f * s, 1.3f * s, topCap)
         val stemRect = RectF(ox + 10.2f * s, oy + 3.2f * s, ox + 21.8f * s, oy + 39.2f * s)
         canvas.drawRoundRect(stemRect, 5.8f * s, 5.8f * s, bodyFill)
         canvas.drawRoundRect(stemRect, 5.8f * s, 5.8f * s, bodyStroke)
@@ -1377,7 +1417,7 @@ object WidgetArtworkRenderer {
         // Inner dark contrast track
         val trackPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
             style = Paint.Style.FILL
-            color = Color.argb(120, 0, 0, 0)
+            color = Color.argb(132, 2, 6, 15)
         }
         canvas.drawRoundRect(
             RectF(ox + 13f * s, oy + tubeTop, ox + 19f * s, oy + tubeBottom + 2f * s),
@@ -1389,22 +1429,22 @@ object WidgetArtworkRenderer {
             style = Paint.Style.STROKE
             strokeCap = Paint.Cap.ROUND
             strokeWidth = (1.0f * s).coerceAtLeast(0.8f)
-            color = Color.argb(145, 255, 255, 255)
+            color = Color.argb(165, 226, 232, 240)
         }
         for (ty in intArrayOf(11, 17, 23, 29, 35)) {
-            canvas.drawLine(ox + 21.8f * s, oy + ty * s, ox + 24.4f * s, oy + ty * s, tickPaint)
+            canvas.drawLine(ox + 21.8f * s, oy + ty * s, ox + 24.6f * s, oy + ty * s, tickPaint)
         }
 
-        // Red liquid gradient rising/falling by real temperature
+        // Red liquid gradient rising/falling by real temperature + 3D cylindrical highlight
         val liqShader = LinearGradient(
-            bulbCx, oy + tubeBottom + 8f * s,
-            bulbCx, oy + tubeTop,
+            ox + 13.2f * s, oy + fillY,
+            ox + 18.8f * s, oy + fillY,
             intArrayOf(
-                Color.parseColor("#B91C1C"),
-                Color.parseColor("#EF4444"),
-                Color.parseColor("#FF6B6B")
+                Color.parseColor("#DC2626"),
+                Color.parseColor("#FF7A7A"),
+                Color.parseColor("#991B1B")
             ),
-            floatArrayOf(0f, 0.55f, 1f),
+            floatArrayOf(0f, 0.42f, 1f),
             Shader.TileMode.CLAMP
         )
         val liqPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
@@ -1419,20 +1459,26 @@ object WidgetArtworkRenderer {
         // Meniscus highlight
         val meniscusPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
             style = Paint.Style.FILL
-            color = Color.argb(if (animate) (185 + (sin(animT * 3.0) * 50).toInt()).coerceIn(130, 240) else 220, 255, 196, 196)
+            color = Color.argb(if (animate) (185 + (sin(animT * 3.0) * 50).toInt()).coerceIn(130, 240) else 220, 255, 210, 210)
         }
         canvas.drawOval(
             RectF(ox + 13.4f * s, oy + fillY, ox + 18.6f * s, oy + fillY + 2.4f * s),
             meniscusPaint
         )
 
-        // Bulb core + specular dot
-        canvas.drawCircle(bulbCx, bulbCy, 6.7f * s, liqPaint)
+        // Spherical 3D bulb core + specular dot
+        val bulbShader = RadialGradient(
+            ox + 14.0f * s, oy + 40.8f * s, 8.2f * s,
+            intArrayOf(Color.parseColor("#FF9999"), Color.parseColor("#EF4444"), Color.parseColor("#7F1D1D")),
+            floatArrayOf(0f, 0.52f, 1f),
+            Shader.TileMode.CLAMP
+        )
+        canvas.drawCircle(bulbCx, bulbCy, 6.8f * s, Paint(Paint.ANTI_ALIAS_FLAG).apply { shader = bulbShader })
         val specPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
             style = Paint.Style.FILL
-            color = Color.argb(145, 255, 255, 255)
+            color = Color.argb(175, 255, 255, 255)
         }
-        canvas.drawCircle(ox + 13.6f * s, oy + 40.6f * s, 2.0f * s, specPaint)
+        canvas.drawCircle(ox + 13.6f * s, oy + 40.4f * s, 2.1f * s, specPaint)
 
         // Glossy glass reflection strip
         val glassLine = Paint(Paint.ANTI_ALIAS_FLAG).apply {
@@ -1482,25 +1528,40 @@ object WidgetArtworkRenderer {
         }
         canvas.drawCircle(cx, oy + 30f * s, 22f * s, glowPaint)
 
-        // Metallic battery cap
+        // Brushed metallic battery cap + endplate
         val capPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
             style = Paint.Style.FILL
-            color = Color.argb(205, 226, 232, 240)
+            shader = LinearGradient(
+                ox + 10.5f * s, oy, ox + 21.5f * s, oy,
+                intArrayOf(Color.parseColor("#94A3B8"), Color.parseColor("#F8FAFC"), Color.parseColor("#64748B")),
+                floatArrayOf(0f, 0.45f, 1f),
+                Shader.TileMode.CLAMP
+            )
         }
         canvas.drawRoundRect(
             RectF(ox + 10.5f * s, oy + 2.5f * s, ox + 21.5f * s, oy + 6.9f * s),
             1.8f * s, 1.8f * s, capPaint
         )
 
-        // Outer glass casing
+        // Outer metallic glass casing
         val bodyFill = Paint(Paint.ANTI_ALIAS_FLAG).apply {
             style = Paint.Style.FILL
-            color = Color.argb(165, 15, 23, 42)
+            shader = LinearGradient(
+                ox + 4.5f * s, oy, ox + 27.5f * s, oy,
+                intArrayOf(Color.argb(200, 30, 41, 59), Color.argb(155, 15, 23, 42), Color.argb(205, 51, 65, 85)),
+                floatArrayOf(0f, 0.5f, 1f),
+                Shader.TileMode.CLAMP
+            )
         }
         val bodyStroke = Paint(Paint.ANTI_ALIAS_FLAG).apply {
             style = Paint.Style.STROKE
-            strokeWidth = (1.5f * s).coerceAtLeast(1f)
-            color = Color.argb(168, 255, 255, 255)
+            strokeWidth = (1.55f * s).coerceAtLeast(1f)
+            shader = LinearGradient(
+                ox + 4.5f * s, oy + 6.8f * s, ox + 27.5f * s, oy + 48.8f * s,
+                intArrayOf(Color.argb(225, 255, 255, 255), Color.argb(110, 148, 163, 184), Color.argb(190, 226, 232, 240)),
+                floatArrayOf(0f, 0.5f, 1f),
+                Shader.TileMode.CLAMP
+            )
         }
         val bodyRect = RectF(ox + 4.5f * s, oy + 6.8f * s, ox + 27.5f * s, oy + 48.8f * s)
         canvas.drawRoundRect(bodyRect, 5.2f * s, 5.2f * s, bodyFill)
@@ -1509,21 +1570,21 @@ object WidgetArtworkRenderer {
         // Dark chamber track
         val trackPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
             style = Paint.Style.FILL
-            color = Color.argb(128, 0, 0, 0)
+            color = Color.argb(136, 2, 6, 15)
         }
         canvas.drawRoundRect(
             RectF(ox + 7.8f * s, oy + innerTop, ox + 24.2f * s, oy + innerBottom),
             2.8f * s, 2.8f * s, trackPaint
         )
 
-        // Dynamic zone-colored fill (Red <=33%, Yellow <=66%, Green >66%)
+        // Dynamic zone-colored cylindrical liquid fill (Red <=33%, Yellow <=66%, Green >66%)
         val fillPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
             style = Paint.Style.FILL
             shader = LinearGradient(
-                cx, oy + innerBottom,
-                cx, oy + fillY,
-                intArrayOf(palette.deep, palette.main, palette.light),
-                floatArrayOf(0f, 0.6f, 1f),
+                ox + 8.2f * s, oy + innerBottom,
+                ox + 23.8f * s, oy + fillY,
+                intArrayOf(palette.main, palette.light, palette.deep),
+                floatArrayOf(0f, 0.42f, 1f),
                 Shader.TileMode.CLAMP
             )
         }
@@ -1532,10 +1593,23 @@ object WidgetArtworkRenderer {
             2.6f * s, 2.6f * s, fillPaint
         )
 
+        // Rising micro-bubbles inside charging / active liquid column
+        if (animate && fillH > 10f * s) {
+            val bubblePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.FILL }
+            for (bi in 0 until 3) {
+                val bp = ((animT * (0.55 + bi * 0.18) + bi * 0.33) % 1.0).toFloat()
+                val bx = ox + (11.2f + bi * 4.4f) * s + sin(animT * 2.5 + bi).toFloat() * 0.8f * s
+                val by = oy + innerBottom - 2f * s - bp * (fillH - 4f * s)
+                val ba = (sin(bp * Math.PI).toFloat() * 140f).toInt().coerceIn(0, 155)
+                bubblePaint.color = Color.argb(ba, 255, 255, 255)
+                canvas.drawCircle(bx, by, (0.95f + (bi % 2) * 0.4f) * s, bubblePaint)
+            }
+        }
+
         // Bright liquid meniscus line
         val topLinePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
             style = Paint.Style.FILL
-            color = Color.argb(232, Color.red(palette.light), Color.green(palette.light), Color.blue(palette.light))
+            color = Color.argb(238, Color.red(palette.light), Color.green(palette.light), Color.blue(palette.light))
         }
         val topLineY = (oy + fillY).coerceAtLeast(oy + innerTop)
         canvas.drawRoundRect(

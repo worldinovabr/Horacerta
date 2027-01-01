@@ -247,6 +247,10 @@ export const TripleCircleWidget: React.FC<TripleCircleWidgetProps> = React.memo(
     config.weatherEffectMode,
     weather?.weatherCode ?? 2
   );
+  const weatherIconCondition =
+    config.weatherEffectMode === 'auto' && (weather?.weatherCode ?? 2) === 2
+      ? 'partly'
+      : condition;
 
   const needsCharge = clampedBatt <= 20;
   const showCharge3d = batteryCharging || needsCharge || config.previewChargingAnim;
@@ -799,43 +803,57 @@ export const TripleCircleWidget: React.FC<TripleCircleWidgetProps> = React.memo(
                   type="button"
                   onClick={onRefreshWeather}
                   title="Atualizar clima"
-                  className="flex flex-col items-center gap-0.5 px-3 transition-opacity hover:opacity-100 cursor-pointer"
+                  className="flex max-w-full flex-col items-center gap-0.5 px-3 transition-opacity hover:opacity-100 cursor-pointer"
                 >
                   {config.showIcons3d && (
-                    <Icon3D name="weather" size={weatherIconSize} animate={config.animIcons3d} />
+                    <Icon3D name="weather" weatherCondition={weatherIconCondition} size={weatherIconSize} animate={config.animIcons3d} />
                   )}
-                  {!cityBelow && (
-                    <span
-                      className="truncate font-medium tracking-tight"
-                      style={{
-                        maxWidth: `${Math.round(152 * centerGrow)}px`,
-                        fontSize: `${Math.round(12 * cityFontFactor)}px`,
-                        lineHeight: 1.15,
-                        textShadow: '0 1px 6px rgba(0, 0, 0, 0.78)',
-                      }}
-                    >
-                      {cityLabel} | {tempText}
-                    </span>
-                  )}
+                  {!cityBelow && (() => {
+                    const labelStr = `${cityLabel} | ${tempText}`;
+                    const maxW = Math.round(148 * centerGrow);
+                    const rawPx = 12 * cityFontFactor;
+                    const estW = Math.max(1, labelStr.length * rawPx * 0.56);
+                    const fitPx = estW > maxW ? Math.max(8, Math.floor((rawPx * maxW) / estW)) : Math.round(rawPx);
+                    return (
+                      <span
+                        className="block truncate font-medium tracking-tight"
+                        style={{
+                          maxWidth: `${maxW}px`,
+                          fontSize: `${fitPx}px`,
+                          lineHeight: 1.15,
+                          textShadow: '0 1px 6px rgba(0, 0, 0, 0.78)',
+                        }}
+                      >
+                        {labelStr}
+                      </span>
+                    );
+                  })()}
                 </button>
               ) : (
-                <div className="flex flex-col items-center gap-0.5 px-3">
+                <div className="flex max-w-full flex-col items-center gap-0.5 px-3">
                   {config.showIcons3d && (
-                    <Icon3D name="weather" size={weatherIconSize} animate={config.animIcons3d} />
+                    <Icon3D name="weather" weatherCondition={weatherIconCondition} size={weatherIconSize} animate={config.animIcons3d} />
                   )}
-                  {!cityBelow && (
-                    <span
-                      className="truncate font-medium tracking-tight"
-                      style={{
-                        maxWidth: `${Math.round(152 * centerGrow)}px`,
-                        fontSize: `${Math.round(12 * cityFontFactor)}px`,
-                        lineHeight: 1.15,
-                        textShadow: '0 1px 6px rgba(0, 0, 0, 0.78)',
-                      }}
-                    >
-                      {cityLabel} | {tempText}
-                    </span>
-                  )}
+                  {!cityBelow && (() => {
+                    const labelStr = `${cityLabel} | ${tempText}`;
+                    const maxW = Math.round(148 * centerGrow);
+                    const rawPx = 12 * cityFontFactor;
+                    const estW = Math.max(1, labelStr.length * rawPx * 0.56);
+                    const fitPx = estW > maxW ? Math.max(8, Math.floor((rawPx * maxW) / estW)) : Math.round(rawPx);
+                    return (
+                      <span
+                        className="block truncate font-medium tracking-tight"
+                        style={{
+                          maxWidth: `${maxW}px`,
+                          fontSize: `${fitPx}px`,
+                          lineHeight: 1.15,
+                          textShadow: '0 1px 6px rgba(0, 0, 0, 0.78)',
+                        }}
+                      >
+                        {labelStr}
+                      </span>
+                    );
+                  })()}
                 </div>
               )
             ) : (
@@ -929,23 +947,30 @@ export const TripleCircleWidget: React.FC<TripleCircleWidgetProps> = React.memo(
         </div>
 
         {/* Optional city & temperature placed cleanly outside below the center circle */}
-        {cityBelow && (
-          <div
-            className="pointer-events-none absolute left-1/2 -translate-x-1/2 z-30 flex w-full items-center justify-center px-2"
-            style={{
-              top: `${centerY + centerR + 4}px`,
-              color: config.textColor,
-              textShadow: '0 1px 8px rgba(0, 0, 0, 0.85)',
-            }}
-          >
-            <span
-              className="truncate font-medium tracking-tight"
-              style={{ fontSize: `${Math.round(13 * cityFontFactor)}px`, lineHeight: 1.15 }}
+        {cityBelow && (() => {
+          const labelStr = `${cityLabel} | ${tempText}`;
+          const maxW = Math.max(180, Math.round(baseW - 24));
+          const rawPx = Math.min(24, 13 * cityFontFactor);
+          const estW = Math.max(1, labelStr.length * rawPx * 0.56);
+          const fitPx = estW > maxW ? Math.max(9, Math.floor((rawPx * maxW) / estW)) : Math.round(rawPx);
+          return (
+            <div
+              className="pointer-events-none absolute left-1/2 -translate-x-1/2 z-30 flex w-full max-w-full items-center justify-center px-3 overflow-hidden"
+              style={{
+                top: `${centerY + centerR + 4}px`,
+                color: config.textColor,
+                textShadow: '0 1px 8px rgba(0, 0, 0, 0.85)',
+              }}
             >
-              {cityLabel} | {tempText}
-            </span>
-          </div>
-        )}
+              <span
+                className="block max-w-full truncate font-medium tracking-tight"
+                style={{ fontSize: `${fitPx}px`, lineHeight: 1.15 }}
+              >
+                {labelStr}
+              </span>
+            </div>
+          );
+        })()}
 
         {/* Real-data telemetry strip (wind speed, rain probability, moon phase) */}
         {config.showWeather && (

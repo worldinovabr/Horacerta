@@ -16,5 +16,10 @@
             android:strokeLineCap="round"
             android:strokeWidth="2.1"
             android:pathData="M35.0,77.0 L32.4,88.0 M129.0,146.9 L124.2,166.9 M65.0,32.8 L61.3,48.3 M159.0,102.8 L156.4,113.8 M95.0,172.7 L90.2,192.7 M31.0,58.6 L27.3,74.1 M125.0,128.5 L122.4,139.5" />
+        <path
+            android:strokeColor="#DCE0F2FE"
+            android:strokeLineCap="round"
+            android:strokeWidth="1.5"
+            android:pathData="M33.0,85.6 L32.4,88.0 M125.3,162.5 L124.2,166.9 M62.1,44.9 L61.3,48.3 M157.0,111.4 L156.4,113.8 M91.3,188.3 L90.2,192.7 M28.1,70.7 L27.3,74.1 M123.0,137.1 L122.4,139.5" />
     </group>
 </vector>

@@ -651,7 +651,7 @@
             android:visibility="gone" />
     </LinearLayout>
 
-    <!-- Single lightweight 60fps RenderThread radar sweep for Radar Aero & Radar Prisma -->
+    <!-- Single lightweight 60fps RenderThread radar sweep for Orbital Radar -->
     <ProgressBar
         android:id="@+id/prog_radar_sweep"
         style="?android:attr/progressBarStyleLarge"
@@ -662,14 +662,25 @@
         android:indeterminateDrawable="@drawable/radar_sweep_spinner"
         android:visibility="gone" />
 
-    <!-- Lightweight 3-frame animated side icon FX (wind gusts, rain drops, moon halo, battery shimmer) -->
+    <!-- 60fps phosphor shutter + glowing radar beam for Radar Aero & Radar Prisma -->
+    <ProgressBar
+        android:id="@+id/prog_radar_phosphor_sweep"
+        style="?android:attr/progressBarStyleLarge"
+        android:layout_width="143dp"
+        android:layout_height="143dp"
+        android:layout_gravity="center"
+        android:indeterminate="true"
+        android:indeterminateDrawable="@drawable/radar_phosphor_sweep_spinner"
+        android:visibility="gone" />
+
+    <!-- Lightweight 4-frame animated side icon FX (wind gusts, rain drops, moon halo, battery shimmer) -->
     <ViewFlipper
         android:id="@+id/flip_radar_sides"
         android:layout_width="368dp"
         android:layout_height="216dp"
         android:layout_gravity="center"
         android:autoStart="true"
-        android:flipInterval="650"
+        android:flipInterval="280"
         android:visibility="gone">
         <ImageView
             android:layout_width="match_parent"
@@ -689,6 +700,12 @@
             android:contentDescription="@null"
             android:scaleType="fitXY"
             android:src="@drawable/radar_side_fx_03" />
+        <ImageView
+            android:layout_width="match_parent"
+            android:layout_height="match_parent"
+            android:contentDescription="@null"
+            android:scaleType="fitXY"
+            android:src="@drawable/radar_side_fx_04" />
     </ViewFlipper>
 
     <!-- ONLY this centered target opens HoraWidget Studio settings on tap -->

@@ -324,8 +324,9 @@ class ClockWidgetProvider : AppWidgetProvider() {
                     views.setViewVisibility(R.id.flip_storm_fx, if (showStormAnim) View.VISIBLE else View.GONE)
                     views.setViewVisibility(R.id.prog_sun_rays, if (showSunAnim) View.VISIBLE else View.GONE)
                     val showRadarSideFx = isRadarTelemetry && s.showSides && s.animIcons3d
-                    // Native 60fps <animated-rotate> spinner drives non-100% radar speeds cleanly with zero stutter; 100% uses real-second canvas sweep + 1s flip_seconds_ring!
-                    views.setViewVisibility(R.id.prog_radar_sweep, if (useFastNativeRadar) View.VISIBLE else View.GONE)
+                    // Native 60fps <animated-rotate> spinner drives non-100% radar speeds cleanly; radarpro/radarglow use phosphor shutter sweep!
+                    views.setViewVisibility(R.id.prog_radar_sweep, if (useFastNativeRadar && !isRadarTelemetry) View.VISIBLE else View.GONE)
+                    views.setViewVisibility(R.id.prog_radar_phosphor_sweep, if (useFastNativeRadar && isRadarTelemetry) View.VISIBLE else View.GONE)
                     views.setViewVisibility(R.id.flip_radar_sides, if (showRadarSideFx) View.VISIBLE else View.GONE)
                     views.setViewVisibility(R.id.prog_battery_orbit, View.GONE)
                     views.setViewVisibility(R.id.prog_battery_low_orbit, View.GONE)
@@ -368,19 +369,21 @@ class ClockWidgetProvider : AppWidgetProvider() {
                         views.setViewLayoutMargin(R.id.prog_sun_rays, RemoteViews.MARGIN_BOTTOM, (-sunDelta).coerceAtLeast(0f), TypedValue.COMPLEX_UNIT_DIP)
 
                         if (useFastNativeRadar) {
-                            // ic_radar_sweep_vector needle tip radius ratio = 84/200 = 0.42
+                            // ic_radar_sweep_vector / ic_radar_phosphor_vector needle tip radius ratio = 84/200 = 0.42
+                            val sweepId = if (isRadarTelemetry) R.id.prog_radar_phosphor_sweep else R.id.prog_radar_sweep
                             val sweepBoxDp = if (isRadarTelemetry) (60f / 0.42f) * u else (78f / 0.42f) * u
                             val sweepShiftDp = if (isRadarTelemetry) 20f * u else stageShiftDp * u
-                            views.setViewLayoutWidth(R.id.prog_radar_sweep, sweepBoxDp, TypedValue.COMPLEX_UNIT_DIP)
-                            views.setViewLayoutHeight(R.id.prog_radar_sweep, sweepBoxDp, TypedValue.COMPLEX_UNIT_DIP)
-                            views.setViewLayoutMargin(R.id.prog_radar_sweep, RemoteViews.MARGIN_TOP, sweepShiftDp.coerceAtLeast(0f), TypedValue.COMPLEX_UNIT_DIP)
-                            views.setViewLayoutMargin(R.id.prog_radar_sweep, RemoteViews.MARGIN_BOTTOM, (-sweepShiftDp).coerceAtLeast(0f), TypedValue.COMPLEX_UNIT_DIP)
+                            views.setViewLayoutWidth(sweepId, sweepBoxDp, TypedValue.COMPLEX_UNIT_DIP)
+                            views.setViewLayoutHeight(sweepId, sweepBoxDp, TypedValue.COMPLEX_UNIT_DIP)
+                            views.setViewLayoutMargin(sweepId, RemoteViews.MARGIN_TOP, sweepShiftDp.coerceAtLeast(0f), TypedValue.COMPLEX_UNIT_DIP)
+                            views.setViewLayoutMargin(sweepId, RemoteViews.MARGIN_BOTTOM, (-sweepShiftDp).coerceAtLeast(0f), TypedValue.COMPLEX_UNIT_DIP)
                         }
 
                         if (showRadarSideFx) {
+                            val radarSpreadShiftDp = s.sideSpread.coerceIn(0, 48) * 0.42f * 0.35f * u
                             views.setViewLayoutWidth(R.id.flip_radar_sides, 368f * u, TypedValue.COMPLEX_UNIT_DIP)
                             views.setViewLayoutHeight(R.id.flip_radar_sides, 216f * u, TypedValue.COMPLEX_UNIT_DIP)
-                            views.setViewLayoutMargin(R.id.flip_radar_sides, RemoteViews.MARGIN_START, 0f, TypedValue.COMPLEX_UNIT_DIP)
+                            views.setViewLayoutMargin(R.id.flip_radar_sides, RemoteViews.MARGIN_START, radarSpreadShiftDp, TypedValue.COMPLEX_UNIT_DIP)
                             views.setViewLayoutMargin(R.id.flip_radar_sides, RemoteViews.MARGIN_END, 0f, TypedValue.COMPLEX_UNIT_DIP)
                             views.setViewLayoutMargin(R.id.flip_radar_sides, RemoteViews.MARGIN_TOP, 0f, TypedValue.COMPLEX_UNIT_DIP)
                             views.setViewLayoutMargin(R.id.flip_radar_sides, RemoteViews.MARGIN_BOTTOM, 0f, TypedValue.COMPLEX_UNIT_DIP)
@@ -601,6 +604,7 @@ class ClockWidgetProvider : AppWidgetProvider() {
                 views.setViewVisibility(R.id.flip_storm_fx, if (showStormAnim) View.VISIBLE else View.GONE)
                 views.setViewVisibility(R.id.prog_sun_rays, if (showSunAnim) View.VISIBLE else View.GONE)
                 views.setViewVisibility(R.id.prog_radar_sweep, View.GONE)
+                views.setViewVisibility(R.id.prog_radar_phosphor_sweep, View.GONE)
                 views.setViewVisibility(R.id.flip_radar_sides, View.GONE)
                 views.setViewVisibility(R.id.prog_battery_orbit, if (showChargeOrbit) View.VISIBLE else View.GONE)
                 views.setViewVisibility(R.id.prog_battery_low_orbit, if (showLowOrbit) View.VISIBLE else View.GONE)
