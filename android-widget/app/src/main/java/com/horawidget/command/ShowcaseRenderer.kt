@@ -83,44 +83,55 @@ object ShowcaseRenderer {
     ) {
         if (!s.showWeather) return
         val rect = RectF(4f, 6f, 364f, 210f)
+        val isFrameless = s.styleMode == "gauges" || s.styleMode == "radar" || s.styleMode == "mesh"
+        val showRectBackdrop = !isFrameless && s.opacityPercent > 4
         when (condition) {
             "sun" -> {
-                val sunX = if (s.styleMode == "gauges" || s.styleMode == "radar" || s.styleMode == "mesh") 184f else 274f
+                val sunX = if (isFrameless) 184f else 274f
+                val glowAlpha = if (showRectBackdrop) 95 else 52
                 val sunGlow = Paint(Paint.ANTI_ALIAS_FLAG).apply {
                     shader = RadialGradient(
-                        sunX, 34f, 130f,
-                        intArrayOf(Color.argb(95, 255, 224, 130), Color.argb(38, 255, 178, 48), Color.argb(0, 255, 167, 38)),
+                        sunX, 34f, 118f,
+                        intArrayOf(
+                            Color.argb(glowAlpha, 255, 224, 130),
+                            Color.argb((glowAlpha * 0.38f).roundToInt(), 255, 178, 48),
+                            Color.argb(0, 255, 167, 38)
+                        ),
                         floatArrayOf(0f, 0.48f, 1f), Shader.TileMode.CLAMP
                     )
                 }
-                canvas.drawRect(rect, sunGlow)
+                canvas.drawCircle(sunX, 34f, 118f, sunGlow)
                 if (s.animWeatherFx && !useNativeLauncherAnims) {
                     WidgetArtworkRenderer.drawDriftingCloud(canvas, 184f, 18f, 96f, animT, 0.04, 0.1, Color.argb(68, 255, 248, 225), Color.argb(32, 253, 224, 152))
                 }
             }
             "cloud" -> {
-                val haze = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-                    shader = LinearGradient(
-                        0f, 0f, 0f, 145f,
-                        intArrayOf(Color.argb(56, 148, 163, 184), Color.argb(18, 100, 116, 139), Color.argb(0, 15, 23, 42)),
-                        floatArrayOf(0f, 0.55f, 1f), Shader.TileMode.CLAMP
-                    )
+                if (showRectBackdrop) {
+                    val haze = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+                        shader = LinearGradient(
+                            0f, 0f, 0f, 145f,
+                            intArrayOf(Color.argb(56, 148, 163, 184), Color.argb(18, 100, 116, 139), Color.argb(0, 15, 23, 42)),
+                            floatArrayOf(0f, 0.55f, 1f), Shader.TileMode.CLAMP
+                        )
+                    }
+                    canvas.drawRect(rect, haze)
                 }
-                canvas.drawRect(rect, haze)
                 if (s.animWeatherFx && !useNativeLauncherAnims) {
                     WidgetArtworkRenderer.drawDriftingCloud(canvas, 184f, 16f, 118f, animT, 0.048, 0.08, Color.argb(102, 241, 245, 249), Color.argb(64, 148, 163, 184))
                     WidgetArtworkRenderer.drawDriftingCloud(canvas, 184f, 74f, 92f, animT, 0.035, 0.55, Color.argb(80, 226, 232, 240), Color.argb(46, 100, 116, 139))
                 }
             }
             "rain" -> {
-                val mist = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-                    shader = LinearGradient(
-                        0f, 0f, 0f, 180f,
-                        intArrayOf(Color.argb(66, 56, 189, 248), Color.argb(26, 30, 41, 59), Color.argb(0, 15, 23, 42)),
-                        floatArrayOf(0f, 0.48f, 1f), Shader.TileMode.CLAMP
-                    )
+                if (showRectBackdrop) {
+                    val mist = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+                        shader = LinearGradient(
+                            0f, 0f, 0f, 180f,
+                            intArrayOf(Color.argb(66, 56, 189, 248), Color.argb(26, 30, 41, 59), Color.argb(0, 15, 23, 42)),
+                            floatArrayOf(0f, 0.48f, 1f), Shader.TileMode.CLAMP
+                        )
+                    }
+                    canvas.drawRect(rect, mist)
                 }
-                canvas.drawRect(rect, mist)
                 if (s.animWeatherFx && !useNativeLauncherAnims) {
                     WidgetArtworkRenderer.drawDriftingCloud(canvas, 184f, 10f, 122f, animT, 0.055, 0.14, Color.argb(86, 148, 163, 184), Color.argb(70, 51, 65, 85))
                     val dp = Paint(Paint.ANTI_ALIAS_FLAG).apply {
@@ -140,6 +151,19 @@ object ShowcaseRenderer {
         }
     }
 
+    private fun tintAlpha(color: Int, alpha: Int): Int =
+        Color.argb(alpha.coerceIn(0, 255), Color.red(color), Color.green(color), Color.blue(color))
+
+    private fun blendColor(a: Int, b: Int, t: Float, alpha: Int): Int {
+        val c = t.coerceIn(0f, 1f)
+        return Color.argb(
+            alpha.coerceIn(0, 255),
+            lerp(Color.red(a).toFloat(), Color.red(b).toFloat(), c).roundToInt(),
+            lerp(Color.green(a).toFloat(), Color.green(b).toFloat(), c).roundToInt(),
+            lerp(Color.blue(a).toFloat(), Color.blue(b).toFloat(), c).roundToInt()
+        )
+    }
+
     private fun drawGlassCard(
         canvas: Canvas,
         rect: RectF,
@@ -150,70 +174,82 @@ object ShowcaseRenderer {
         animT: Double,
         useNativeLauncherAnims: Boolean
     ) {
-        val alphaBase = ((opacityPct.coerceIn(8, 86) / 100f) * 218f).roundToInt()
-        val cardPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-            shader = LinearGradient(
-                rect.left, rect.top, rect.right, rect.bottom,
-                intArrayOf(
-                    Color.argb((alphaBase * 0.82f).roundToInt(), 155, 182, 212),
-                    Color.argb(alphaBase, 24, 32, 46),
-                    Color.argb((alphaBase * 1.05f).roundToInt().coerceAtMost(236), 12, 16, 26)
-                ),
-                floatArrayOf(0f, 0.5f, 1f),
-                Shader.TileMode.CLAMP
-            )
+        val isClear = opacityPct <= 4
+        val strokePx = s.bezelWidthDp.coerceIn(0f, 6f) * 0.9f
+        val fillCol = s.resolvedFillColor()
+        val accentCol = s.resolvedAccentColor()
+
+        if (!isClear) {
+            val alphaBase = ((opacityPct.coerceIn(0, 100) / 100f) * 230f).roundToInt()
+            val topCol = blendColor(fillCol, Color.rgb(185, 206, 232), 0.34f, (alphaBase * 0.86f).roundToInt())
+            val midCol = tintAlpha(fillCol, alphaBase)
+            val botCol = blendColor(fillCol, Color.rgb(8, 12, 20), 0.48f, (alphaBase * 1.05f).roundToInt().coerceAtMost(242))
+            val cardPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+                shader = LinearGradient(
+                    rect.left, rect.top, rect.right, rect.bottom,
+                    intArrayOf(topCol, midCol, botCol),
+                    floatArrayOf(0f, 0.5f, 1f),
+                    Shader.TileMode.CLAMP
+                )
+            }
+            canvas.drawRoundRect(rect, radius, radius, cardPaint)
         }
-        canvas.drawRoundRect(rect, radius, radius, cardPaint)
 
         val clip = Path().apply { addRoundRect(rect, radius, radius, Path.Direction.CW) }
         canvas.save()
         canvas.clipPath(clip)
 
-        // Upper 3D glass specular sheen
-        val topSheen = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-            shader = LinearGradient(
-                0f, rect.top, 0f, rect.top + rect.height() * 0.44f,
-                Color.argb(46, 255, 255, 255),
-                Color.argb(0, 255, 255, 255),
-                Shader.TileMode.CLAMP
-            )
-        }
-        canvas.drawRect(RectF(rect.left, rect.top, rect.right, rect.top + rect.height() * 0.44f), topSheen)
+        if (!isClear) {
+            val sheenAlpha = ((opacityPct / 100f) * 52f).roundToInt().coerceIn(8, 48)
+            val topSheen = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+                shader = LinearGradient(
+                    0f, rect.top, 0f, rect.top + rect.height() * 0.44f,
+                    Color.argb(sheenAlpha, 255, 255, 255),
+                    Color.argb(0, 255, 255, 255),
+                    Shader.TileMode.CLAMP
+                )
+            }
+            canvas.drawRect(RectF(rect.left, rect.top, rect.right, rect.top + rect.height() * 0.44f), topSheen)
 
-        // Cyan top-left & amber bottom-right glass edge ambient glow
-        val cyanGlow = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-            shader = RadialGradient(
-                rect.left + rect.width() * 0.14f, rect.top + rect.height() * 0.08f, rect.width() * 0.36f,
-                intArrayOf(Color.argb(74, 56, 189, 248), Color.argb(0, 56, 189, 248)),
-                floatArrayOf(0f, 1f), Shader.TileMode.CLAMP
-            )
+            val glowStrength = (opacityPct / 100f).coerceIn(0.18f, 1f)
+            val accentGlow = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+                shader = RadialGradient(
+                    rect.left + rect.width() * 0.14f, rect.top + rect.height() * 0.08f, rect.width() * 0.36f,
+                    intArrayOf(tintAlpha(accentCol, (74f * glowStrength).roundToInt()), tintAlpha(accentCol, 0)),
+                    floatArrayOf(0f, 1f), Shader.TileMode.CLAMP
+                )
+            }
+            canvas.drawRect(rect, accentGlow)
+            val amberGlow = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+                shader = RadialGradient(
+                    rect.right - rect.width() * 0.18f, rect.bottom - rect.height() * 0.04f, rect.width() * 0.36f,
+                    intArrayOf(Color.argb((70f * glowStrength).roundToInt(), 251, 191, 36), Color.argb(0, 251, 191, 36)),
+                    floatArrayOf(0f, 1f), Shader.TileMode.CLAMP
+                )
+            }
+            canvas.drawRect(rect, amberGlow)
         }
-        canvas.drawRect(rect, cyanGlow)
-        val amberGlow = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-            shader = RadialGradient(
-                rect.right - rect.width() * 0.18f, rect.bottom - rect.height() * 0.04f, rect.width() * 0.36f,
-                intArrayOf(Color.argb(70, 251, 191, 36), Color.argb(0, 251, 191, 36)),
-                floatArrayOf(0f, 1f), Shader.TileMode.CLAMP
-            )
-        }
-        canvas.drawRect(rect, amberGlow)
 
-        // Weather backdrop clipped cleanly inside frosted glass card
+        // Weather backdrop clipped cleanly inside card bounds (no rect mist when clear)
         drawShowcaseWeatherBackdrop(canvas, s, condition, animT, useNativeLauncherAnims)
 
         canvas.restore()
 
-        // Outer beveled glass border + subtle inner rim highlight
-        val border = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-            style = Paint.Style.STROKE
-            strokeWidth = max(1.6f, rect.height() * 0.007f)
-            shader = LinearGradient(
-                rect.left, rect.top, rect.right, rect.bottom,
-                intArrayOf(Color.argb(115, 255, 255, 255), Color.argb(38, 148, 163, 184), Color.argb(85, 255, 255, 255)),
-                floatArrayOf(0f, 0.5f, 1f), Shader.TileMode.CLAMP
-            )
+        if (strokePx > 0.1f) {
+            val bezelCol = s.resolvedBezelColor()
+            val edgeAlpha = if (isClear) 105 else 168
+            val midAlpha = if (isClear) 42 else 68
+            val border = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+                style = Paint.Style.STROKE
+                strokeWidth = strokePx
+                shader = LinearGradient(
+                    rect.left, rect.top, rect.right, rect.bottom,
+                    intArrayOf(tintAlpha(bezelCol, edgeAlpha), tintAlpha(bezelCol, midAlpha), tintAlpha(bezelCol, (edgeAlpha * 0.78f).roundToInt())),
+                    floatArrayOf(0f, 0.5f, 1f), Shader.TileMode.CLAMP
+                )
+            }
+            canvas.drawRoundRect(rect, radius, radius, border)
         }
-        canvas.drawRoundRect(rect, radius, radius, border)
     }
 
     private fun metallicRimPaint(left: Float, top: Float, bottom: Float, width: Float): Paint =
@@ -245,11 +281,7 @@ object ShowcaseRenderer {
         useNativeLauncherAnims: Boolean = false,
         weatherBmp: Bitmap? = null
     ) {
-        val sizeMult = when (settings.widgetSize) {
-            "small" -> 0.78f
-            "large" -> 1.04f
-            else -> 0.94f
-        }
+        val sizeMult = settings.sizeScale()
         val sx = (width * sizeMult) / 368f
         val sy = (height * sizeMult) / 216f
         val u = min(sx, sy)
@@ -316,77 +348,110 @@ object ShowcaseRenderer {
     ) {
         drawShowcaseWeatherBackdrop(canvas, s, condition, animT, useNativeLauncherAnims)
 
+        val isClear = s.opacityPercent <= 4
+        val strokePx = s.bezelWidthDp.coerceIn(0f, 6f) * 0.9f
+        val fillCol = s.resolvedFillColor()
+        val bezelCol = s.resolvedBezelColor()
+        val iconMult = iconScale.coerceIn(0.7f, 1.3f)
+
         fun dialPaint(cx: Float, cy: Float, r: Float): Paint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            val alphaBase = ((s.opacityPercent.coerceIn(0, 100) / 100f) * 228f).roundToInt()
             shader = RadialGradient(
                 cx, cy - r * 0.45f, r * 1.48f,
-                intArrayOf(Color.argb(92, 195, 212, 232), Color.argb(190, 26, 32, 44), Color.argb(228, 9, 12, 18)),
+                intArrayOf(
+                    blendColor(fillCol, Color.rgb(195, 212, 232), 0.42f, (alphaBase * 0.72f).roundToInt()),
+                    tintAlpha(fillCol, alphaBase),
+                    blendColor(fillCol, Color.rgb(9, 12, 18), 0.52f, (alphaBase * 1.06f).roundToInt().coerceAtMost(242))
+                ),
                 floatArrayOf(0f, 0.58f, 1f), Shader.TileMode.CLAMP
             )
         }
 
-        val save = canvas.saveLayer(0f, 0f, 368f, 216f, null)
-        canvas.drawCircle(76f, 96f, 68f, dialPaint(76f, 96f, 68f))
-        canvas.drawCircle(76f, 96f, 68f, metallicRimPaint(8f, 28f, 164f, 1.8f))
-        canvas.drawCircle(292f, 96f, 68f, dialPaint(292f, 96f, 68f))
-        canvas.drawCircle(292f, 96f, 68f, metallicRimPaint(224f, 28f, 164f, 1.8f))
-
-        // Left temperature arc + glowing needle
-        val tArc = RectF(20f, 40f, 132f, 152f)
-        val tGrad = LinearGradient(20f, 152f, 20f, 40f, intArrayOf(Color.parseColor("#38BDF8"), Color.parseColor("#FDE68A"), Color.parseColor("#FB7185")), null, Shader.TileMode.CLAMP)
-        canvas.drawArc(tArc, 112f, 136f, false, Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.STROKE; strokeWidth = 5.2f; strokeCap = Paint.Cap.ROUND; shader = tGrad; alpha = 62 })
-        canvas.drawArc(tArc, 112f, tempFrac * 136f, false, Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.STROKE; strokeWidth = 4.6f; strokeCap = Paint.Cap.ROUND; shader = tGrad })
-
-        val tickP = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = Color.argb(145, 255, 255, 255); strokeWidth = 0.8f }
-        for (i in 0 until 24) {
-            val a = Math.toRadians(112.0 + i * (136.0 / 23.0))
-            val r1 = if (i % 6 == 0) 45f else 49f
-            tickP.strokeWidth = if (i % 6 == 0) 1.5f else 0.75f
-            canvas.drawLine((76 + r1 * cos(a)).toFloat(), (96 + r1 * sin(a)).toFloat(), (76 + 53 * cos(a)).toFloat(), (96 + 53 * sin(a)).toFloat(), tickP)
-        }
-        val tAngle = Math.toRadians(112.0 + tempFrac * 136.0)
-        val tCol = heatColor(tempFrac)
-        canvas.drawLine(76f, 96f, (76 + 48 * cos(tAngle)).toFloat(), (96 + 48 * sin(tAngle)).toFloat(), Paint(Paint.ANTI_ALIAS_FLAG).apply { color = tCol; alpha = 92; strokeWidth = 5.2f; strokeCap = Paint.Cap.ROUND })
-        canvas.drawLine(76f, 96f, (76 + 48 * cos(tAngle)).toFloat(), (96 + 48 * sin(tAngle)).toFloat(), Paint(Paint.ANTI_ALIAS_FLAG).apply { color = tCol; strokeWidth = 2.8f; strokeCap = Paint.Cap.ROUND })
-        canvas.drawCircle(76f, 96f, 7.6f, Paint(Paint.ANTI_ALIAS_FLAG).apply { color = tCol; alpha = 85 })
-        canvas.drawCircle(76f, 96f, 4.2f, Paint(Paint.ANTI_ALIAS_FLAG).apply { color = Color.WHITE })
-        textPaint.textSize = 10f; textPaint.color = Color.parseColor("#FCA5A5"); canvas.drawText("$maxLabel ▲", 64f, 50f, textPaint)
-        textPaint.color = Color.parseColor("#7DD3FC"); canvas.drawText(minLabel, 62f, 144f, textPaint)
-        if (s.showIcons3d) {
-            WidgetArtworkRenderer.drawThermometerIcon(canvas, 76f, 128f, 26f, 1f, curC, animT, s.animIcons3d)
+        fun dialBorder(left: Float, top: Float, bottom: Float, w: Float): Paint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            style = Paint.Style.STROKE
+            strokeWidth = w
+            val edgeAlpha = if (isClear) 115 else 182
+            shader = LinearGradient(
+                left, top, left, bottom,
+                intArrayOf(tintAlpha(bezelCol, edgeAlpha), tintAlpha(bezelCol, (edgeAlpha * 0.35f).roundToInt()), tintAlpha(bezelCol, (edgeAlpha * 0.62f).roundToInt())),
+                floatArrayOf(0f, 0.52f, 1f), Shader.TileMode.CLAMP
+            )
         }
 
-        // Right battery arc + glowing needle
-        val bArc = RectF(236f, 40f, 348f, 152f)
-        val bCol = when { battPct <= 25 -> Color.parseColor("#F87171"); battPct <= 60 -> Color.parseColor("#FACC15"); else -> Color.parseColor("#34D399") }
-        canvas.drawArc(bArc, -68f, 136f, false, Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.STROKE; strokeWidth = 5.2f; strokeCap = Paint.Cap.ROUND; color = Color.argb(58, 250, 204, 21) })
-        canvas.drawArc(bArc, 68f - battFrac * 136f, battFrac * 136f, false, Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.STROKE; strokeWidth = 4.6f; strokeCap = Paint.Cap.ROUND; color = bCol })
-        for (i in 0 until 24) {
-            val a = Math.toRadians(-68.0 + i * (136.0 / 23.0))
-            val r1 = if (i % 6 == 0) 45f else 49f
-            tickP.strokeWidth = if (i % 6 == 0) 1.5f else 0.75f
-            canvas.drawLine((292 + r1 * cos(a)).toFloat(), (96 + r1 * sin(a)).toFloat(), (292 + 53 * cos(a)).toFloat(), (96 + 53 * sin(a)).toFloat(), tickP)
-        }
-        val bAngle = Math.toRadians(68.0 - battFrac * 136.0)
-        canvas.drawLine(292f, 96f, (292 + 48 * cos(bAngle)).toFloat(), (96 + 48 * sin(bAngle)).toFloat(), Paint(Paint.ANTI_ALIAS_FLAG).apply { color = bCol; alpha = 92; strokeWidth = 5.2f; strokeCap = Paint.Cap.ROUND })
-        canvas.drawLine(292f, 96f, (292 + 48 * cos(bAngle)).toFloat(), (96 + 48 * sin(bAngle)).toFloat(), Paint(Paint.ANTI_ALIAS_FLAG).apply { color = bCol; strokeWidth = 2.8f; strokeCap = Paint.Cap.ROUND })
-        canvas.drawCircle(292f, 96f, 7.6f, Paint(Paint.ANTI_ALIAS_FLAG).apply { color = bCol; alpha = 85 })
-        canvas.drawCircle(292f, 96f, 4.2f, Paint(Paint.ANTI_ALIAS_FLAG).apply { color = Color.WHITE })
-        textPaint.textSize = 14f; textPaint.color = Color.parseColor("#FDE047"); canvas.drawText("$battPct%${if (isCharging) "⚡" else ""}", 292f, 80f, textPaint)
-        textPaint.textSize = 9f; textPaint.color = Color.parseColor("#E2E8F0"); canvas.drawText("100%", 302f, 49f, textPaint); canvas.drawText("0%", 302f, 144f, textPaint)
-        if (s.showIcons3d) {
-            WidgetArtworkRenderer.drawDynamicBatteryIcon(canvas, 292f, 128f, 24f, 1f, battPct, isCharging, animT, s.animIcons3d)
-        }
+        if (s.showSides) {
+            val save = canvas.saveLayer(0f, 0f, 368f, 216f, null)
+            if (!isClear) {
+                canvas.drawCircle(76f, 96f, 68f, dialPaint(76f, 96f, 68f))
+                canvas.drawCircle(292f, 96f, 68f, dialPaint(292f, 96f, 68f))
+            }
+            if (strokePx > 0.1f) {
+                canvas.drawCircle(76f, 96f, 68f, dialBorder(8f, 28f, 164f, strokePx))
+                canvas.drawCircle(292f, 96f, 68f, dialBorder(224f, 28f, 164f, strokePx))
+            }
 
-        val clearP = Paint(Paint.ANTI_ALIAS_FLAG).apply { xfermode = android.graphics.PorterDuffXfermode(android.graphics.PorterDuff.Mode.CLEAR) }
-        canvas.drawCircle(184f, 96f, 72f, clearP)
-        canvas.restoreToCount(save)
+            // Left temperature arc + glowing needle
+            val tArc = RectF(20f, 40f, 132f, 152f)
+            val tGrad = LinearGradient(20f, 152f, 20f, 40f, intArrayOf(Color.parseColor("#38BDF8"), Color.parseColor("#FDE68A"), Color.parseColor("#FB7185")), null, Shader.TileMode.CLAMP)
+            canvas.drawArc(tArc, 112f, 136f, false, Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.STROKE; strokeWidth = 5.2f; strokeCap = Paint.Cap.ROUND; shader = tGrad; alpha = 62 })
+            canvas.drawArc(tArc, 112f, tempFrac * 136f, false, Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.STROKE; strokeWidth = 4.6f; strokeCap = Paint.Cap.ROUND; shader = tGrad })
+
+            val tickP = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = Color.argb(145, 255, 255, 255); strokeWidth = 0.8f }
+            for (i in 0 until 24) {
+                val a = Math.toRadians(112.0 + i * (136.0 / 23.0))
+                val r1 = if (i % 6 == 0) 45f else 49f
+                tickP.strokeWidth = if (i % 6 == 0) 1.5f else 0.75f
+                canvas.drawLine((76 + r1 * cos(a)).toFloat(), (96 + r1 * sin(a)).toFloat(), (76 + 53 * cos(a)).toFloat(), (96 + 53 * sin(a)).toFloat(), tickP)
+            }
+            val tAngle = Math.toRadians(112.0 + tempFrac * 136.0)
+            val tCol = heatColor(tempFrac)
+            canvas.drawLine(76f, 96f, (76 + 48 * cos(tAngle)).toFloat(), (96 + 48 * sin(tAngle)).toFloat(), Paint(Paint.ANTI_ALIAS_FLAG).apply { color = tCol; alpha = 92; strokeWidth = 5.2f; strokeCap = Paint.Cap.ROUND })
+            canvas.drawLine(76f, 96f, (76 + 48 * cos(tAngle)).toFloat(), (96 + 48 * sin(tAngle)).toFloat(), Paint(Paint.ANTI_ALIAS_FLAG).apply { color = tCol; strokeWidth = 2.8f; strokeCap = Paint.Cap.ROUND })
+            canvas.drawCircle(76f, 96f, 7.6f, Paint(Paint.ANTI_ALIAS_FLAG).apply { color = tCol; alpha = 85 })
+            canvas.drawCircle(76f, 96f, 4.2f, Paint(Paint.ANTI_ALIAS_FLAG).apply { color = Color.WHITE })
+            textPaint.textSize = 10f; textPaint.color = Color.parseColor("#FCA5A5"); canvas.drawText("$maxLabel ▲", 64f, 50f, textPaint)
+            textPaint.color = Color.parseColor("#7DD3FC"); canvas.drawText(minLabel, 62f, 144f, textPaint)
+            if (s.showIcons3d) {
+                WidgetArtworkRenderer.drawThermometerIcon(canvas, 76f, 128f, 26f * iconMult, 1f, curC, animT, s.animIcons3d)
+            }
+
+            // Right battery arc + glowing needle
+            val bArc = RectF(236f, 40f, 348f, 152f)
+            val bCol = when { battPct <= 25 -> Color.parseColor("#F87171"); battPct <= 60 -> Color.parseColor("#FACC15"); else -> Color.parseColor("#34D399") }
+            canvas.drawArc(bArc, -68f, 136f, false, Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.STROKE; strokeWidth = 5.2f; strokeCap = Paint.Cap.ROUND; color = Color.argb(58, 250, 204, 21) })
+            canvas.drawArc(bArc, 68f - battFrac * 136f, battFrac * 136f, false, Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.STROKE; strokeWidth = 4.6f; strokeCap = Paint.Cap.ROUND; color = bCol })
+            for (i in 0 until 24) {
+                val a = Math.toRadians(-68.0 + i * (136.0 / 23.0))
+                val r1 = if (i % 6 == 0) 45f else 49f
+                tickP.strokeWidth = if (i % 6 == 0) 1.5f else 0.75f
+                canvas.drawLine((292 + r1 * cos(a)).toFloat(), (96 + r1 * sin(a)).toFloat(), (292 + 53 * cos(a)).toFloat(), (96 + 53 * sin(a)).toFloat(), tickP)
+            }
+            val bAngle = Math.toRadians(68.0 - battFrac * 136.0)
+            canvas.drawLine(292f, 96f, (292 + 48 * cos(bAngle)).toFloat(), (96 + 48 * sin(bAngle)).toFloat(), Paint(Paint.ANTI_ALIAS_FLAG).apply { color = bCol; alpha = 92; strokeWidth = 5.2f; strokeCap = Paint.Cap.ROUND })
+            canvas.drawLine(292f, 96f, (292 + 48 * cos(bAngle)).toFloat(), (96 + 48 * sin(bAngle)).toFloat(), Paint(Paint.ANTI_ALIAS_FLAG).apply { color = bCol; strokeWidth = 2.8f; strokeCap = Paint.Cap.ROUND })
+            canvas.drawCircle(292f, 96f, 7.6f, Paint(Paint.ANTI_ALIAS_FLAG).apply { color = bCol; alpha = 85 })
+            canvas.drawCircle(292f, 96f, 4.2f, Paint(Paint.ANTI_ALIAS_FLAG).apply { color = Color.WHITE })
+            textPaint.textSize = 14f; textPaint.color = Color.parseColor("#FDE047"); canvas.drawText("$battPct%${if (isCharging) "⚡" else ""}", 292f, 80f, textPaint)
+            textPaint.textSize = 9f; textPaint.color = Color.parseColor("#E2E8F0"); canvas.drawText("100%", 302f, 49f, textPaint); canvas.drawText("0%", 302f, 144f, textPaint)
+            if (s.showIcons3d) {
+                WidgetArtworkRenderer.drawDynamicBatteryIcon(canvas, 292f, 128f, 24f * iconMult, 1f, battPct, isCharging, animT, s.animIcons3d)
+            }
+
+            val clearP = Paint(Paint.ANTI_ALIAS_FLAG).apply { xfermode = android.graphics.PorterDuffXfermode(android.graphics.PorterDuff.Mode.CLEAR) }
+            canvas.drawCircle(184f, 96f, 72f, clearP)
+            canvas.restoreToCount(save)
+        }
 
         // Center chronometer dial with brushed metallic bevel & upper glass arc
-        canvas.drawCircle(184f, 96f, 72f, dialPaint(184f, 96f, 72f))
-        canvas.drawCircle(184f, 96f, 72f, metallicRimPaint(112f, 24f, 168f, 2.4f))
+        if (!isClear) {
+            canvas.drawCircle(184f, 96f, 72f, dialPaint(184f, 96f, 72f))
+        }
+        if (strokePx > 0.1f) {
+            canvas.drawCircle(184f, 96f, 72f, dialBorder(112f, 24f, 168f, strokePx * 1.15f))
+        }
         canvas.drawArc(RectF(124f, 36f, 244f, 156f), -145f, 110f, false, Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.STROKE; strokeWidth = 2.2f; strokeCap = Paint.Cap.ROUND; color = Color.argb(56, 255, 255, 255) })
         canvas.drawArc(RectF(116.5f, 28.5f, 251.5f, 163.5f), -90f, secProgress * 360f, false, Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.STROKE; strokeWidth = 5.4f; strokeCap = Paint.Cap.ROUND; color = s.resolvedAccentColor(); alpha = 64 })
         canvas.drawArc(RectF(116.5f, 28.5f, 251.5f, 163.5f), -90f, secProgress * 360f, false, Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.STROKE; strokeWidth = 2.8f; strokeCap = Paint.Cap.ROUND; color = s.resolvedAccentColor() })
+        val tickP = Paint(Paint.ANTI_ALIAS_FLAG)
         for (i in 0 until 48) {
             val a = Math.toRadians(i * (360.0 / 48.0))
             val major = i % 12 == 0
@@ -397,18 +462,20 @@ object ShowcaseRenderer {
         }
 
         // Bottom weather icon + city label
-        textPaint.textSize = 14f * cityScale
-        textPaint.color = s.resolvedTextColor()
-        val labelW = textPaint.measureText(cityText)
-        val iconSz = if (s.showIcons3d && weatherBmp != null) (28f * iconScale).coerceIn(18f, 38f) else 0f
-        val startX = 184f - (iconSz + (if (iconSz > 0) 6f else 0f) + labelW) * 0.5f
-        if (iconSz > 0f && weatherBmp != null) {
-            val iy = 194f - iconSz * 0.5f
-            canvas.drawBitmap(weatherBmp, null, RectF(startX, iy, startX + iconSz, iy + iconSz), bmpPaint)
+        if (s.showWeather) {
+            textPaint.textSize = 14f * cityScale
+            textPaint.color = s.resolvedTextColor()
+            val labelW = textPaint.measureText(cityText)
+            val iconSz = if (s.showIcons3d && weatherBmp != null) (28f * iconScale).coerceIn(18f, 38f) else 0f
+            val startX = 184f - (iconSz + (if (iconSz > 0) 6f else 0f) + labelW) * 0.5f
+            if (iconSz > 0f && weatherBmp != null) {
+                val iy = 194f - iconSz * 0.5f
+                canvas.drawBitmap(weatherBmp, null, RectF(startX, iy, startX + iconSz, iy + iconSz), bmpPaint)
+            }
+            textPaint.textAlign = Paint.Align.LEFT
+            canvas.drawText(cityText, startX + iconSz + (if (iconSz > 0) 6f else 0f), 199f, textPaint)
+            textPaint.textAlign = Paint.Align.CENTER
         }
-        textPaint.textAlign = Paint.Align.LEFT
-        canvas.drawText(cityText, startX + iconSz + (if (iconSz > 0) 6f else 0f), 199f, textPaint)
-        textPaint.textAlign = Paint.Align.CENTER
     }
 
     private fun drawMatrix(
@@ -435,16 +502,18 @@ object ShowcaseRenderer {
     ) {
         drawGlassCard(canvas, RectF(4f, 6f, 364f, 210f), 22f, s.opacityPercent, s, condition, animT, useNativeLauncherAnims)
 
-        if (s.showIcons3d) {
-            WidgetArtworkRenderer.drawThermometerIcon(canvas, 214f, 44f, (28f * iconScale).coerceIn(20f, 36f), 1f, curC, animT, s.animIcons3d)
+        if (s.showWeather) {
+            if (s.showIcons3d) {
+                WidgetArtworkRenderer.drawThermometerIcon(canvas, 214f, 44f, (28f * iconScale).coerceIn(20f, 36f), 1f, curC, animT, s.animIcons3d)
+            }
+            if (s.showIcons3d && weatherBmp != null) {
+                val ws = (42f * iconScale).coerceIn(28f, 52f)
+                canvas.drawBitmap(weatherBmp, null, RectF(269f - ws * 0.5f, 37f - ws * 0.5f, 269f + ws * 0.5f, 37f + ws * 0.5f), bmpPaint)
+            }
+            textPaint.textSize = (11.5f * cityScale).coerceIn(9.5f, 16f)
+            textPaint.color = s.resolvedTextColor()
+            canvas.drawText(cityText, 268f, 74f, textPaint)
         }
-        if (s.showIcons3d && weatherBmp != null) {
-            val ws = (42f * iconScale).coerceIn(28f, 52f)
-            canvas.drawBitmap(weatherBmp, null, RectF(269f - ws * 0.5f, 37f - ws * 0.5f, 269f + ws * 0.5f, 37f + ws * 0.5f), bmpPaint)
-        }
-        textPaint.textSize = (11.5f * cityScale).coerceIn(9.5f, 16f)
-        textPaint.color = s.resolvedTextColor()
-        canvas.drawText(cityText, 268f, 74f, textPaint)
 
         // Bottom thermal LED dot-matrix
         val cols = 30
@@ -484,23 +553,25 @@ object ShowcaseRenderer {
         }
 
         // Right 3D liquid glass battery capsule + live icon
-        canvas.drawLine(312f, 22f, 312f, 194f, Paint(Paint.ANTI_ALIAS_FLAG).apply { color = Color.argb(46, 255, 255, 255); strokeWidth = 1f })
-        textPaint.textSize = 11.5f; textPaint.color = s.resolvedTextColor()
-        canvas.drawText("$battPct%", 338f, 30f, textPaint)
-        canvas.drawRoundRect(RectF(330f, 40f, 346f, 166f), 8f, 8f, Paint(Paint.ANTI_ALIAS_FLAG).apply { color = Color.argb(115, 0, 0, 0) })
-        val fillH = (118f * battFrac).coerceAtLeast(10f)
-        val topY = 162f - fillH
-        val bCol = battZoneColor(battPct)
-        canvas.drawRoundRect(RectF(333f, topY, 343f, 162f), 5f, 5f, Paint(Paint.ANTI_ALIAS_FLAG).apply {
-            shader = LinearGradient(333f, topY, 333f, 162f, intArrayOf(bCol, Color.parseColor("#F59E0B"), Color.parseColor("#EF4444")), null, Shader.TileMode.CLAMP)
-        })
-        // Specular reflection stripe on capsule glass
-        canvas.drawLine(334.5f, 46f, 334.5f, 158f, Paint(Paint.ANTI_ALIAS_FLAG).apply { color = Color.argb(105, 255, 255, 255); strokeWidth = 1.6f; strokeCap = Paint.Cap.ROUND })
-        canvas.drawRoundRect(RectF(330f, 40f, 346f, 166f), 8f, 8f, Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.STROKE; strokeWidth = 1.3f; color = Color.argb(95, 255, 255, 255) })
-        if (s.showIcons3d) {
-            WidgetArtworkRenderer.drawDynamicBatteryIcon(canvas, 338f, 186f, 22f, 1f, battPct, isCharging, animT, s.animIcons3d)
-        } else if (isCharging) {
-            textPaint.textSize = 11f; canvas.drawText("⚡", 338f, 194f, textPaint)
+        if (s.showSides) {
+            canvas.drawLine(312f, 22f, 312f, 194f, Paint(Paint.ANTI_ALIAS_FLAG).apply { color = Color.argb(46, 255, 255, 255); strokeWidth = 1f })
+            textPaint.textSize = 11.5f; textPaint.color = s.resolvedTextColor()
+            canvas.drawText("$battPct%", 338f, 30f, textPaint)
+            canvas.drawRoundRect(RectF(330f, 40f, 346f, 166f), 8f, 8f, Paint(Paint.ANTI_ALIAS_FLAG).apply { color = Color.argb(115, 0, 0, 0) })
+            val fillH = (118f * battFrac).coerceAtLeast(10f)
+            val topY = 162f - fillH
+            val bCol = battZoneColor(battPct)
+            canvas.drawRoundRect(RectF(333f, topY, 343f, 162f), 5f, 5f, Paint(Paint.ANTI_ALIAS_FLAG).apply {
+                shader = LinearGradient(333f, topY, 333f, 162f, intArrayOf(bCol, Color.parseColor("#F59E0B"), Color.parseColor("#EF4444")), null, Shader.TileMode.CLAMP)
+            })
+            // Specular reflection stripe on capsule glass
+            canvas.drawLine(334.5f, 46f, 334.5f, 158f, Paint(Paint.ANTI_ALIAS_FLAG).apply { color = Color.argb(105, 255, 255, 255); strokeWidth = 1.6f; strokeCap = Paint.Cap.ROUND })
+            canvas.drawRoundRect(RectF(330f, 40f, 346f, 166f), 8f, 8f, Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.STROKE; strokeWidth = 1.3f; color = Color.argb(95, 255, 255, 255) })
+            if (s.showIcons3d) {
+                WidgetArtworkRenderer.drawDynamicBatteryIcon(canvas, 338f, 186f, (22f * iconScale).coerceIn(16f, 30f), 1f, battPct, isCharging, animT, s.animIcons3d)
+            } else if (isCharging) {
+                textPaint.textSize = 11f; canvas.drawText("⚡", 338f, 194f, textPaint)
+            }
         }
     }
 
@@ -527,12 +598,14 @@ object ShowcaseRenderer {
     ) {
         drawGlassCard(canvas, RectF(4f, 6f, 364f, 210f), 22f, s.opacityPercent, s, condition, animT, useNativeLauncherAnims)
 
-        if (s.showIcons3d && weatherBmp != null) {
-            val ws = (42f * iconScale).coerceIn(28f, 52f)
-            canvas.drawBitmap(weatherBmp, null, RectF(269f - ws * 0.5f, 37f - ws * 0.5f, 269f + ws * 0.5f, 37f + ws * 0.5f), bmpPaint)
+        if (s.showWeather) {
+            if (s.showIcons3d && weatherBmp != null) {
+                val ws = (42f * iconScale).coerceIn(28f, 52f)
+                canvas.drawBitmap(weatherBmp, null, RectF(269f - ws * 0.5f, 37f - ws * 0.5f, 269f + ws * 0.5f, 37f + ws * 0.5f), bmpPaint)
+            }
+            textPaint.textSize = (11.5f * cityScale).coerceIn(9.5f, 16f); textPaint.color = s.resolvedTextColor()
+            canvas.drawText(cityText, 268f, 74f, textPaint)
         }
-        textPaint.textSize = (11.5f * cityScale).coerceIn(9.5f, 16f); textPaint.color = s.resolvedTextColor()
-        canvas.drawText(cityText, 268f, 74f, textPaint)
 
         // Left thermometer icon + min/max
         if (s.showIcons3d) {
@@ -571,23 +644,25 @@ object ShowcaseRenderer {
         }
 
         // Right vertical LED segmented battery bar + live icon
-        textPaint.textSize = 11f; textPaint.color = s.resolvedTextColor()
-        canvas.drawText("$battPct%", 336f, 28f, textPaint)
-        canvas.drawRoundRect(RectF(324f, 38f, 348f, 166f), 6f, 6f, Paint(Paint.ANTI_ALIAS_FLAG).apply { color = Color.argb(95, 0, 0, 0) })
-        canvas.drawRoundRect(RectF(324f, 38f, 348f, 166f), 6f, 6f, Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.STROKE; strokeWidth = 1f; color = Color.argb(72, 255, 255, 255) })
-        val segs = 18
-        val filled = (battFrac * segs).roundToInt()
-        for (i in 0 until segs) {
-            val on = i < filled
-            val segY = 159f - i * 6.6f
-            val col = when { i < 5 -> Color.parseColor("#F97316"); i < 12 -> Color.parseColor("#FACC15"); else -> Color.parseColor("#34D399") }
-            if (on && i == filled - 1) {
-                canvas.drawRoundRect(RectF(326f, segY - 1.5f, 346f, segY + 5.5f), 2f, 2f, Paint(Paint.ANTI_ALIAS_FLAG).apply { color = col; alpha = 85 })
+        if (s.showSides) {
+            textPaint.textSize = 11f; textPaint.color = s.resolvedTextColor()
+            canvas.drawText("$battPct%", 336f, 28f, textPaint)
+            canvas.drawRoundRect(RectF(324f, 38f, 348f, 166f), 6f, 6f, Paint(Paint.ANTI_ALIAS_FLAG).apply { color = Color.argb(95, 0, 0, 0) })
+            canvas.drawRoundRect(RectF(324f, 38f, 348f, 166f), 6f, 6f, Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.STROKE; strokeWidth = 1f; color = Color.argb(72, 255, 255, 255) })
+            val segs = 18
+            val filled = (battFrac * segs).roundToInt()
+            for (i in 0 until segs) {
+                val on = i < filled
+                val segY = 159f - i * 6.6f
+                val col = when { i < 5 -> Color.parseColor("#F97316"); i < 12 -> Color.parseColor("#FACC15"); else -> Color.parseColor("#34D399") }
+                if (on && i == filled - 1) {
+                    canvas.drawRoundRect(RectF(326f, segY - 1.5f, 346f, segY + 5.5f), 2f, 2f, Paint(Paint.ANTI_ALIAS_FLAG).apply { color = col; alpha = 85 })
+                }
+                canvas.drawRoundRect(RectF(328f, segY, 344f, segY + 4.1f), 1.5f, 1.5f, Paint(Paint.ANTI_ALIAS_FLAG).apply { color = if (on) col else Color.argb(28, 255, 255, 255) })
             }
-            canvas.drawRoundRect(RectF(328f, segY, 344f, segY + 4.1f), 1.5f, 1.5f, Paint(Paint.ANTI_ALIAS_FLAG).apply { color = if (on) col else Color.argb(28, 255, 255, 255) })
-        }
-        if (s.showIcons3d) {
-            WidgetArtworkRenderer.drawDynamicBatteryIcon(canvas, 336f, 186f, 22f, 1f, battPct, isCharging, animT, s.animIcons3d)
+            if (s.showIcons3d) {
+                WidgetArtworkRenderer.drawDynamicBatteryIcon(canvas, 336f, 186f, (22f * iconScale).coerceIn(16f, 30f), 1f, battPct, isCharging, animT, s.animIcons3d)
+            }
         }
     }
 
@@ -614,23 +689,44 @@ object ShowcaseRenderer {
     ) {
         drawShowcaseWeatherBackdrop(canvas, s, condition, animT, useNativeLauncherAnims)
 
+        val isClear = s.opacityPercent <= 4
+        val strokePx = s.bezelWidthDp.coerceIn(0f, 6f) * 0.9f
+        val fillCol = s.resolvedFillColor()
+        val accentCol = s.resolvedAccentColor()
+        val iconMult = iconScale.coerceIn(0.7f, 1.3f)
+
         // Left curved thermal arc + live thermometer icon
-        val tArc = RectF(44f, 0f, 260f, 216f)
-        val tGrad = LinearGradient(44f, 216f, 44f, 0f, intArrayOf(Color.parseColor("#38BDF8"), Color.parseColor("#FBBF24"), Color.parseColor("#FB7185")), null, Shader.TileMode.CLAMP)
-        canvas.drawArc(tArc, 152f, 56f, false, Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.STROKE; strokeWidth = 6.2f; strokeCap = Paint.Cap.ROUND; shader = tGrad; alpha = 64 })
-        canvas.drawArc(tArc, 208f - tempFrac * 56f, tempFrac * 56f, false, Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.STROKE; strokeWidth = 5.6f; strokeCap = Paint.Cap.ROUND; shader = tGrad })
-        textPaint.textSize = 11.5f; textPaint.color = Color.parseColor("#FCA5A5"); canvas.drawText("$maxLabel ▲", 66f, 46f, textPaint)
-        textPaint.color = Color.parseColor("#7DD3FC"); canvas.drawText("$minLabel ▼", 66f, 178f, textPaint)
-        if (s.showIcons3d) {
-            WidgetArtworkRenderer.drawThermometerIcon(canvas, 34f, 108f, 38f, 1f, curC, animT, s.animIcons3d)
+        if (s.showSides) {
+            val tArc = RectF(44f, 0f, 260f, 216f)
+            val tGrad = LinearGradient(44f, 216f, 44f, 0f, intArrayOf(Color.parseColor("#38BDF8"), Color.parseColor("#FBBF24"), Color.parseColor("#FB7185")), null, Shader.TileMode.CLAMP)
+            canvas.drawArc(tArc, 152f, 56f, false, Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.STROKE; strokeWidth = 6.2f; strokeCap = Paint.Cap.ROUND; shader = tGrad; alpha = 64 })
+            canvas.drawArc(tArc, 208f - tempFrac * 56f, tempFrac * 56f, false, Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.STROKE; strokeWidth = 5.6f; strokeCap = Paint.Cap.ROUND; shader = tGrad })
+            textPaint.textSize = 11.5f; textPaint.color = Color.parseColor("#FCA5A5"); canvas.drawText("$maxLabel ▲", 66f, 46f, textPaint)
+            textPaint.color = Color.parseColor("#7DD3FC"); canvas.drawText("$minLabel ▼", 66f, 178f, textPaint)
+            if (s.showIcons3d) {
+                WidgetArtworkRenderer.drawThermometerIcon(canvas, 34f, 108f, 38f * iconMult, 1f, curC, animT, s.animIcons3d)
+            }
         }
 
         // Center 3D HUD orbital rings + specular arc + waveform
-        val rg = LinearGradient(102f, 26f, 266f, 190f, intArrayOf(Color.parseColor("#38BDF8"), Color.parseColor("#5EEAD4"), Color.parseColor("#F59E0B")), null, Shader.TileMode.CLAMP)
-        canvas.drawCircle(184f, 108f, 82f, Paint(Paint.ANTI_ALIAS_FLAG).apply {
-            shader = RadialGradient(184f, 78f, 104f, intArrayOf(Color.argb(60, 56, 189, 248), Color.argb(165, 12, 18, 28), Color.argb(215, 6, 10, 18)), floatArrayOf(0f, 0.65f, 1f), Shader.TileMode.CLAMP)
-        })
-        canvas.drawCircle(184f, 108f, 82f, Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.STROKE; strokeWidth = 2.6f; shader = rg })
+        val rg = LinearGradient(102f, 26f, 266f, 190f, intArrayOf(accentCol, Color.parseColor("#5EEAD4"), Color.parseColor("#F59E0B")), null, Shader.TileMode.CLAMP)
+        if (!isClear) {
+            val alphaBase = ((s.opacityPercent.coerceIn(0, 100) / 100f) * 215f).roundToInt()
+            canvas.drawCircle(184f, 108f, 82f, Paint(Paint.ANTI_ALIAS_FLAG).apply {
+                shader = RadialGradient(
+                    184f, 78f, 104f,
+                    intArrayOf(
+                        tintAlpha(accentCol, (alphaBase * 0.35f).roundToInt()),
+                        tintAlpha(fillCol, (alphaBase * 0.85f).roundToInt()),
+                        blendColor(fillCol, Color.rgb(6, 10, 18), 0.55f, alphaBase)
+                    ),
+                    floatArrayOf(0f, 0.65f, 1f), Shader.TileMode.CLAMP
+                )
+            })
+        }
+        if (strokePx > 0.1f) {
+            canvas.drawCircle(184f, 108f, 82f, Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.STROKE; strokeWidth = (strokePx * 1.15f).coerceIn(0.8f, 5.2f); shader = rg })
+        }
         canvas.drawCircle(184f, 108f, 72f, Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.STROKE; strokeWidth = 1f; color = Color.argb(68, 255, 255, 255) })
         canvas.drawArc(RectF(118f, 42f, 250f, 174f), -140f, 100f, false, Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.STROKE; strokeWidth = 2f; strokeCap = Paint.Cap.ROUND; color = Color.argb(56, 255, 255, 255) })
 
@@ -643,7 +739,7 @@ object ShowcaseRenderer {
             if (i == 0) wave.moveTo(px, py) else wave.lineTo(px, py)
         }
         wave.close()
-        canvas.drawPath(wave, Paint(Paint.ANTI_ALIAS_FLAG).apply { color = Color.argb(28, 56, 189, 248) })
+        canvas.drawPath(wave, Paint(Paint.ANTI_ALIAS_FLAG).apply { color = tintAlpha(accentCol, 28) })
         canvas.drawPath(wave, Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.STROKE; strokeWidth = 2.0f; shader = rg })
 
         // Rotating sweep indicator synced to seconds
@@ -654,30 +750,34 @@ object ShowcaseRenderer {
         canvas.drawCircle((184 + 78 * cos(sa)).toFloat(), (108 + 78 * sin(sa)).toFloat(), 6.0f, Paint(Paint.ANTI_ALIAS_FLAG).apply { color = Color.parseColor("#FDE047"); alpha = 90 })
         canvas.drawCircle((184 + 78 * cos(sa)).toFloat(), (108 + 78 * sin(sa)).toFloat(), 3.2f, Paint(Paint.ANTI_ALIAS_FLAG).apply { color = Color.WHITE })
 
-        // Right vertical LED battery + live icon + 3D weather
-        if (s.showIcons3d) {
-            WidgetArtworkRenderer.drawDynamicBatteryIcon(canvas, 308f, 24f, 18f, 1f, battPct, isCharging, animT, s.animIcons3d)
-        }
-        textPaint.textSize = 11.5f; textPaint.color = Color.parseColor("#FDE047"); canvas.drawText("$battPct%", 332f, 28f, textPaint)
-        canvas.drawRoundRect(RectF(314f, 38f, 338f, 122f), 5f, 5f, Paint(Paint.ANTI_ALIAS_FLAG).apply { color = Color.argb(122, 0, 0, 0) })
-        canvas.drawRoundRect(RectF(314f, 38f, 338f, 122f), 5f, 5f, Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.STROKE; strokeWidth = 1.1f; color = Color.argb(95, 253, 224, 71) })
-        val segs = 13
-        val filled = (battFrac * segs).roundToInt()
-        for (i in 0 until segs) {
-            val on = i < filled
-            val y = 114f - i * 5.6f
-            val col = when { i < 4 -> Color.parseColor("#F97316"); i < 9 -> Color.parseColor("#FACC15"); else -> Color.parseColor("#34D399") }
-            if (on && i == filled - 1) {
-                canvas.drawRoundRect(RectF(316f, y - 1f, 336f, y + 4.8f), 1.5f, 1.5f, Paint(Paint.ANTI_ALIAS_FLAG).apply { color = col; alpha = 85 })
+        // Right vertical LED battery + live icon
+        if (s.showSides) {
+            if (s.showIcons3d) {
+                WidgetArtworkRenderer.drawDynamicBatteryIcon(canvas, 308f, 24f, 18f * iconMult, 1f, battPct, isCharging, animT, s.animIcons3d)
             }
-            canvas.drawRoundRect(RectF(318f, y, 334f, y + 3.6f), 1.2f, 1.2f, Paint(Paint.ANTI_ALIAS_FLAG).apply { color = if (on) col else Color.argb(24, 255, 255, 255) })
+            textPaint.textSize = 11.5f; textPaint.color = Color.parseColor("#FDE047"); canvas.drawText("$battPct%", 332f, 28f, textPaint)
+            canvas.drawRoundRect(RectF(314f, 38f, 338f, 122f), 5f, 5f, Paint(Paint.ANTI_ALIAS_FLAG).apply { color = Color.argb(122, 0, 0, 0) })
+            canvas.drawRoundRect(RectF(314f, 38f, 338f, 122f), 5f, 5f, Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.STROKE; strokeWidth = 1.1f; color = Color.argb(95, 253, 224, 71) })
+            val segs = 13
+            val filled = (battFrac * segs).roundToInt()
+            for (i in 0 until segs) {
+                val on = i < filled
+                val y = 114f - i * 5.6f
+                val col = when { i < 4 -> Color.parseColor("#F97316"); i < 9 -> Color.parseColor("#FACC15"); else -> Color.parseColor("#34D399") }
+                if (on && i == filled - 1) {
+                    canvas.drawRoundRect(RectF(316f, y - 1f, 336f, y + 4.8f), 1.5f, 1.5f, Paint(Paint.ANTI_ALIAS_FLAG).apply { color = col; alpha = 85 })
+                }
+                canvas.drawRoundRect(RectF(318f, y, 334f, y + 3.6f), 1.2f, 1.2f, Paint(Paint.ANTI_ALIAS_FLAG).apply { color = if (on) col else Color.argb(24, 255, 255, 255) })
+            }
         }
-        if (s.showIcons3d && weatherBmp != null) {
-            val ws = (40f * iconScale).coerceIn(26f, 50f)
-            canvas.drawBitmap(weatherBmp, null, RectF(326f - ws * 0.5f, 160f - ws * 0.5f, 326f + ws * 0.5f, 160f + ws * 0.5f), bmpPaint)
+        if (s.showWeather) {
+            if (s.showIcons3d && weatherBmp != null) {
+                val ws = (40f * iconScale).coerceIn(26f, 50f)
+                canvas.drawBitmap(weatherBmp, null, RectF(326f - ws * 0.5f, 160f - ws * 0.5f, 326f + ws * 0.5f, 160f + ws * 0.5f), bmpPaint)
+            }
+            textPaint.textSize = (10.5f * cityScale).coerceIn(9f, 14f); textPaint.color = s.resolvedTextColor()
+            canvas.drawText(cityText, 326f, 198f, textPaint)
         }
-        textPaint.textSize = (10.5f * cityScale).coerceIn(9f, 14f); textPaint.color = s.resolvedTextColor()
-        canvas.drawText(cityText, 326f, 198f, textPaint)
     }
 
     private fun drawMesh(
@@ -702,21 +802,26 @@ object ShowcaseRenderer {
     ) {
         drawShowcaseWeatherBackdrop(canvas, s, condition, animT, useNativeLauncherAnims)
 
+        val iconMult = iconScale.coerceIn(0.7f, 1.3f)
+        val accentCol = s.resolvedAccentColor()
+
         // Left curved thermal bar + live thermometer icon
-        val tArc = RectF(48f, -16f, 284f, 220f)
-        val tGrad = LinearGradient(48f, 220f, 48f, -16f, intArrayOf(Color.parseColor("#38BDF8"), Color.parseColor("#FDE047"), Color.parseColor("#FB7185")), null, Shader.TileMode.CLAMP)
-        canvas.drawArc(tArc, 152f, 56f, false, Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.STROKE; strokeWidth = 8.0f; strokeCap = Paint.Cap.ROUND; shader = tGrad; alpha = 62 })
-        canvas.drawArc(tArc, 208f - tempFrac * 56f, tempFrac * 56f, false, Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.STROKE; strokeWidth = 6.5f; strokeCap = Paint.Cap.ROUND; shader = tGrad })
-        if (s.showIcons3d) {
-            WidgetArtworkRenderer.drawThermometerIcon(canvas, 34f, 92f, 38f, 1f, curC, animT, s.animIcons3d)
+        if (s.showSides) {
+            val tArc = RectF(48f, -16f, 284f, 220f)
+            val tGrad = LinearGradient(48f, 220f, 48f, -16f, intArrayOf(Color.parseColor("#38BDF8"), Color.parseColor("#FDE047"), Color.parseColor("#FB7185")), null, Shader.TileMode.CLAMP)
+            canvas.drawArc(tArc, 152f, 56f, false, Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.STROKE; strokeWidth = 8.0f; strokeCap = Paint.Cap.ROUND; shader = tGrad; alpha = 62 })
+            canvas.drawArc(tArc, 208f - tempFrac * 56f, tempFrac * 56f, false, Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.STROKE; strokeWidth = 6.5f; strokeCap = Paint.Cap.ROUND; shader = tGrad })
+            if (s.showIcons3d) {
+                WidgetArtworkRenderer.drawThermometerIcon(canvas, 34f, 92f, 38f * iconMult, 1f, curC, animT, s.animIcons3d)
+            }
+            textPaint.textAlign = Paint.Align.LEFT
+            textPaint.textSize = 11.5f; textPaint.color = Color.parseColor("#FCA5A5"); canvas.drawText("$maxLabel ▲", 76f, 92f, textPaint)
+            textPaint.color = Color.parseColor("#7DD3FC"); canvas.drawText("$minLabel ▼", 76f, 112f, textPaint)
+            textPaint.textAlign = Paint.Align.CENTER
         }
-        textPaint.textAlign = Paint.Align.LEFT
-        textPaint.textSize = 11.5f; textPaint.color = Color.parseColor("#FCA5A5"); canvas.drawText("$maxLabel ▲", 76f, 92f, textPaint)
-        textPaint.color = Color.parseColor("#7DD3FC"); canvas.drawText("$minLabel ▼", 76f, 112f, textPaint)
-        textPaint.textAlign = Paint.Align.CENTER
 
         // Bottom 3D wireframe undulating wave with glow pass
-        val meshGrad = LinearGradient(40f, 170f, 290f, 140f, Color.parseColor("#38BDF8"), Color.parseColor("#FBBF24"), Shader.TileMode.CLAMP)
+        val meshGrad = LinearGradient(40f, 170f, 290f, 140f, accentCol, Color.parseColor("#FBBF24"), Shader.TileMode.CLAMP)
         for (row in 0 until 7) {
             val yBase = 168f + row * 4.5f
             val amp = 14f - row * 1.1f
@@ -736,7 +841,7 @@ object ShowcaseRenderer {
                 alpha = if (row == 0) 248 else 138 - row * 12
             })
         }
-        canvas.drawCircle(96f, 176f, 6.2f, Paint(Paint.ANTI_ALIAS_FLAG).apply { color = Color.parseColor("#38BDF8"); alpha = 78 })
+        canvas.drawCircle(96f, 176f, 6.2f, Paint(Paint.ANTI_ALIAS_FLAG).apply { color = accentCol; alpha = 78 })
         canvas.drawCircle(96f, 176f, 3.6f, Paint(Paint.ANTI_ALIAS_FLAG).apply { color = Color.WHITE })
         textPaint.textSize = 11f; textPaint.color = Color.parseColor("#7DD3FC"); canvas.drawText("$minLabel ▼", 96f, 158f, textPaint)
         canvas.drawCircle(242f, 144f, 6.5f, Paint(Paint.ANTI_ALIAS_FLAG).apply { color = Color.parseColor("#FDE047"); alpha = 82 })
@@ -744,23 +849,27 @@ object ShowcaseRenderer {
         textPaint.color = Color.parseColor("#FDBA74"); canvas.drawText("$maxLabel ▲", 242f, 128f, textPaint)
 
         // Right 3D liquid glass battery tube with meniscus & glossy stripe
-        textPaint.textSize = 13f; textPaint.color = Color.parseColor("#FDE047"); canvas.drawText("$battPct%${if (isCharging) "⚡" else ""}", 294f, 102f, textPaint)
-        canvas.drawRoundRect(RectF(318f, 66f, 350f, 126f), 8f, 8f, Paint(Paint.ANTI_ALIAS_FLAG).apply { color = Color.argb(122, 0, 0, 0) })
-        val fillH = (52f * battFrac).coerceAtLeast(8f)
-        canvas.drawRoundRect(RectF(322f, 122f - fillH, 346f, 122f), 5f, 5f, Paint(Paint.ANTI_ALIAS_FLAG).apply {
-            shader = LinearGradient(322f, 122f - fillH, 322f, 122f, Color.parseColor("#FEF08A"), battZoneColor(battPct), Shader.TileMode.CLAMP)
-        })
-        // Liquid meniscus line + vertical specular glass highlight
-        canvas.drawRoundRect(RectF(323f, 122f - fillH, 345f, 124.5f - fillH), 1.5f, 1.5f, Paint(Paint.ANTI_ALIAS_FLAG).apply { color = Color.argb(215, 255, 255, 255) })
-        canvas.drawLine(325f, 72f, 325f, 118f, Paint(Paint.ANTI_ALIAS_FLAG).apply { color = Color.argb(95, 255, 255, 255); strokeWidth = 2.6f; strokeCap = Paint.Cap.ROUND })
-        canvas.drawRoundRect(RectF(318f, 66f, 350f, 126f), 8f, 8f, Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.STROKE; strokeWidth = 1.5f; color = Color.argb(152, 253, 224, 71) })
-
-        if (s.showIcons3d && weatherBmp != null) {
-            val ws = (38f * iconScale).coerceIn(26f, 48f)
-            canvas.drawBitmap(weatherBmp, null, RectF(325f - ws * 0.5f, 163f - ws * 0.5f, 325f + ws * 0.5f, 163f + ws * 0.5f), bmpPaint)
+        if (s.showSides) {
+            textPaint.textSize = 13f; textPaint.color = Color.parseColor("#FDE047"); canvas.drawText("$battPct%${if (isCharging) "⚡" else ""}", 294f, 102f, textPaint)
+            canvas.drawRoundRect(RectF(318f, 66f, 350f, 126f), 8f, 8f, Paint(Paint.ANTI_ALIAS_FLAG).apply { color = Color.argb(122, 0, 0, 0) })
+            val fillH = (52f * battFrac).coerceAtLeast(8f)
+            canvas.drawRoundRect(RectF(322f, 122f - fillH, 346f, 122f), 5f, 5f, Paint(Paint.ANTI_ALIAS_FLAG).apply {
+                shader = LinearGradient(322f, 122f - fillH, 322f, 122f, Color.parseColor("#FEF08A"), battZoneColor(battPct), Shader.TileMode.CLAMP)
+            })
+            // Liquid meniscus line + vertical specular glass highlight
+            canvas.drawRoundRect(RectF(323f, 122f - fillH, 345f, 124.5f - fillH), 1.5f, 1.5f, Paint(Paint.ANTI_ALIAS_FLAG).apply { color = Color.argb(215, 255, 255, 255) })
+            canvas.drawLine(325f, 72f, 325f, 118f, Paint(Paint.ANTI_ALIAS_FLAG).apply { color = Color.argb(95, 255, 255, 255); strokeWidth = 2.6f; strokeCap = Paint.Cap.ROUND })
+            canvas.drawRoundRect(RectF(318f, 66f, 350f, 126f), 8f, 8f, Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.STROKE; strokeWidth = 1.5f; color = Color.argb(152, 253, 224, 71) })
         }
-        textPaint.textSize = (11f * cityScale).coerceIn(9f, 15f); textPaint.color = s.resolvedTextColor()
-        canvas.drawText(cityText, 324f, 200f, textPaint)
+
+        if (s.showWeather) {
+            if (s.showIcons3d && weatherBmp != null) {
+                val ws = (38f * iconScale).coerceIn(26f, 48f)
+                canvas.drawBitmap(weatherBmp, null, RectF(325f - ws * 0.5f, 163f - ws * 0.5f, 325f + ws * 0.5f, 163f + ws * 0.5f), bmpPaint)
+            }
+            textPaint.textSize = (11f * cityScale).coerceIn(9f, 15f); textPaint.color = s.resolvedTextColor()
+            canvas.drawText(cityText, 324f, 200f, textPaint)
+        }
     }
 
     private fun drawCandles(
@@ -787,17 +896,19 @@ object ShowcaseRenderer {
     ) {
         drawGlassCard(canvas, RectF(4f, 6f, 364f, 210f), 22f, s.opacityPercent, s, condition, animT, useNativeLauncherAnims)
 
-        if (s.showIcons3d) {
-            WidgetArtworkRenderer.drawThermometerIcon(canvas, 198f, 38f, (26f * iconScale).coerceIn(18f, 34f), 1f, curC, animT, s.animIcons3d)
+        if (s.showWeather) {
+            if (s.showIcons3d) {
+                WidgetArtworkRenderer.drawThermometerIcon(canvas, 198f, 38f, (26f * iconScale).coerceIn(18f, 34f), 1f, curC, animT, s.animIcons3d)
+            }
+            if (s.showIcons3d && weatherBmp != null) {
+                val ws = (38f * iconScale).coerceIn(26f, 48f)
+                canvas.drawBitmap(weatherBmp, null, RectF(283f - ws * 0.5f, 37f - ws * 0.5f, 283f + ws * 0.5f, 37f + ws * 0.5f), bmpPaint)
+            }
+            textPaint.textAlign = Paint.Align.RIGHT
+            textPaint.textSize = (12f * cityScale).coerceIn(9.5f, 16f); textPaint.color = s.resolvedTextColor()
+            canvas.drawText(cityText, 258f, 43f, textPaint)
+            textPaint.textAlign = Paint.Align.CENTER
         }
-        if (s.showIcons3d && weatherBmp != null) {
-            val ws = (38f * iconScale).coerceIn(26f, 48f)
-            canvas.drawBitmap(weatherBmp, null, RectF(283f - ws * 0.5f, 37f - ws * 0.5f, 283f + ws * 0.5f, 37f + ws * 0.5f), bmpPaint)
-        }
-        textPaint.textAlign = Paint.Align.RIGHT
-        textPaint.textSize = (12f * cityScale).coerceIn(9.5f, 16f); textPaint.color = s.resolvedTextColor()
-        canvas.drawText(cityText, 258f, 43f, textPaint)
-        textPaint.textAlign = Paint.Align.CENTER
 
         // Candlestick thermal chart with glowing spline
         val gridP = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = Color.argb(26, 255, 255, 255); strokeWidth = 0.9f }
@@ -826,26 +937,28 @@ object ShowcaseRenderer {
         textPaint.color = Color.parseColor("#FDBA74"); canvas.drawText("$maxLabel ▲", xs.last() - 8f, max(108f, ys.last() - 10f), textPaint)
 
         // Right dual-column 3D LED battery equalizer + live icon
-        textPaint.textSize = 11f; textPaint.color = s.resolvedTextColor()
-        canvas.drawText("$battPct%", 332f, 30f, textPaint)
-        val segs = 13
-        val filled = (battFrac * segs).roundToInt()
-        for (colIdx in 0..1) {
-            val bx = if (colIdx == 0) 314f else 334f
-            for (i in 0 until segs) {
-                val on = i < filled
-                val y = 158f - i * 8.8f
-                val col = when { i < 4 -> Color.parseColor("#EF4444"); i < 9 -> Color.parseColor("#F59E0B"); else -> Color.parseColor("#FDE047") }
-                if (on && i == filled - 1) {
-                    canvas.drawRoundRect(RectF(bx - 1.5f, y - 1f, bx + 16.5f, y + 6.6f), 2f, 2f, Paint(Paint.ANTI_ALIAS_FLAG).apply { color = col; alpha = 85 })
+        if (s.showSides) {
+            textPaint.textSize = 11f; textPaint.color = s.resolvedTextColor()
+            canvas.drawText("$battPct%", 332f, 30f, textPaint)
+            val segs = 13
+            val filled = (battFrac * segs).roundToInt()
+            for (colIdx in 0..1) {
+                val bx = if (colIdx == 0) 314f else 334f
+                for (i in 0 until segs) {
+                    val on = i < filled
+                    val y = 158f - i * 8.8f
+                    val col = when { i < 4 -> Color.parseColor("#EF4444"); i < 9 -> Color.parseColor("#F59E0B"); else -> Color.parseColor("#FDE047") }
+                    if (on && i == filled - 1) {
+                        canvas.drawRoundRect(RectF(bx - 1.5f, y - 1f, bx + 16.5f, y + 6.6f), 2f, 2f, Paint(Paint.ANTI_ALIAS_FLAG).apply { color = col; alpha = 85 })
+                    }
+                    canvas.drawRoundRect(RectF(bx, y, bx + 15f, y + 5.6f), 1.5f, 1.5f, Paint(Paint.ANTI_ALIAS_FLAG).apply { color = if (on) col else Color.argb(30, 255, 255, 255) })
                 }
-                canvas.drawRoundRect(RectF(bx, y, bx + 15f, y + 5.6f), 1.5f, 1.5f, Paint(Paint.ANTI_ALIAS_FLAG).apply { color = if (on) col else Color.argb(30, 255, 255, 255) })
             }
-        }
-        if (s.showIcons3d) {
-            WidgetArtworkRenderer.drawDynamicBatteryIcon(canvas, 332f, 186f, 22f, 1f, battPct, isCharging, animT, s.animIcons3d)
-        } else if (isCharging) {
-            textPaint.textSize = 10f; textPaint.color = Color.parseColor("#FDE047"); canvas.drawText("⚡", 332f, 198f, textPaint)
+            if (s.showIcons3d) {
+                WidgetArtworkRenderer.drawDynamicBatteryIcon(canvas, 332f, 186f, (22f * iconScale).coerceIn(16f, 30f), 1f, battPct, isCharging, animT, s.animIcons3d)
+            } else if (isCharging) {
+                textPaint.textSize = 10f; textPaint.color = Color.parseColor("#FDE047"); canvas.drawText("⚡", 332f, 198f, textPaint)
+            }
         }
     }
 }

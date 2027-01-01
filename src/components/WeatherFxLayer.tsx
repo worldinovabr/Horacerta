@@ -79,6 +79,7 @@ interface WeatherFxLayerProps {
   sunTopPx?: number;
   sunSizePx?: number;
   rainScale?: number;
+  showBackdrop?: boolean;
 }
 
 export const WeatherFxLayer: React.FC<WeatherFxLayerProps> = React.memo(({
@@ -88,6 +89,7 @@ export const WeatherFxLayer: React.FC<WeatherFxLayerProps> = React.memo(({
   sunTopPx,
   sunSizePx,
   rainScale = 1,
+  showBackdrop = true,
 }) => {
   const isCircle = variant === 'circle';
   const glowSize = sunSizePx ?? (isCircle ? 142 : 210);
@@ -184,10 +186,14 @@ export const WeatherFxLayer: React.FC<WeatherFxLayerProps> = React.memo(({
     return (
       <div
         className={`pointer-events-none absolute inset-0 overflow-hidden ${isCircle ? 'rounded-full' : ''}`}
-        style={{
-          background:
-            'linear-gradient(180deg, rgba(148,163,184,0.22) 0%, rgba(100,116,139,0.08) 54%, rgba(15,23,42,0) 100%)',
-        }}
+        style={
+          showBackdrop
+            ? {
+                background:
+                  'linear-gradient(180deg, rgba(148,163,184,0.22) 0%, rgba(100,116,139,0.08) 54%, rgba(15,23,42,0) 100%)',
+              }
+            : undefined
+        }
       >
         {animate ? (
           <>
@@ -243,19 +249,25 @@ export const WeatherFxLayer: React.FC<WeatherFxLayerProps> = React.memo(({
   return (
     <div
       className={`pointer-events-none absolute inset-0 overflow-hidden ${isCircle ? 'rounded-full' : ''}`}
-      style={{
-        background:
-          'linear-gradient(180deg, rgba(56,189,248,0.22) 0%, rgba(15,23,42,0.16) 44%, rgba(15,23,42,0) 78%)',
-      }}
+      style={
+        showBackdrop
+          ? {
+              background:
+                'linear-gradient(180deg, rgba(56,189,248,0.22) 0%, rgba(15,23,42,0.16) 44%, rgba(15,23,42,0) 78%)',
+            }
+          : undefined
+      }
     >
-      <div
-        className={`absolute inset-x-0 top-0 ${animate ? 'anim-storm-mist' : ''}`}
-        style={{
-          height: '46%',
-          background:
-            'radial-gradient(ellipse at 50% 0%, rgba(148,163,184,0.34) 0%, rgba(30,41,59,0) 76%)',
-        }}
-      />
+      {showBackdrop && (
+        <div
+          className={`absolute inset-x-0 top-0 ${animate ? 'anim-storm-mist' : ''}`}
+          style={{
+            height: '46%',
+            background:
+              'radial-gradient(ellipse at 50% 0%, rgba(148,163,184,0.34) 0%, rgba(30,41,59,0) 76%)',
+          }}
+        />
+      )}
 
       {animate ? (
         <>

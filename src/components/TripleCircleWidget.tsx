@@ -120,7 +120,7 @@ export const TripleCircleWidget: React.FC<TripleCircleWidgetProps> = React.memo(
         : Math.max(0, Math.min(100, batteryLevel)) / 100;
 
   const sizeMultiplier =
-    config.widgetSize === 'small' ? 0.76 : config.widgetSize === 'large' ? 1.04 : 0.9;
+    config.widgetSize === 'small' ? 0.72 : config.widgetSize === 'large' ? 1.04 : 0.88;
   const iconFactor = Math.max(0.6, Math.min(1.6, config.iconScale / 100));
   const clockAbove = config.clockPosition === 'above';
   const clockMaxFactor = clockAbove ? 2.4 : 1.65;

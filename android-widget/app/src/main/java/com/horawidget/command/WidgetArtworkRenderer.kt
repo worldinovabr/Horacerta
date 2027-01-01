@@ -136,11 +136,11 @@ object WidgetArtworkRenderer {
 
         val usableHalfH = (effH * 0.5f - outerPad - (cityReserve + clockReserve) * 0.5f).coerceAtLeast(16f)
 
-        // Center circle grows with clockScale ONLY when clock is inside!
+        // Center circle grows with clockScale ONLY when clock is inside; capped to keep seconds/day rings strictly inside bounds!
         val centerFillFraction = if (clockAbove) {
-            0.88f
+            0.84f
         } else {
-            (0.76f + ((clockFactor - 0.75f) / 0.90f) * 0.24f).coerceIn(0.76f, 1.00f)
+            (0.72f + ((clockFactor - 0.75f) / 0.90f) * 0.19f).coerceIn(0.72f, 0.91f)
         }
         val maxCenterW = if (settings.showSides) effW * 0.34f else (effW * 0.5f - outerPad)
         val centerR = min(usableHalfH * centerFillFraction, maxCenterW).coerceAtLeast(16f)
@@ -377,7 +377,7 @@ object WidgetArtworkRenderer {
             "day" -> dayProgress
             else -> batteryPercent.coerceIn(0, 100) / 100f
         }
-        val arcPad = centerR * 0.935f
+        val arcPad = centerR * 0.91f
         val arcRect = RectF(cx - arcPad, cy - arcPad, cx + arcPad, cy + arcPad)
 
         val trackPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
@@ -417,9 +417,9 @@ object WidgetArtworkRenderer {
             canvas.drawCircle(dx, dy, 4.2f * scale, dotCore)
         }
 
-        // Optional inner 24h day progress bar alongside the seconds ring
+        // Optional inner 24h day progress bar alongside the seconds ring (locked proportionally to arcPad)
         if (isMinute && settings.showDayWithSeconds) {
-            val dayArcR = centerR * 0.845f
+            val dayArcR = arcPad * 0.895f
             val dayRect = RectF(cx - dayArcR, cy - dayArcR, cx + dayArcR, cy + dayArcR)
             val dayAmber = Color.parseColor("#FBBF24")
             val dayTrackPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {

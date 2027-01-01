@@ -85,10 +85,10 @@ export const ControlPanel: React.FC<ControlPanelProps> = React.memo(({
       <div className="flex items-end justify-between gap-4 border-b border-[#1F2633] pb-4">
         <div>
           <h2 className="font-display text-xl font-semibold tracking-tight text-slate-100">
-            Ajustes do widget circular
+            Ajustes do widget
           </h2>
           <p className="mt-1 text-sm text-slate-400">
-            Personalize os três mostradores, tamanhos, efeitos de clima e bateria 3D.
+            Personalize fundo, cores, bordas, tamanhos, clima e bateria em todos os modelos.
           </p>
         </div>
         <button
@@ -170,8 +170,8 @@ export const ControlPanel: React.FC<ControlPanelProps> = React.memo(({
 
         <div className="space-y-1">
           <ToggleRow
-            label="Mostrar círculos laterais"
-            description="Mínima/máxima à esquerda e bateria/paleta à direita."
+            label="Mostrar laterais (clima e bateria)"
+            description="Mostra ou oculta os painéis de temperatura e bateria em todos os modelos."
             checked={config.showSideCircles}
             onToggle={() => onChange({ showSideCircles: !config.showSideCircles })}
           />
@@ -448,11 +448,24 @@ export const ControlPanel: React.FC<ControlPanelProps> = React.memo(({
         </div>
 
         <div className="space-y-2 pt-1">
-          <div className="flex items-center justify-between text-xs">
-            <span className="text-slate-300">Opacidade dos círculos</span>
-            <span className="font-mono tabular-nums text-slate-200">
-              {config.bgOpacity === 0 ? '0% (Transparente)' : `${config.bgOpacity}%`}
-            </span>
+          <div className="flex items-center justify-between gap-2 text-xs">
+            <span className="text-slate-300">Opacidade do fundo</span>
+            <div className="flex items-center gap-2">
+              <button
+                type="button"
+                onClick={() => onChange({ bgOpacity: config.bgOpacity <= 4 ? 30 : 0 })}
+                className={`rounded-md px-2 py-0.5 text-[11px] font-medium transition-colors ${
+                  config.bgOpacity <= 4
+                    ? 'bg-sky-400 text-[#0D1015]'
+                    : 'border border-[#2A3342] bg-[#161B24] text-slate-300 hover:text-white'
+                }`}
+              >
+                {config.bgOpacity <= 4 ? 'Sem fundo ✓' : 'Remover fundo'}
+              </button>
+              <span className="font-mono tabular-nums text-slate-200">
+                {config.bgOpacity === 0 ? '0%' : `${config.bgOpacity}%`}
+              </span>
+            </div>
           </div>
           <input
             type="range"

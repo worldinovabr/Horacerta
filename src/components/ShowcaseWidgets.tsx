@@ -9,6 +9,7 @@ import {
 } from './DynamicSideIcons';
 import { Icon3D } from './Icon3D';
 import { WeatherFxLayer, resolveWeatherCondition } from './WeatherFxLayer';
+import { hexToRgba } from '../utils/color';
 
 export interface ShowcaseWidgetProps {
   config: WidgetConfig;
@@ -134,19 +135,29 @@ export const ShowcaseWidget: React.FC<ShowcaseWidgetProps> = React.memo(({
   );
 
   const sizeMultiplier =
-    config.widgetSize === 'small' ? 0.78 : config.widgetSize === 'large' ? 1.06 : 0.94;
+    config.widgetSize === 'small' ? 0.72 : config.widgetSize === 'large' ? 1.04 : 0.88;
   const finalScale = scale * sizeMultiplier;
   const fontClass = getFontClass(config.fontId);
   const digitWeight = config.thinDigits ? 'font-light' : 'font-normal';
-  const clockScaleBoost = Math.max(0.82, Math.min(1.45, (config.clockScale ?? 100) / 100));
-  const cityFontFactor = Math.max(0.85, Math.min(1.6, (config.cityFontScale ?? 100) / 100));
+  const clockScaleBoost = Math.max(0.75, Math.min(1.65, (config.clockScale ?? 100) / 100));
+  const cityFontFactor = Math.max(0.8, Math.min(1.8, (config.cityFontScale ?? 100) / 100));
+  const iconFactor = Math.max(0.6, Math.min(1.6, (config.iconScale ?? 100) / 100));
   const animIcons = Boolean(config.animIcons3d);
   const animFx = Boolean(config.animWeatherFx);
   const animOn = animIcons || animFx || Boolean(config.animRing);
+  const showSides = Boolean(config.showSideCircles);
 
   const baseW = 368;
   const baseH = 216;
-  const glassOpacity = Math.max(0.08, Math.min(0.84, (config.bgOpacity ?? 26) / 100));
+  const rawOpacityPct = Math.max(0, Math.min(100, config.bgOpacity ?? 26));
+  const isFullyClear = rawOpacityPct <= 4;
+  const glassOpacity = rawOpacityPct / 100;
+  const strokePx = Math.max(0, config.bezelWidth ?? 1.5);
+  const fillBase = config.bgColor || '#1C2636';
+  const bezelBase = config.bezelColor || '#FFFFFF';
+  const dialBorderColor = strokePx <= 0.1 ? 'transparent' : hexToRgba(bezelBase, isFullyClear ? 52 : 68);
+  const dialFillCenter = isFullyClear ? 'rgba(0,0,0,0)' : hexToRgba(fillBase, Math.min(96, Math.round(rawOpacityPct * 0.92)));
+  const dialFillOuter = isFullyClear ? 'rgba(0,0,0,0)' : hexToRgba(fillBase, Math.min(100, Math.round(rawOpacityPct * 1.05)));
 
   const renderClock = (fontSizePx: number, extraStyle?: React.CSSProperties) => (
     <div
@@ -180,7 +191,7 @@ export const ShowcaseWidget: React.FC<ShowcaseWidgetProps> = React.memo(({
       >
         {config.showIcons3d && (
           <div className={animIcons ? 'anim-icon-gentle' : ''}>
-            <Icon3D name="weather" size={size} animate={animIcons} />
+            <Icon3D name="weather" size={Math.round(size * Math.min(1.35, Math.max(0.65, iconFactor)))} animate={animIcons} />
           </div>
         )}
         <span
@@ -207,49 +218,62 @@ export const ShowcaseWidget: React.FC<ShowcaseWidgetProps> = React.memo(({
     );
   };
 
-  // Realistic 3D frosted glass card with beveled rims, specular top sheen, ambient glow & weather layer
+  // Realistic 3D frosted glass card that cleanly strips fill/sheen/border when bgOpacity=0
   const renderGlassCard = (children: React.ReactNode, accentEdges = true) => (
     <div
       className="relative h-full w-full overflow-hidden rounded-[22px]"
-      style={{
-        background: `linear-gradient(148deg, rgba(210, 226, 244, ${(glassOpacity * 0.42).toFixed(2)}) 0%, rgba(28, 38, 54, ${Math.min(0.76, glassOpacity * 0.92).toFixed(2)}) 48%, rgba(12, 16, 24, ${Math.min(0.84, glassOpacity * 0.98).toFixed(2)}) 100%)`,
-        border: '1px solid rgba(255, 255, 255, 0.28)',
-        boxShadow:
-          '0 18px 42px rgba(0, 0, 0, 0.56), inset 0 1.5px 0 rgba(255, 255, 255, 0.34), inset 0 -1.5px 0 rgba(0, 0, 0, 0.42), inset 1px 0 0 rgba(255, 255, 255, 0.14)',
-        backdropFilter: 'blur(14px)',
-      }}
+      style={
+        isFullyClear
+          ? {
+              border:
+                strokePx > 0.1
+                  ? `${Math.min(4, strokePx).toFixed(1)}px solid ${dialBorderColor}`
+                  : 'none',
+            }
+          : {
+              background: `linear-gradient(148deg, ${hexToRgba(fillBase, Math.round(rawOpacityPct * 0.85))} 0%, ${hexToRgba(fillBase, Math.min(96, Math.round(rawOpacityPct * 0.98)))} 52%, rgba(10, 14, 22, ${Math.min(0.92, glassOpacity * 1.02).toFixed(2)}) 100%)`,
+              border:
+                strokePx > 0.1
+                  ? `${Math.min(5, strokePx).toFixed(1)}px solid ${dialBorderColor}`
+                  : 'none',
+              boxShadow:
+                '0 18px 42px rgba(0, 0, 0, 0.48), inset 0 1.5px 0 rgba(255, 255, 255, 0.28), inset 0 -1.5px 0 rgba(0, 0, 0, 0.36)',
+              backdropFilter: 'blur(14px)',
+            }
+      }
     >
-      {/* Curved upper 3D glass reflection highlight */}
-      <div
-        className="pointer-events-none absolute inset-x-0 top-0 h-[44%]"
-        style={{
-          background:
-            'linear-gradient(180deg, rgba(255,255,255,0.16) 0%, rgba(255,255,255,0.03) 65%, rgba(255,255,255,0) 100%)',
-        }}
-      />
-      {/* Animated specular light sweep across glass */}
-      {animOn && (
-        <div
-          className="anim-glass-sheen pointer-events-none absolute -top-6 h-[150%] w-24"
-          style={{
-            background:
-              'linear-gradient(90deg, rgba(255,255,255,0) 0%, rgba(255,255,255,0.18) 50%, rgba(255,255,255,0) 100%)',
-          }}
-        />
-      )}
-      {accentEdges && (
+      {!isFullyClear && (
         <>
           <div
-            className="pointer-events-none absolute -left-8 -top-8 h-24 w-48 rounded-full blur-2xl"
-            style={{ background: 'rgba(56, 189, 248, 0.3)' }}
+            className="pointer-events-none absolute inset-x-0 top-0 h-[44%]"
+            style={{
+              background:
+                'linear-gradient(180deg, rgba(255,255,255,0.16) 0%, rgba(255,255,255,0.03) 65%, rgba(255,255,255,0) 100%)',
+            }}
           />
-          <div
-            className="pointer-events-none absolute -bottom-10 right-2 h-24 w-48 rounded-full blur-2xl"
-            style={{ background: 'rgba(251, 191, 36, 0.28)' }}
-          />
+          {animOn && (
+            <div
+              className="anim-glass-sheen pointer-events-none absolute -top-6 h-[150%] w-24"
+              style={{
+                background:
+                  'linear-gradient(90deg, rgba(255,255,255,0) 0%, rgba(255,255,255,0.18) 50%, rgba(255,255,255,0) 100%)',
+              }}
+            />
+          )}
+          {accentEdges && (
+            <>
+              <div
+                className="pointer-events-none absolute -left-8 -top-8 h-24 w-48 rounded-full blur-2xl"
+                style={{ background: 'rgba(56, 189, 248, 0.28)' }}
+              />
+              <div
+                className="pointer-events-none absolute -bottom-10 right-2 h-24 w-48 rounded-full blur-2xl"
+                style={{ background: 'rgba(251, 191, 36, 0.24)' }}
+              />
+            </>
+          )}
         </>
       )}
-      {/* Live atmospheric weather effects (sun+clouds, drifting clouds, rain) */}
       {config.showWeather && (
         <WeatherFxLayer
           condition={condition}
@@ -258,6 +282,7 @@ export const ShowcaseWidget: React.FC<ShowcaseWidgetProps> = React.memo(({
           sunTopPx={-46}
           sunSizePx={195}
           rainScale={1.0}
+          showBackdrop={!isFullyClear}
         />
       )}
       {children}
@@ -283,6 +308,7 @@ export const ShowcaseWidget: React.FC<ShowcaseWidgetProps> = React.memo(({
             sunTopPx={-24}
             sunSizePx={190}
             rainScale={0.95}
+            showBackdrop={false}
           />
         )}
         <svg className="relative z-10 h-full w-full overflow-visible" viewBox="0 0 368 216">
@@ -298,14 +324,13 @@ export const ShowcaseWidget: React.FC<ShowcaseWidgetProps> = React.memo(({
               <stop offset="100%" stopColor="#22C55E" />
             </linearGradient>
             <radialGradient id={`gc-${uid}`} cx="50%" cy="22%" r="76%">
-              <stop offset="0%" stopColor="rgba(195,212,232,0.34)" />
-              <stop offset="56%" stopColor="rgba(28,34,46,0.74)" />
-              <stop offset="100%" stopColor="rgba(9,12,18,0.88)" />
+              <stop offset="0%" stopColor={dialFillCenter} />
+              <stop offset="100%" stopColor={dialFillOuter} />
             </radialGradient>
             <linearGradient id={`rim-${uid}`} x1="0" y1="0" x2="0" y2="1">
-              <stop offset="0%" stopColor="rgba(255,255,255,0.68)" />
-              <stop offset="50%" stopColor="rgba(148,163,184,0.22)" />
-              <stop offset="100%" stopColor="rgba(255,255,255,0.38)" />
+              <stop offset="0%" stopColor={dialBorderColor} />
+              <stop offset="50%" stopColor={strokePx <= 0.1 ? 'transparent' : hexToRgba(bezelBase, 24)} />
+              <stop offset="100%" stopColor={dialBorderColor} />
             </linearGradient>
             <mask id={`gm-${uid}`}>
               <rect x="0" y="0" width="368" height="216" fill="white" />
@@ -313,9 +338,10 @@ export const ShowcaseWidget: React.FC<ShowcaseWidgetProps> = React.memo(({
             </mask>
           </defs>
 
+          {showSides && (
           <g mask={`url(#gm-${uid})`}>
             {/* Left Temperature Gauge Dial (3D metallic bevel) */}
-            <circle cx="76" cy="96" r="68" fill={`url(#gc-${uid})`} stroke={`url(#rim-${uid})`} strokeWidth="1.8" />
+            <circle cx="76" cy="96" r="68" fill={isFullyClear ? 'none' : `url(#gc-${uid})`} stroke={strokePx > 0.1 ? `url(#rim-${uid})` : 'none'} strokeWidth={Math.min(4.5, strokePx || 0)} />
             <circle cx="76" cy="96" r="64.5" fill="none" stroke="rgba(255,255,255,0.12)" strokeWidth="0.9" />
             <path d={describeArc(76, 96, 56, 112, 248)} fill="none" stroke={`url(#tg-${uid})`} strokeWidth="5.2" strokeLinecap="round" opacity="0.22" />
             <path d={describeArc(76, 96, 56, 112, 112 + tempFrac * 136)} fill="none" stroke={`url(#tg-${uid})`} strokeWidth="4.6" strokeLinecap="round" />
@@ -350,7 +376,7 @@ export const ShowcaseWidget: React.FC<ShowcaseWidgetProps> = React.memo(({
             <circle cx="76" cy="96" r="4.4" fill="#FFFFFF" stroke={tColor} strokeWidth="2" />
 
             {/* Right Battery Gauge Dial (3D metallic bevel) */}
-            <circle cx="292" cy="96" r="68" fill={`url(#gc-${uid})`} stroke={`url(#rim-${uid})`} strokeWidth="1.8" />
+            <circle cx="292" cy="96" r="68" fill={isFullyClear ? 'none' : `url(#gc-${uid})`} stroke={strokePx > 0.1 ? `url(#rim-${uid})` : 'none'} strokeWidth={Math.min(4.5, strokePx || 0)} />
             <circle cx="292" cy="96" r="64.5" fill="none" stroke="rgba(255,255,255,0.12)" strokeWidth="0.9" />
             <path d={describeArc(292, 96, 56, -68, 68)} fill="none" stroke={`url(#bg-${uid})`} strokeWidth="5.2" strokeLinecap="round" opacity="0.2" />
             <path d={describeArc(292, 96, 56, -68, -68 + battFrac * 136)} fill="none" stroke={bColor} strokeWidth="4.6" strokeLinecap="round" />
@@ -385,9 +411,10 @@ export const ShowcaseWidget: React.FC<ShowcaseWidgetProps> = React.memo(({
             <circle cx="292" cy="96" r="8" fill={bColor} opacity="0.36" className={animOn ? 'anim-gauge-pulse' : ''} />
             <circle cx="292" cy="96" r="4.4" fill="#FFFFFF" stroke={bColor} strokeWidth="2" />
           </g>
+          )}
 
           {/* Center Analog-Digital Chronometer Ring with specular bezel */}
-          <circle cx="184" cy="96" r="72" fill={`url(#gc-${uid})`} stroke={`url(#rim-${uid})`} strokeWidth="2.4" />
+          <circle cx="184" cy="96" r="72" fill={isFullyClear ? 'none' : `url(#gc-${uid})`} stroke={strokePx > 0.1 ? `url(#rim-${uid})` : 'none'} strokeWidth={Math.min(5, strokePx || 0)} />
           <circle cx="184" cy="96" r="68.5" fill="none" stroke="rgba(255,255,255,0.14)" strokeWidth="0.9" />
           <path d={describeArc(184, 96, 67.5, -90, -90 + secSweep)} fill="none" stroke={config.accentColor} strokeWidth="5.4" strokeLinecap="round" opacity="0.24" />
           <path d={describeArc(184, 96, 67.5, -90, -90 + secSweep)} fill="none" stroke={config.accentColor} strokeWidth="2.8" strokeLinecap="round" />
@@ -413,16 +440,16 @@ export const ShowcaseWidget: React.FC<ShowcaseWidgetProps> = React.memo(({
         </svg>
 
         {/* Animated 3D thermometer & battery icons inside side dials */}
-        {config.showIcons3d && (
+        {showSides && config.showIcons3d && (
           <>
             <div className="pointer-events-none absolute left-[64px] top-[118px] z-20">
-              <ThermometerIcon tempC={curC} height={28} animate={animIcons} />
+              <ThermometerIcon tempC={curC} height={Math.round(28 * Math.min(1.3, Math.max(0.7, iconFactor)))} animate={animIcons} />
             </div>
             <div className="pointer-events-none absolute right-[66px] top-[116px] z-20">
               <DynamicBatteryIcon
                 level={clampedBatt}
                 charging={isChargingVisual}
-                height={26}
+                height={Math.round(26 * Math.min(1.3, Math.max(0.7, iconFactor)))}
                 animate={animIcons || (isChargingVisual && config.animCharging3d)}
               />
             </div>
@@ -438,9 +465,11 @@ export const ShowcaseWidget: React.FC<ShowcaseWidgetProps> = React.memo(({
           )}
         </div>
 
-        <div className="absolute bottom-1 left-1/2 z-20 -translate-x-1/2 flex items-center justify-center">
-          {renderWeatherPill(28, 14.5, false)}
-        </div>
+        {config.showWeather && (
+          <div className="absolute bottom-1 left-1/2 z-20 -translate-x-1/2 flex items-center justify-center">
+            {renderWeatherPill(28, 14.5, false)}
+          </div>
+        )}
       </div>
     );
   } else if (config.styleMode === 'matrix') {
@@ -520,6 +549,7 @@ export const ShowcaseWidget: React.FC<ShowcaseWidgetProps> = React.memo(({
         </div>
 
         {/* Right 3D liquid glass battery capsule + animated icon */}
+        {showSides && (
         <div className="flex w-10 shrink-0 flex-col items-center justify-between border-l border-white/15 pl-3">
           <div className="text-[11px] font-semibold tabular-nums text-slate-100">
             {clampedBatt}%
@@ -554,6 +584,7 @@ export const ShowcaseWidget: React.FC<ShowcaseWidgetProps> = React.memo(({
             <div className="text-[9px] text-slate-300/80">{isChargingVisual ? '⚡' : 'BAT'}</div>
           )}
         </div>
+        )}
       </div>
     );
   } else if (config.styleMode === 'waves') {
@@ -636,6 +667,7 @@ export const ShowcaseWidget: React.FC<ShowcaseWidgetProps> = React.memo(({
         </div>
 
         {/* Right vertical segmented 3D LED battery bar + animated icon */}
+        {showSides && (
         <div className="flex w-10 shrink-0 flex-col items-center justify-between pl-1">
           <div className="text-[10.5px] font-semibold tabular-nums text-slate-100">{clampedBatt}%</div>
           <div className="flex h-[118px] w-5 flex-col-reverse gap-[2.5px] rounded-md border border-white/25 bg-black/40 p-1 shadow-[inset_0_2px_6px_rgba(0,0,0,0.55)]">
@@ -664,6 +696,7 @@ export const ShowcaseWidget: React.FC<ShowcaseWidgetProps> = React.memo(({
             />
           )}
         </div>
+        )}
       </div>
     );
   } else if (config.styleMode === 'radar') {
@@ -684,12 +717,13 @@ export const ShowcaseWidget: React.FC<ShowcaseWidgetProps> = React.memo(({
             sunTopPx={-24}
             sunSizePx={195}
             rainScale={1.0}
+            showBackdrop={false}
           />
         )}
         <svg className="relative z-10 h-full w-full overflow-visible" viewBox="0 0 368 216">
           <defs>
             <linearGradient id={`rg-${uid}`} x1="0" y1="0" x2="1" y2="1">
-              <stop offset="0%" stopColor="#38BDF8" />
+              <stop offset="0%" stopColor={config.accentColor || '#38BDF8'} />
               <stop offset="55%" stopColor="#5EEAD4" />
               <stop offset="100%" stopColor="#F59E0B" />
             </linearGradient>
@@ -699,20 +733,23 @@ export const ShowcaseWidget: React.FC<ShowcaseWidgetProps> = React.memo(({
               <stop offset="100%" stopColor="#FB7185" />
             </linearGradient>
             <radialGradient id={`rfill-${uid}`} cx="50%" cy="30%" r="72%">
-              <stop offset="0%" stopColor="rgba(56,189,248,0.18)" />
-              <stop offset="68%" stopColor="rgba(12,18,28,0.66)" />
-              <stop offset="100%" stopColor="rgba(6,10,18,0.82)" />
+              <stop offset="0%" stopColor={dialFillCenter} />
+              <stop offset="100%" stopColor={dialFillOuter} />
             </radialGradient>
           </defs>
 
           {/* Left curved vertical thermal arc */}
-          <path d={describeArc(152, 108, 108, 152, 208)} fill="none" stroke={`url(#rt-${uid})`} strokeWidth="6.2" strokeLinecap="round" opacity="0.22" />
-          <path d={describeArc(152, 108, 108, 208 - tempFrac * 56, 208)} fill="none" stroke={`url(#rt-${uid})`} strokeWidth="5.8" strokeLinecap="round" />
-          <text x="64" y="47" fill="#FCA5A5" fontSize="11" fontWeight="600" textAnchor="middle">{maxText} ▲</text>
-          <text x="64" y="177" fill="#7DD3FC" fontSize="11" fontWeight="600" textAnchor="middle">{minText} ▼</text>
+          {showSides && (
+            <>
+              <path d={describeArc(152, 108, 108, 152, 208)} fill="none" stroke={`url(#rt-${uid})`} strokeWidth="6.2" strokeLinecap="round" opacity="0.22" />
+              <path d={describeArc(152, 108, 108, 208 - tempFrac * 56, 208)} fill="none" stroke={`url(#rt-${uid})`} strokeWidth="5.8" strokeLinecap="round" />
+              <text x="64" y="47" fill="#FCA5A5" fontSize="11" fontWeight="600" textAnchor="middle">{maxText} ▲</text>
+              <text x="64" y="177" fill="#7DD3FC" fontSize="11" fontWeight="600" textAnchor="middle">{minText} ▼</text>
+            </>
+          )}
 
           {/* Center Orbital 3D HUD Dial */}
-          <circle cx="184" cy="108" r="82" fill={`url(#rfill-${uid})`} stroke={`url(#rg-${uid})`} strokeWidth="2.6" />
+          <circle cx="184" cy="108" r="82" fill={isFullyClear ? 'none' : `url(#rfill-${uid})`} stroke={strokePx > 0.1 ? `url(#rg-${uid})` : 'none'} strokeWidth={Math.min(5, strokePx || 0)} />
           <circle cx="184" cy="108" r="78.5" fill="none" stroke="rgba(255,255,255,0.18)" strokeWidth="0.9" />
           <circle cx="184" cy="108" r="72" fill="none" stroke="rgba(255,255,255,0.22)" strokeWidth="1" />
           <circle cx="184" cy="108" r="42" fill="none" stroke="rgba(56,189,248,0.28)" strokeWidth="0.9" strokeDasharray="3 3" />
@@ -746,9 +783,9 @@ export const ShowcaseWidget: React.FC<ShowcaseWidgetProps> = React.memo(({
         </svg>
 
         {/* Left animated thermometer icon */}
-        {config.showIcons3d && (
+        {showSides && config.showIcons3d && (
           <div className="absolute left-3 top-1/2 z-20 -translate-y-1/2">
-            <ThermometerIcon tempC={curC} height={40} animate={animIcons} />
+            <ThermometerIcon tempC={curC} height={Math.round(40 * Math.min(1.3, Math.max(0.7, iconFactor)))} animate={animIcons} />
           </div>
         )}
 
@@ -767,6 +804,7 @@ export const ShowcaseWidget: React.FC<ShowcaseWidgetProps> = React.memo(({
 
         {/* Right vertical LED battery + animated icon + 3D weather */}
         <div className="absolute right-2 top-3 bottom-3 z-20 flex w-[78px] flex-col items-center justify-between">
+          {showSides ? (
           <div className="flex flex-col items-center gap-1">
             <div className="flex items-center gap-1">
               {config.showIcons3d && (
@@ -797,7 +835,8 @@ export const ShowcaseWidget: React.FC<ShowcaseWidgetProps> = React.memo(({
               })}
             </div>
           </div>
-          {renderWeatherPill(38, 10.5, true)}
+          ) : <div />}
+          {config.showWeather && renderWeatherPill(38, 10.5, true)}
         </div>
       </div>
     );
@@ -812,6 +851,7 @@ export const ShowcaseWidget: React.FC<ShowcaseWidgetProps> = React.memo(({
             sunTopPx={-32}
             sunSizePx={210}
             rainScale={1.0}
+            showBackdrop={false}
           />
         )}
         <svg className="relative z-10 h-full w-full overflow-visible" viewBox="0 0 368 216">
@@ -822,17 +862,21 @@ export const ShowcaseWidget: React.FC<ShowcaseWidgetProps> = React.memo(({
               <stop offset="100%" stopColor="#FB7185" />
             </linearGradient>
             <linearGradient id={`mm-${uid}`} x1="0" y1="0" x2="1" y2="0">
-              <stop offset="0%" stopColor="#38BDF8" />
+              <stop offset="0%" stopColor={config.accentColor || '#38BDF8'} />
               <stop offset="50%" stopColor="#7DD3FC" />
               <stop offset="100%" stopColor="#FBBF24" />
             </linearGradient>
           </defs>
 
           {/* Left curved glowing thermal arc */}
-          <path d={describeArc(166, 102, 118, 152, 208)} fill="none" stroke={`url(#mt-${uid})`} strokeWidth="8.5" strokeLinecap="round" opacity="0.22" />
-          <path d={describeArc(166, 102, 118, 208 - tempFrac * 56, 208)} fill="none" stroke={`url(#mt-${uid})`} strokeWidth="6.5" strokeLinecap="round" />
-          <text x="86" y="88" fill="#FCA5A5" fontSize="11.5" fontWeight="600">{maxText} ▲</text>
-          <text x="86" y="108" fill="#7DD3FC" fontSize="11.5" fontWeight="600">{minText} ▼</text>
+          {showSides && (
+            <>
+              <path d={describeArc(166, 102, 118, 152, 208)} fill="none" stroke={`url(#mt-${uid})`} strokeWidth="8.5" strokeLinecap="round" opacity="0.22" />
+              <path d={describeArc(166, 102, 118, 208 - tempFrac * 56, 208)} fill="none" stroke={`url(#mt-${uid})`} strokeWidth="6.5" strokeLinecap="round" />
+              <text x="86" y="88" fill="#FCA5A5" fontSize="11.5" fontWeight="600">{maxText} ▲</text>
+              <text x="86" y="108" fill="#7DD3FC" fontSize="11.5" fontWeight="600">{minText} ▼</text>
+            </>
+          )}
 
           {/* 3D wireframe undulating mesh wave along bottom with soft glow pass */}
           <g className={animOn ? 'anim-wave-drift' : ''}>
@@ -875,9 +919,9 @@ export const ShowcaseWidget: React.FC<ShowcaseWidgetProps> = React.memo(({
         </svg>
 
         {/* Left animated thermometer icon */}
-        {config.showIcons3d && (
+        {showSides && config.showIcons3d && (
           <div className="absolute left-3 top-[66px] z-20">
-            <ThermometerIcon tempC={curC} height={40} animate={animIcons} />
+            <ThermometerIcon tempC={curC} height={Math.round(40 * Math.min(1.3, Math.max(0.7, iconFactor)))} animate={animIcons} />
           </div>
         )}
 
@@ -898,6 +942,7 @@ export const ShowcaseWidget: React.FC<ShowcaseWidgetProps> = React.memo(({
         </div>
 
         {/* Right 3D liquid glass battery tube with meniscus shimmer + weather */}
+        {showSides && (
         <div className="absolute right-3 top-[66px] z-20 flex items-center gap-2">
           <span className="text-[13px] font-semibold tabular-nums text-amber-300">{clampedBatt}%{isChargingVisual ? '⚡' : ''}</span>
           <div className="relative h-14 w-9 overflow-hidden rounded-lg border border-amber-200/60 bg-black/45 p-0.5 shadow-[0_0_20px_rgba(251,191,36,0.34),inset_0_2px_6px_rgba(0,0,0,0.65)]">
@@ -915,13 +960,15 @@ export const ShowcaseWidget: React.FC<ShowcaseWidgetProps> = React.memo(({
                 />
               )}
             </div>
-            {/* Glossy glass reflection bar */}
             <div className="pointer-events-none absolute left-1 top-1 bottom-1 w-1 rounded-full bg-white/35" />
           </div>
         </div>
-        <div className="absolute bottom-2 right-2 z-20">
-          {renderWeatherPill(38, 12, true)}
-        </div>
+        )}
+        {config.showWeather && (
+          <div className="absolute bottom-2 right-2 z-20">
+            {renderWeatherPill(38, 12, true)}
+          </div>
+        )}
       </div>
     );
   } else {
@@ -990,6 +1037,7 @@ export const ShowcaseWidget: React.FC<ShowcaseWidgetProps> = React.memo(({
         </div>
 
         {/* Right dual-column 3D LED equalizer battery bar + animated icon */}
+        {showSides && (
         <div className="flex w-12 shrink-0 flex-col items-center justify-between pl-1">
           <span className="text-[11px] font-semibold tabular-nums text-slate-100">{clampedBatt}%</span>
           <div className="flex h-[116px] gap-1.5 rounded-md border border-white/15 bg-black/30 p-1 shadow-[inset_0_2px_6px_rgba(0,0,0,0.5)]">
@@ -1024,6 +1072,7 @@ export const ShowcaseWidget: React.FC<ShowcaseWidgetProps> = React.memo(({
             <span className="text-[9px] text-amber-300/90">{isChargingVisual ? '⚡' : 'BAT'}</span>
           )}
         </div>
+        )}
       </div>
     );
   }
