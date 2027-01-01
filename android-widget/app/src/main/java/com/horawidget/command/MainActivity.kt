@@ -122,14 +122,25 @@ class MainActivity : AppCompatActivity() {
     }
 
     private fun readConfigureIntent(target: Intent?) {
-        val id = target?.getIntExtra(
-            AppWidgetManager.EXTRA_APPWIDGET_ID,
+        val id = try {
+            target?.getIntExtra(
+                AppWidgetManager.EXTRA_APPWIDGET_ID,
+                AppWidgetManager.INVALID_APPWIDGET_ID
+            ) ?: AppWidgetManager.INVALID_APPWIDGET_ID
+        } catch (_: Throwable) {
             AppWidgetManager.INVALID_APPWIDGET_ID
-        ) ?: AppWidgetManager.INVALID_APPWIDGET_ID
-        appWidgetId = if (target?.action == AppWidgetManager.ACTION_APPWIDGET_CONFIGURE) id else AppWidgetManager.INVALID_APPWIDGET_ID
+        }
+        val action = target?.action
+        val isConfigAction = action == AppWidgetManager.ACTION_APPWIDGET_CONFIGURE ||
+            action == ClockWidgetProvider.ACTION_OPEN_SETTINGS
+        appWidgetId = if (isConfigAction) id else AppWidgetManager.INVALID_APPWIDGET_ID
         if (appWidgetId != AppWidgetManager.INVALID_APPWIDGET_ID) {
-            val resultValue = Intent().putExtra(AppWidgetManager.EXTRA_APPWIDGET_ID, appWidgetId)
-            setResult(RESULT_OK, resultValue)
+            try {
+                val resultValue = Intent().putExtra(AppWidgetManager.EXTRA_APPWIDGET_ID, appWidgetId)
+                setResult(RESULT_OK, resultValue)
+            } catch (_: Throwable) {
+                // Ignore if host does not expect an activity result.
+            }
         }
     }
 

@@ -11,6 +11,7 @@ import android.content.IntentFilter
 import android.content.res.Configuration
 import android.graphics.Bitmap
 import android.graphics.Canvas
+import android.net.Uri
 import android.os.BatteryManager
 import android.os.Build
 import android.os.Bundle
@@ -33,7 +34,31 @@ class ClockWidgetProvider : AppWidgetProvider() {
         const val ACTION_TICK = "com.horawidget.command.ACTION_MINUTE_TICK"
         const val ACTION_TOGGLE_SIDES = "com.horawidget.command.ACTION_TOGGLE_SIDES"
         const val ACTION_CYCLE_PALETTE = "com.horawidget.command.ACTION_CYCLE_PALETTE"
+        const val ACTION_OPEN_SETTINGS = "com.horawidget.command.ACTION_OPEN_SETTINGS"
         private const val ALARM_REQUEST_CODE = 4401
+        private const val SETTINGS_REQUEST_CODE_BASE = 10_000
+
+        private fun buildStudioPendingIntent(context: Context, widgetId: Int): PendingIntent {
+            val intent = Intent(context, MainActivity::class.java).apply {
+                action = ACTION_OPEN_SETTINGS
+                data = Uri.parse("horawidget://widget-settings/$widgetId")
+                putExtra(AppWidgetManager.EXTRA_APPWIDGET_ID, widgetId)
+                flags = Intent.FLAG_ACTIVITY_NEW_TASK or
+                    Intent.FLAG_ACTIVITY_CLEAR_TOP or
+                    Intent.FLAG_ACTIVITY_SINGLE_TOP
+            }
+            val piFlags = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
+                PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
+            } else {
+                PendingIntent.FLAG_UPDATE_CURRENT
+            }
+            return PendingIntent.getActivity(
+                context,
+                SETTINGS_REQUEST_CODE_BASE + widgetId,
+                intent,
+                piFlags
+            )
+        }
 
         fun updateAllWidgets(context: Context) {
             val manager = AppWidgetManager.getInstance(context)
@@ -322,14 +347,7 @@ class ClockWidgetProvider : AppWidgetProvider() {
                         }
                     }
 
-                    val studioIntent = Intent(context, MainActivity::class.java).apply {
-                        action = AppWidgetManager.ACTION_APPWIDGET_CONFIGURE
-                        putExtra(AppWidgetManager.EXTRA_APPWIDGET_ID, id)
-                        flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP
-                    }
-                    val studioPending = PendingIntent.getActivity(
-                        context, id, studioIntent, PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
-                    )
+                    val studioPending = buildStudioPendingIntent(context, id)
 
                     val showClockSizeDp: Float
                     val showDateSizeDp = (10.5f * u).coerceIn(8.5f, 14f)
@@ -391,9 +409,9 @@ class ClockWidgetProvider : AppWidgetProvider() {
                     views.setTextViewTextSize(R.id.widget_date, TypedValue.COMPLEX_UNIT_DIP, showDateSizeDp)
                     views.setTextColor(R.id.widget_date, textColor)
 
+                    views.setOnClickPendingIntent(R.id.widget_root, studioPending)
+                    views.setOnClickPendingIntent(R.id.img_widget_canvas, studioPending)
                     views.setOnClickPendingIntent(R.id.circle_center_hit, studioPending)
-                    views.setOnClickPendingIntent(activeClockId, studioPending)
-                    views.setOnClickPendingIntent(R.id.widget_date, studioPending)
                     manager.updateAppWidget(id, views)
                     continue
                 }
@@ -590,23 +608,12 @@ class ClockWidgetProvider : AppWidgetProvider() {
                 views.setTextViewTextSize(R.id.widget_date, TypedValue.COMPLEX_UNIT_DIP, dateDp)
                 views.setTextColor(R.id.widget_date, textColor)
 
-                // Center circle, top clock & location pin open HoraWidget Studio
-                val studioIntent = Intent(context, MainActivity::class.java).apply {
-                    action = AppWidgetManager.ACTION_APPWIDGET_CONFIGURE
-                    putExtra(AppWidgetManager.EXTRA_APPWIDGET_ID, id)
-                    flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP
-                }
-                val studioPending = PendingIntent.getActivity(
-                    context,
-                    id,
-                    studioIntent,
-                    PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
-                )
+                // Any non-button tap on the widget opens HoraWidget Studio settings
+                val studioPending = buildStudioPendingIntent(context, id)
+                views.setOnClickPendingIntent(R.id.widget_root, studioPending)
+                views.setOnClickPendingIntent(R.id.img_widget_canvas, studioPending)
                 views.setOnClickPendingIntent(R.id.circle_center_hit, studioPending)
                 views.setOnClickPendingIntent(R.id.top_clock_hit, studioPending)
-                views.setOnClickPendingIntent(activeTopClockId, studioPending)
-                views.setOnClickPendingIntent(activeClockId, studioPending)
-                views.setOnClickPendingIntent(R.id.widget_date, studioPending)
                 views.setOnClickPendingIntent(R.id.btn_location_pin, studioPending)
 
                 // Bottom center bar toggles 3-circle vs 1-circle directly on the home screen

@@ -252,7 +252,12 @@ class FloatingWidgetService : Service() {
         }
 
         val openIntent = Intent(this, MainActivity::class.java).apply {
-            addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_SINGLE_TOP)
+            action = ClockWidgetProvider.ACTION_OPEN_SETTINGS
+            addFlags(
+                Intent.FLAG_ACTIVITY_NEW_TASK or
+                    Intent.FLAG_ACTIVITY_CLEAR_TOP or
+                    Intent.FLAG_ACTIVITY_SINGLE_TOP
+            )
         }
         val openPi = PendingIntent.getActivity(this, 10, openIntent, piFlags)
 
@@ -463,9 +468,18 @@ class FloatingWidgetService : Service() {
         bar.addView(makeBtn("Travar", "#38BDF8") { setLockedState(true, showToast = true) })
         bar.addView(makeBtn("Ajustar", "#CBD5E1") {
             val i = Intent(this, MainActivity::class.java).apply {
-                addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_SINGLE_TOP)
+                action = ClockWidgetProvider.ACTION_OPEN_SETTINGS
+                addFlags(
+                    Intent.FLAG_ACTIVITY_NEW_TASK or
+                        Intent.FLAG_ACTIVITY_CLEAR_TOP or
+                        Intent.FLAG_ACTIVITY_SINGLE_TOP
+                )
             }
-            startActivity(i)
+            try {
+                startActivity(i)
+            } catch (_: Throwable) {
+                Toast.makeText(this, "Não foi possível abrir os ajustes.", Toast.LENGTH_SHORT).show()
+            }
         })
         bar.addView(makeBtn("✕", "#FB7185") { stopSelf() })
         return bar
