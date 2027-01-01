@@ -25,6 +25,9 @@ export interface ShowcaseWidgetProps {
 }
 
 const WEEKDAYS_SHORT_PT = ['DOM', 'SEG', 'TER', 'QUA', 'QUI', 'SEX', 'SÁB'];
+const WEEKDAYS_FULL_PT = [
+  'Domingo', 'Segunda', 'Terça', 'Quarta', 'Quinta', 'Sexta', 'Sábado',
+];
 const MONTHS_SHORT_PT = [
   'JAN', 'FEV', 'MAR', 'ABR', 'MAI', 'JUN',
   'JUL', 'AGO', 'SET', 'OUT', 'NOV', 'DEZ',
@@ -296,6 +299,10 @@ export const ShowcaseWidget: React.FC<ShowcaseWidgetProps> = React.memo(({
   onRefreshWeather,
 }) => {
   const uid = useId().replace(/:/g, '');
+  const radarStartSecRef = React.useRef<number | null>(null);
+  if (radarStartSecRef.current === null) {
+    radarStartSecRef.current = now.getSeconds() + now.getMilliseconds() / 1000;
+  }
   const rawHours = now.getHours();
   const displayHours = config.use24Hour
     ? rawHours.toString()
@@ -305,6 +312,7 @@ export const ShowcaseWidget: React.FC<ShowcaseWidgetProps> = React.memo(({
   const seconds = secondsNum.toString().padStart(2, '0');
   const colonVisible = !config.blinkColon || secondsNum % 2 === 0;
   const dateLabel = `${WEEKDAYS_SHORT_PT[now.getDay()]}. ${now.getDate()} ${MONTHS_SHORT_PT[now.getMonth()]}.`;
+  const fullDateLabel = `${WEEKDAYS_FULL_PT[now.getDay()]}, ${now.getDate()} ${MONTHS_SHORT_PT[now.getMonth()].charAt(0)}${MONTHS_SHORT_PT[now.getMonth()].slice(1).toLowerCase()}`;
 
   const clampedBatt = Math.max(0, Math.min(100, Math.round(batteryLevel)));
   const battZone = getBatteryZoneColor(clampedBatt);
@@ -1175,23 +1183,28 @@ export const ShowcaseWidget: React.FC<ShowcaseWidgetProps> = React.memo(({
     );
   } else if (config.styleMode === 'radarpro' || config.styleMode === 'radarglow') {
     const isGlow = config.styleMode === 'radarglow';
-    const dialSize = 160;
-    const dialCx = 80;
-    const dialCy = 80;
+    const dialSize = 134;
+    const dialCx = 67;
+    const dialCy = 67;
+    const dialTop = 61;
+    const dialCenterY = dialTop + dialCy; // 128
     const segCount = 5;
     const filledSegs = Math.max(isChargingVisual ? 1 : 0, Math.round(battFrac * segCount));
     const segColor = clampedBatt <= 25 ? '#EF4444' : clampedBatt <= 55 ? '#F59E0B' : '#FACC15';
     const sweepColor = config.accentColor || '#FACC15';
     const sweepAngleDeg = secondsNum * 6;
-    const thermoHeight = Math.round(52 * Math.min(1.22, Math.max(0.75, iconFactor)));
+    const sweepDelaySec = radarStartSecRef.current ?? secondsNum;
+    const dateDelay = `-${sweepDelaySec.toFixed(3)}s`;
+    const cityDelay = `-${((sweepDelaySec + 30) % 60).toFixed(3)}s`;
+    const thermoHeight = Math.round(48 * Math.min(1.2, Math.max(0.75, iconFactor)));
     const miniIconSize = Math.round(20 * Math.min(1.2, Math.max(0.78, iconFactor)));
     const moonSize = Math.round(22 * Math.min(1.2, Math.max(0.8, iconFactor)));
-    // Exact vertical left-side crescent hugging the radar dial (180 deg = left, 144 deg = bottom-left, 216 deg = top-left)
+    // Exact vertical left-side crescent aligned concentrically to lowered dial center (cy = 128)
     const arcCx = isGlow ? 184 : 176;
-    const arcCy = 108;
-    const arcR = isGlow ? 146 : 106;
-    const arcStartDeg = isGlow ? 152 : 144;
-    const arcEndDeg = isGlow ? 208 : 216;
+    const arcCy = dialCenterY;
+    const arcR = isGlow ? 144 : 104;
+    const arcStartDeg = isGlow ? 155 : 146;
+    const arcEndDeg = isGlow ? 205 : 214;
     const arcD = describeArc(arcCx, arcCy, arcR, arcStartDeg, arcEndDeg);
     const arcTopY = arcCy + arcR * Math.sin((arcEndDeg * Math.PI) / 180);
     const arcBotY = arcCy + arcR * Math.sin((arcStartDeg * Math.PI) / 180);
@@ -1323,7 +1336,7 @@ export const ShowcaseWidget: React.FC<ShowcaseWidgetProps> = React.memo(({
               <g stroke="rgba(226,232,240,0.46)" strokeWidth="1" strokeLinecap="round">
                 {Array.from({ length: 7 }, (_, i) => {
                   const tx = isGlow ? 81 : 44;
-                  const ty = 86 + i * 7.2;
+                  const ty = dialCenterY - 22 + i * 7.2;
                   const len = i % 3 === 0 ? 7 : 4;
                   const isActive = Math.abs(1 - i / 6 - tempFrac) < 0.12;
                   return (
@@ -1344,24 +1357,25 @@ export const ShowcaseWidget: React.FC<ShowcaseWidgetProps> = React.memo(({
 
             {/* Max / Min temperature labels aligned cleanly with arc ends */}
             <div
-              className={`absolute ${isGlow ? 'left-[22px] top-[20px]' : 'left-[48px] top-[26px]'} flex items-center gap-1 text-[12px] font-medium tabular-nums`}
+              className={`absolute ${isGlow ? 'left-[22px] top-[46px]' : 'left-[48px] top-[46px]'} flex items-center gap-1 text-[11.5px] font-medium tabular-nums`}
               style={{ color: config.textColor || '#F8FAFC', textShadow: '0 1px 8px rgba(0,0,0,0.85)' }}
             >
               <span>{maxText}</span>
               <span className="text-[8px] text-rose-400">▲</span>
             </div>
             <div
-              className={`absolute ${isGlow ? 'left-[22px] bottom-[20px]' : 'left-[48px] bottom-[26px]'} flex items-center gap-1 text-[12px] font-medium tabular-nums`}
+              className={`absolute ${isGlow ? 'left-[22px] bottom-[12px]' : 'left-[48px] bottom-[14px]'} flex items-center gap-1 text-[11.5px] font-medium tabular-nums`}
               style={{ color: config.textColor || '#F8FAFC', textShadow: '0 1px 8px rgba(0,0,0,0.85)' }}
             >
               <span>{minText}</span>
               <span className="text-[8px] text-sky-400">▼</span>
             </div>
 
-            {/* 3D Thermometer positioned per model reference */}
+            {/* 3D Thermometer positioned concentrically at cy = 128 */}
             {config.showIcons3d && (
               <div
-                className={`absolute top-1/2 -translate-y-1/2 ${isGlow ? 'left-[53px]' : 'left-[16px]'} ${animIcons ? 'anim-icon-gentle' : ''}`}
+                className={`absolute -translate-y-1/2 ${isGlow ? 'left-[53px]' : 'left-[16px]'} ${animIcons ? 'anim-icon-gentle' : ''}`}
+                style={{ top: `${dialCenterY}px` }}
               >
                 <ThermometerIcon
                   tempC={curC}
@@ -1373,14 +1387,24 @@ export const ShowcaseWidget: React.FC<ShowcaseWidgetProps> = React.memo(({
           </div>
         )}
 
-        {/* Center Circular Radar Dial — exact center (184, 108) */}
+        {/* Clock placed OUTSIDE ABOVE the circular radar dial */}
+        <div
+          className="absolute inset-x-0 top-[9px] z-20 flex items-center justify-center pointer-events-none"
+        >
+          {renderClock(Math.min(46, 37 * clockScaleBoost), {
+            fontWeight: config.thinDigits ? 300 : 600,
+            letterSpacing: '-0.02em',
+          })}
+        </div>
+
+        {/* Center Circular Radar Dial — shifted cleanly beneath clock (center 184, 128) */}
         <div
           className="absolute z-10 flex items-center justify-center"
           style={{
             width: `${dialSize}px`,
             height: `${dialSize}px`,
             left: `${(baseW - dialSize) / 2}px`,
-            top: `${(baseH - dialSize) / 2}px`,
+            top: `${dialTop}px`,
           }}
         >
           {/* Dial backing circle + range rings + 60 ticks */}
@@ -1407,10 +1431,10 @@ export const ShowcaseWidget: React.FC<ShowcaseWidgetProps> = React.memo(({
               <circle
                 cx={dialCx}
                 cy={dialCy}
-                r="76"
+                r="63.5"
                 fill="none"
                 stroke={`url(#${ringGradId})`}
-                strokeWidth="7"
+                strokeWidth="6.5"
                 opacity="0.24"
               />
             )}
@@ -1419,17 +1443,17 @@ export const ShowcaseWidget: React.FC<ShowcaseWidgetProps> = React.memo(({
             <circle
               cx={dialCx}
               cy={dialCy}
-              r="75"
+              r="63"
               fill={isFullyClear ? 'rgba(0,0,0,0)' : `url(#rp-fill-${uid})`}
             />
 
             {/* Concentric range rings + crosshair */}
             <g stroke="rgba(148,163,184,0.22)" strokeWidth="0.7" fill="none">
-              <circle cx={dialCx} cy={dialCy} r="58" />
-              <circle cx={dialCx} cy={dialCy} r="40" />
-              <circle cx={dialCx} cy={dialCy} r="22" />
-              <line x1={dialCx - 70} y1={dialCy} x2={dialCx + 70} y2={dialCy} opacity="0.65" />
-              <line x1={dialCx} y1={dialCy - 70} x2={dialCx} y2={dialCy + 70} opacity="0.65" />
+              <circle cx={dialCx} cy={dialCy} r="49" />
+              <circle cx={dialCx} cy={dialCy} r="33" />
+              <circle cx={dialCx} cy={dialCy} r="18" />
+              <line x1={dialCx - 59} y1={dialCy} x2={dialCx + 59} y2={dialCy} opacity="0.65" />
+              <line x1={dialCx} y1={dialCy - 59} x2={dialCx} y2={dialCy + 59} opacity="0.65" />
             </g>
 
             {/* 60 color-graded radial ticks */}
@@ -1438,8 +1462,8 @@ export const ShowcaseWidget: React.FC<ShowcaseWidgetProps> = React.memo(({
               const rad = ((deg - 90) * Math.PI) / 180;
               const isMajor = i % 5 === 0;
               const isCardinal = i % 15 === 0;
-              const rOut = 70.5;
-              const rIn = isCardinal ? 61.5 : isMajor ? 64 : 66.2;
+              const rOut = 59;
+              const rIn = isCardinal ? 51 : isMajor ? 53.5 : 55.2;
               return (
                 <line
                   key={i}
@@ -1448,7 +1472,7 @@ export const ShowcaseWidget: React.FC<ShowcaseWidgetProps> = React.memo(({
                   x2={(dialCx + Math.cos(rad) * rOut).toFixed(2)}
                   y2={(dialCy + Math.sin(rad) * rOut).toFixed(2)}
                   stroke={radarTickColor(deg)}
-                  strokeWidth={isCardinal ? 2.4 : isMajor ? 1.55 : 0.85}
+                  strokeWidth={isCardinal ? 2.2 : isMajor ? 1.45 : 0.8}
                   strokeLinecap="round"
                   opacity={isMajor ? 0.96 : 0.62}
                 />
@@ -1460,34 +1484,34 @@ export const ShowcaseWidget: React.FC<ShowcaseWidgetProps> = React.memo(({
               <circle
                 cx={dialCx}
                 cy={dialCy}
-                r="75.5"
+                r="63.5"
                 fill="none"
                 stroke={`url(#${ringGradId})`}
-                strokeWidth="2.8"
+                strokeWidth="2.6"
               />
             ) : (
               <>
                 <circle
                   cx={dialCx}
                   cy={dialCy}
-                  r="76"
+                  r="64"
                   fill="none"
                   stroke={hexToRgba(bezelBase, isFullyClear ? 52 : 76)}
-                  strokeWidth="2.6"
+                  strokeWidth="2.4"
                 />
                 <circle
                   cx={dialCx}
                   cy={dialCy}
-                  r="73.5"
+                  r="61.8"
                   fill="none"
                   stroke="rgba(2, 6, 12, 0.7)"
-                  strokeWidth="1.4"
+                  strokeWidth="1.2"
                 />
               </>
             )}
           </svg>
 
-          {/* GPU-composited silky 60fps radar sweep cone + glowing needle + tip dot */}
+          {/* Real-second synchronized 60s radar sweep cone + glowing needle + tip dot */}
           <svg
             width={dialSize}
             height={dialSize}
@@ -1495,20 +1519,20 @@ export const ShowcaseWidget: React.FC<ShowcaseWidgetProps> = React.memo(({
             className={`pointer-events-none absolute inset-0 overflow-visible ${config.animRing ? 'anim-radar-sweep' : ''}`}
             style={
               config.animRing
-                ? undefined
+                ? { animationDelay: dateDelay }
                 : { transform: `rotate(${sweepAngleDeg}deg) translateZ(0)`, transformOrigin: 'center center' }
             }
           >
             <defs>
               <linearGradient id={sweepGradId} x1="0.2" y1="0.9" x2="0.8" y2="0.1">
                 <stop offset="0%" stopColor={sweepColor} stopOpacity="0" />
-                <stop offset="55%" stopColor={sweepColor} stopOpacity="0.14" />
-                <stop offset="100%" stopColor={sweepColor} stopOpacity="0.46" />
+                <stop offset="55%" stopColor={sweepColor} stopOpacity="0.15" />
+                <stop offset="100%" stopColor={sweepColor} stopOpacity="0.48" />
               </linearGradient>
             </defs>
             {/* Translucent trailing sweep sector (~50 deg wide leading up to 12 o'clock) */}
             <path
-              d={`M ${dialCx} ${dialCy} L ${(dialCx + Math.cos((-140 * Math.PI) / 180) * 71).toFixed(2)} ${(dialCy + Math.sin((-140 * Math.PI) / 180) * 71).toFixed(2)} A 71 71 0 0 1 ${dialCx} ${dialCy - 71} Z`}
+              d={`M ${dialCx} ${dialCy} L ${(dialCx + Math.cos((-140 * Math.PI) / 180) * 60).toFixed(2)} ${(dialCy + Math.sin((-140 * Math.PI) / 180) * 60).toFixed(2)} A 60 60 0 0 1 ${dialCx} ${dialCy - 60} Z`}
               fill={`url(#${sweepGradId})`}
             />
             {/* Leading luminous radar needle */}
@@ -1516,38 +1540,56 @@ export const ShowcaseWidget: React.FC<ShowcaseWidgetProps> = React.memo(({
               x1={dialCx}
               y1={dialCy}
               x2={dialCx}
-              y2={dialCy - 71}
+              y2={dialCy - 60}
               stroke="#FEF08A"
-              strokeWidth="2.1"
+              strokeWidth="2.0"
               strokeLinecap="round"
-              opacity="0.95"
+              opacity="0.96"
             />
             {/* Tip halo + bright glowing dot */}
-            <circle cx={dialCx} cy={dialCy - 68} r="6.5" fill={sweepColor} opacity="0.32" />
-            <circle cx={dialCx} cy={dialCy - 68} r="3.2" fill="#FEF9C3" />
+            <circle cx={dialCx} cy={dialCy - 57} r="6.0" fill={sweepColor} opacity="0.34" />
+            <circle cx={dialCx} cy={dialCy - 57} r="3.0" fill="#FEF9C3" />
           </svg>
 
-          {/* Center Clock & Date */}
-          <div className="relative z-10 flex flex-col items-center justify-center">
-            {renderClock(Math.min(48, 37 * clockScaleBoost), {
-              fontWeight: config.thinDigits ? 300 : 600,
-              letterSpacing: '-0.02em',
-            })}
-            {config.showDate && (
+          {/* Inside circle: Date with full weekday name (TOP, reveals at 0s) & City (BOTTOM, reveals at 30s) */}
+          <div className="relative z-10 flex h-full w-full flex-col items-center justify-between py-[28px] px-[14px] pointer-events-none">
+            {config.showDate ? (
               <div
-                className="mt-1 text-[10px] font-medium tracking-[0.11em] uppercase"
+                className={`text-center font-semibold tracking-[0.02em] leading-tight ${config.animRing ? 'anim-radar-phosphor' : ''}`}
                 style={{
-                  color: hexToRgba(config.textColor || '#F8FAFC', 86),
-                  textShadow: '0 1px 8px rgba(0,0,0,0.85)',
+                  fontSize: `${Math.round(11 * Math.min(1.25, cityFontFactor))}px`,
+                  color: config.textColor || '#F8FAFC',
+                  textShadow: `0 0 10px ${hexToRgba(sweepColor, 70)}, 0 1px 6px rgba(0,0,0,0.9)`,
+                  animationDelay: config.animRing ? dateDelay : undefined,
+                  opacity: config.animRing ? undefined : 0.92,
                 }}
               >
-                {dateLabel}
+                {fullDateLabel}
               </div>
+            ) : (
+              <div />
+            )}
+
+            {config.showWeather ? (
+              <div
+                className={`max-w-full truncate text-center font-semibold tracking-[0.02em] ${config.animRing ? 'anim-radar-phosphor' : ''}`}
+                style={{
+                  fontSize: `${Math.round(11.5 * Math.min(1.28, cityFontFactor))}px`,
+                  color: config.textColor || '#F8FAFC',
+                  textShadow: `0 0 10px ${hexToRgba(sweepColor, 70)}, 0 1px 6px rgba(0,0,0,0.9)`,
+                  animationDelay: config.animRing ? cityDelay : undefined,
+                  opacity: config.animRing ? undefined : 0.92,
+                }}
+              >
+                {cityLabel}
+              </div>
+            ) : (
+              <div />
             )}
           </div>
         </div>
 
-        {/* Right Dashboard Column: Battery, City|Temp, Wind, Rain %, Real Moon Phase */}
+        {/* Right Dashboard Column: Battery, Temp, Wind, Rain %, Real Moon Phase */}
         {showSides && (
           <div className="absolute right-[10px] top-[24px] bottom-[22px] w-[86px] z-10 flex flex-col justify-between">
             {/* Horizontal 3D segmented battery bar + % */}
@@ -1597,12 +1639,12 @@ export const ShowcaseWidget: React.FC<ShowcaseWidgetProps> = React.memo(({
               </span>
             </div>
 
-            {/* City | Temp */}
+            {/* Current temperature (city now lives inside radar sweep circle) */}
             {config.showWeather && (
               <div
-                className="truncate font-medium tracking-tight"
+                className="font-semibold tracking-tight tabular-nums"
                 style={{
-                  fontSize: `${Math.round(11.5 * Math.min(1.22, cityFontFactor))}px`,
+                  fontSize: `${Math.round(14 * Math.min(1.22, cityFontFactor))}px`,
                   color: config.textColor || '#F8FAFC',
                   textShadow: '0 1px 8px rgba(0,0,0,0.85)',
                 }}
@@ -1611,12 +1653,16 @@ export const ShowcaseWidget: React.FC<ShowcaseWidgetProps> = React.memo(({
                   <button
                     type="button"
                     onClick={onRefreshWeather ?? onOpenLocation}
-                    className="cursor-pointer truncate hover:opacity-100 opacity-95"
+                    className="cursor-pointer flex items-baseline gap-1 hover:opacity-100 opacity-95"
                   >
-                    {cityLabel} | {tempText}
+                    <span>{tempText}</span>
+                    <span className="text-[10px] font-normal opacity-75">agora</span>
                   </button>
                 ) : (
-                  <span>{cityLabel} | {tempText}</span>
+                  <span className="flex items-baseline gap-1">
+                    <span>{tempText}</span>
+                    <span className="text-[10px] font-normal opacity-75">agora</span>
+                  </span>
                 )}
               </div>
             )}

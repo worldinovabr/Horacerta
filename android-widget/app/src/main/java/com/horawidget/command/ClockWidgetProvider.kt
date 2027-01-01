@@ -211,7 +211,8 @@ class ClockWidgetProvider : AppWidgetProvider() {
             )
 
             // Pre-resolve the 60 frame view IDs once per update
-            val secViewIds = if (showSecondsRingAnim) {
+            val isRadarTelemetryMode = s.styleMode == "radarpro" || s.styleMode == "radarglow"
+            val secViewIds = if (showSecondsRingAnim || (isRadarTelemetryMode && s.animRing)) {
                 IntArray(60) { i ->
                     val name = if (i < 10) "sec_ring_0$i" else "sec_ring_$i"
                     context.resources.getIdentifier(name, "id", context.packageName)
@@ -315,18 +316,16 @@ class ClockWidgetProvider : AppWidgetProvider() {
                     views.setViewVisibility(R.id.flip_rain_fx, if (showRainAnim) View.VISIBLE else View.GONE)
                     views.setViewVisibility(R.id.flip_storm_fx, if (showStormAnim) View.VISIBLE else View.GONE)
                     views.setViewVisibility(R.id.prog_sun_rays, if (showSunAnim) View.VISIBLE else View.GONE)
-                    val isRadarTelemetry = s.styleMode == "radarpro" || s.styleMode == "radarglow"
-                    val showRadarSweep = isRadarTelemetry && s.animRing
+                    val isRadarTelemetry = isRadarTelemetryMode
                     val showRadarSideFx = isRadarTelemetry && s.showSides && s.animIcons3d
-                    views.setViewVisibility(R.id.prog_radar_sweep, if (showRadarSweep) View.VISIBLE else View.GONE)
+                    // Disable fast <animated-rotate> spinner; radar uses real-second canvas sweep + 1s flip_seconds_ring!
+                    views.setViewVisibility(R.id.prog_radar_sweep, View.GONE)
                     views.setViewVisibility(R.id.flip_radar_sides, if (showRadarSideFx) View.VISIBLE else View.GONE)
                     views.setViewVisibility(R.id.prog_battery_orbit, View.GONE)
                     views.setViewVisibility(R.id.prog_battery_low_orbit, View.GONE)
                     views.setViewVisibility(R.id.btn_toggle_sides, View.GONE)
                     views.setViewVisibility(R.id.btn_location_pin, View.GONE)
                     views.setViewVisibility(R.id.btn_cycle_palette, View.GONE)
-                    views.setViewVisibility(R.id.top_clock_hit, View.GONE)
-                    views.setViewVisibility(R.id.top_seconds, View.GONE)
                     views.setViewVisibility(R.id.widget_seconds, View.GONE)
 
                     if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
@@ -362,16 +361,6 @@ class ClockWidgetProvider : AppWidgetProvider() {
                         views.setViewLayoutMargin(R.id.prog_sun_rays, RemoteViews.MARGIN_TOP, 0f, TypedValue.COMPLEX_UNIT_DIP)
                         views.setViewLayoutMargin(R.id.prog_sun_rays, RemoteViews.MARGIN_BOTTOM, 74f * u, TypedValue.COMPLEX_UNIT_DIP)
 
-                        if (showRadarSweep) {
-                            // Radar dial is centered at (184, 108) with radius 75u => exact concentric square 156u
-                            val sweepSize = (156f * u).coerceAtLeast(88f)
-                            views.setViewLayoutWidth(R.id.prog_radar_sweep, sweepSize, TypedValue.COMPLEX_UNIT_DIP)
-                            views.setViewLayoutHeight(R.id.prog_radar_sweep, sweepSize, TypedValue.COMPLEX_UNIT_DIP)
-                            views.setViewLayoutMargin(R.id.prog_radar_sweep, RemoteViews.MARGIN_START, 0f, TypedValue.COMPLEX_UNIT_DIP)
-                            views.setViewLayoutMargin(R.id.prog_radar_sweep, RemoteViews.MARGIN_END, 0f, TypedValue.COMPLEX_UNIT_DIP)
-                            views.setViewLayoutMargin(R.id.prog_radar_sweep, RemoteViews.MARGIN_TOP, 0f, TypedValue.COMPLEX_UNIT_DIP)
-                            views.setViewLayoutMargin(R.id.prog_radar_sweep, RemoteViews.MARGIN_BOTTOM, 0f, TypedValue.COMPLEX_UNIT_DIP)
-                        }
                         if (showRadarSideFx) {
                             views.setViewLayoutWidth(R.id.flip_radar_sides, 368f * u, TypedValue.COMPLEX_UNIT_DIP)
                             views.setViewLayoutHeight(R.id.flip_radar_sides, 216f * u, TypedValue.COMPLEX_UNIT_DIP)
@@ -384,8 +373,9 @@ class ClockWidgetProvider : AppWidgetProvider() {
 
                     val isCenterGauge = s.styleMode == "gauges" || s.styleMode == "radar" || isRadarTelemetry
                     val showGaugeRing = s.styleMode == "gauges" && showSecondsRingAnim && secViewIds != null
-                    views.setViewVisibility(R.id.flip_seconds_ring, if (showGaugeRing) View.VISIBLE else View.GONE)
-                    if (showGaugeRing && secViewIds != null) {
+                    val showRadarSecRing = isRadarTelemetry && s.animRing && secViewIds != null
+                    views.setViewVisibility(R.id.flip_seconds_ring, if (showGaugeRing || showRadarSecRing) View.VISIBLE else View.GONE)
+                    if ((showGaugeRing || showRadarSecRing) && secViewIds != null) {
                         views.setDisplayedChild(R.id.flip_seconds_ring, currentSecond)
                         for (vid in secViewIds) {
                             if (vid != 0) views.setInt(vid, "setColorFilter", accentColor)
@@ -397,71 +387,119 @@ class ClockWidgetProvider : AppWidgetProvider() {
                     val showClockSizeDp: Float
                     val showDateSizeDp = (if (isRadarTelemetry) 9.8f else 10.5f) * u
                     val clampedDateSizeDp = showDateSizeDp.coerceIn(8f, 14f)
-                    if (isCenterGauge) {
-                        showClockSizeDp = if (isRadarTelemetry) {
-                            (38f * u * clockScaleBoost).coerceIn(22f, 56f)
-                        } else {
-                            (46f * u * clockScaleBoost).coerceIn(24f, 68f)
-                        }
-                        val cyShiftDp = if (s.styleMode == "gauges") -12f * u else 0f
+                    if (isRadarTelemetry) {
+                        showClockSizeDp = (36f * u * clockScaleBoost).coerceIn(22f, 46f)
                         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
-                            views.setViewLayoutWidth(R.id.circle_center_hit, (if (isRadarTelemetry) 142f else 160f) * u, TypedValue.COMPLEX_UNIT_DIP)
-                            views.setViewLayoutHeight(R.id.circle_center_hit, 128f * u, TypedValue.COMPLEX_UNIT_DIP)
+                            // Clock positioned cleanly ABOVE lowered radar circle (cy = 128, top = 64.5)
+                            val topBoxH = (48f * u).coerceAtLeast(32f)
+                            val topMarginDp = (oy + 8f * u).coerceAtLeast(0f)
+                            views.setViewLayoutHeight(R.id.top_clock_hit, topBoxH, TypedValue.COMPLEX_UNIT_DIP)
+                            views.setViewLayoutMargin(R.id.top_clock_hit, RemoteViews.MARGIN_TOP, topMarginDp, TypedValue.COMPLEX_UNIT_DIP)
+
+                            views.setViewLayoutWidth(R.id.circle_center_hit, 136f * u, TypedValue.COMPLEX_UNIT_DIP)
+                            views.setViewLayoutHeight(R.id.circle_center_hit, 136f * u, TypedValue.COMPLEX_UNIT_DIP)
                             views.setViewPadding(R.id.circle_center_hit, 0, 0, 0, 0)
-                            views.setViewLayoutMargin(R.id.circle_center_hit, RemoteViews.MARGIN_TOP, if (cyShiftDp >= 0f) cyShiftDp else 0f, TypedValue.COMPLEX_UNIT_DIP)
-                            views.setViewLayoutMargin(R.id.circle_center_hit, RemoteViews.MARGIN_BOTTOM, if (cyShiftDp < 0f) -cyShiftDp else 0f, TypedValue.COMPLEX_UNIT_DIP)
-                            if (showGaugeRing) {
-                                // ShowcaseRenderer gauges arc radius = 67.5u, ring_sec radius ratio = 90/200 = 0.45 => 150u
-                                val rb = 150f * u
+                            views.setViewLayoutMargin(R.id.circle_center_hit, RemoteViews.MARGIN_TOP, 20f * u, TypedValue.COMPLEX_UNIT_DIP)
+                            views.setViewLayoutMargin(R.id.circle_center_hit, RemoteViews.MARGIN_BOTTOM, 0f, TypedValue.COMPLEX_UNIT_DIP)
+
+                            if (showRadarSecRing) {
+                                // Radar dial radius = 63.5u, ring_sec radius ratio = 90/200 = 0.45 => 141u at cyShift = +20u
+                                val rb = 141f * u
                                 views.setViewLayoutWidth(R.id.flip_seconds_ring, rb, TypedValue.COMPLEX_UNIT_DIP)
                                 views.setViewLayoutHeight(R.id.flip_seconds_ring, rb, TypedValue.COMPLEX_UNIT_DIP)
-                                views.setViewLayoutMargin(R.id.flip_seconds_ring, RemoteViews.MARGIN_TOP, 0f, TypedValue.COMPLEX_UNIT_DIP)
-                                views.setViewLayoutMargin(R.id.flip_seconds_ring, RemoteViews.MARGIN_BOTTOM, 12f * u, TypedValue.COMPLEX_UNIT_DIP)
+                                views.setViewLayoutMargin(R.id.flip_seconds_ring, RemoteViews.MARGIN_TOP, 20f * u, TypedValue.COMPLEX_UNIT_DIP)
+                                views.setViewLayoutMargin(R.id.flip_seconds_ring, RemoteViews.MARGIN_BOTTOM, 0f, TypedValue.COMPLEX_UNIT_DIP)
                             }
                         }
-                        views.setInt(R.id.circle_center_hit, "setGravity", Gravity.CENTER)
-                    } else if (s.styleMode == "mesh") {
-                        showClockSizeDp = (54f * u * clockScaleBoost).coerceIn(26f, 76f)
-                        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
-                            views.setViewLayoutWidth(R.id.circle_center_hit, 338f * u, TypedValue.COMPLEX_UNIT_DIP)
-                            views.setViewLayoutHeight(R.id.circle_center_hit, 108f * u, TypedValue.COMPLEX_UNIT_DIP)
-                            views.setViewPadding(R.id.circle_center_hit, 0, (4f * u * density).roundToInt(), 0, 0)
-                            views.setViewLayoutMargin(R.id.circle_center_hit, RemoteViews.MARGIN_TOP, 0f, TypedValue.COMPLEX_UNIT_DIP)
-                            views.setViewLayoutMargin(R.id.circle_center_hit, RemoteViews.MARGIN_BOTTOM, (50f * u).coerceAtLeast(0f), TypedValue.COMPLEX_UNIT_DIP)
+                        views.setViewVisibility(R.id.top_clock_hit, View.VISIBLE)
+                        for (tid in allTopClockIds) {
+                            val sel = tid == activeTopClockId
+                            views.setViewVisibility(tid, if (sel) View.VISIBLE else View.GONE)
+                            if (sel) {
+                                views.setCharSequence(tid, "setFormat12Hour", timeFormat)
+                                views.setCharSequence(tid, "setFormat24Hour", timeFormat)
+                                views.setTextViewTextSize(tid, TypedValue.COMPLEX_UNIT_DIP, showClockSizeDp)
+                                views.setTextColor(tid, textColor)
+                            }
                         }
-                        views.setInt(R.id.circle_center_hit, "setGravity", Gravity.CENTER_HORIZONTAL or Gravity.TOP)
+                        views.setViewVisibility(R.id.top_seconds, if (s.showSeconds) View.VISIBLE else View.GONE)
+                        if (s.showSeconds) {
+                            views.setTextViewTextSize(R.id.top_seconds, TypedValue.COMPLEX_UNIT_DIP, (showClockSizeDp * 0.42f).coerceIn(11f, 22f))
+                            views.setTextColor(R.id.top_seconds, secTextColor)
+                        }
+                        for (cid in allClockIds) {
+                            views.setViewVisibility(cid, View.GONE)
+                        }
+                        views.setViewVisibility(R.id.widget_date, View.GONE)
                     } else {
-                        // matrix, waves, candles — giant clock top-left inside glass card
-                        showClockSizeDp = (52f * u * clockScaleBoost).coerceIn(28f, 74f)
-                        val padL = ((ox + 22f * u) * density).roundToInt()
-                        val padT = ((oy + 18f * u) * density).roundToInt()
-                        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
-                            views.setViewLayoutWidth(R.id.circle_center_hit, availW, TypedValue.COMPLEX_UNIT_DIP)
-                            views.setViewLayoutHeight(R.id.circle_center_hit, availH, TypedValue.COMPLEX_UNIT_DIP)
-                            views.setViewLayoutMargin(R.id.circle_center_hit, RemoteViews.MARGIN_TOP, 0f, TypedValue.COMPLEX_UNIT_DIP)
-                            views.setViewLayoutMargin(R.id.circle_center_hit, RemoteViews.MARGIN_BOTTOM, 0f, TypedValue.COMPLEX_UNIT_DIP)
+                        views.setViewVisibility(R.id.top_clock_hit, View.GONE)
+                        views.setViewVisibility(R.id.top_seconds, View.GONE)
+                        for (tid in allTopClockIds) {
+                            views.setViewVisibility(tid, View.GONE)
                         }
-                        views.setViewPadding(R.id.circle_center_hit, padL, padT, 0, 0)
-                        views.setInt(R.id.circle_center_hit, "setGravity", Gravity.START or Gravity.TOP)
-                    }
+                        if (isCenterGauge) {
+                            showClockSizeDp = (46f * u * clockScaleBoost).coerceIn(24f, 68f)
+                            val cyShiftDp = if (s.styleMode == "gauges") -12f * u else 0f
+                            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+                                views.setViewLayoutWidth(R.id.circle_center_hit, 160f * u, TypedValue.COMPLEX_UNIT_DIP)
+                                views.setViewLayoutHeight(R.id.circle_center_hit, 128f * u, TypedValue.COMPLEX_UNIT_DIP)
+                                views.setViewPadding(R.id.circle_center_hit, 0, 0, 0, 0)
+                                views.setViewLayoutMargin(R.id.circle_center_hit, RemoteViews.MARGIN_TOP, if (cyShiftDp >= 0f) cyShiftDp else 0f, TypedValue.COMPLEX_UNIT_DIP)
+                                views.setViewLayoutMargin(R.id.circle_center_hit, RemoteViews.MARGIN_BOTTOM, if (cyShiftDp < 0f) -cyShiftDp else 0f, TypedValue.COMPLEX_UNIT_DIP)
+                                if (showGaugeRing) {
+                                    // ShowcaseRenderer gauges arc radius = 67.5u, ring_sec radius ratio = 90/200 = 0.45 => 150u
+                                    val rb = 150f * u
+                                    views.setViewLayoutWidth(R.id.flip_seconds_ring, rb, TypedValue.COMPLEX_UNIT_DIP)
+                                    views.setViewLayoutHeight(R.id.flip_seconds_ring, rb, TypedValue.COMPLEX_UNIT_DIP)
+                                    views.setViewLayoutMargin(R.id.flip_seconds_ring, RemoteViews.MARGIN_TOP, 0f, TypedValue.COMPLEX_UNIT_DIP)
+                                    views.setViewLayoutMargin(R.id.flip_seconds_ring, RemoteViews.MARGIN_BOTTOM, 12f * u, TypedValue.COMPLEX_UNIT_DIP)
+                                }
+                            }
+                            views.setInt(R.id.circle_center_hit, "setGravity", Gravity.CENTER)
+                        } else if (s.styleMode == "mesh") {
+                            showClockSizeDp = (54f * u * clockScaleBoost).coerceIn(26f, 76f)
+                            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+                                views.setViewLayoutWidth(R.id.circle_center_hit, 338f * u, TypedValue.COMPLEX_UNIT_DIP)
+                                views.setViewLayoutHeight(R.id.circle_center_hit, 108f * u, TypedValue.COMPLEX_UNIT_DIP)
+                                views.setViewPadding(R.id.circle_center_hit, 0, (4f * u * density).roundToInt(), 0, 0)
+                                views.setViewLayoutMargin(R.id.circle_center_hit, RemoteViews.MARGIN_TOP, 0f, TypedValue.COMPLEX_UNIT_DIP)
+                                views.setViewLayoutMargin(R.id.circle_center_hit, RemoteViews.MARGIN_BOTTOM, (50f * u).coerceAtLeast(0f), TypedValue.COMPLEX_UNIT_DIP)
+                            }
+                            views.setInt(R.id.circle_center_hit, "setGravity", Gravity.CENTER_HORIZONTAL or Gravity.TOP)
+                        } else {
+                            // matrix, waves, candles — giant clock top-left inside glass card
+                            showClockSizeDp = (52f * u * clockScaleBoost).coerceIn(28f, 74f)
+                            val padL = ((ox + 22f * u) * density).roundToInt()
+                            val padT = ((oy + 18f * u) * density).roundToInt()
+                            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+                                views.setViewLayoutWidth(R.id.circle_center_hit, availW, TypedValue.COMPLEX_UNIT_DIP)
+                                views.setViewLayoutHeight(R.id.circle_center_hit, availH, TypedValue.COMPLEX_UNIT_DIP)
+                                views.setViewLayoutMargin(R.id.circle_center_hit, RemoteViews.MARGIN_TOP, 0f, TypedValue.COMPLEX_UNIT_DIP)
+                                views.setViewLayoutMargin(R.id.circle_center_hit, RemoteViews.MARGIN_BOTTOM, 0f, TypedValue.COMPLEX_UNIT_DIP)
+                            }
+                            views.setViewPadding(R.id.circle_center_hit, padL, padT, 0, 0)
+                            views.setInt(R.id.circle_center_hit, "setGravity", Gravity.START or Gravity.TOP)
+                        }
 
-                    for (cid in allClockIds) {
-                        val sel = cid == activeClockId
-                        views.setViewVisibility(cid, if (sel) View.VISIBLE else View.GONE)
-                        if (sel) {
-                            views.setCharSequence(cid, "setFormat12Hour", timeFormat)
-                            views.setCharSequence(cid, "setFormat24Hour", timeFormat)
-                            views.setTextViewTextSize(cid, TypedValue.COMPLEX_UNIT_DIP, showClockSizeDp)
-                            views.setTextColor(cid, textColor)
+                        for (cid in allClockIds) {
+                            val sel = cid == activeClockId
+                            views.setViewVisibility(cid, if (sel) View.VISIBLE else View.GONE)
+                            if (sel) {
+                                views.setCharSequence(cid, "setFormat12Hour", timeFormat)
+                                views.setCharSequence(cid, "setFormat24Hour", timeFormat)
+                                views.setTextViewTextSize(cid, TypedValue.COMPLEX_UNIT_DIP, showClockSizeDp)
+                                views.setTextColor(cid, textColor)
+                            }
                         }
+                        views.setViewVisibility(R.id.widget_date, if (s.showDate) View.VISIBLE else View.GONE)
+                        views.setTextViewTextSize(R.id.widget_date, TypedValue.COMPLEX_UNIT_DIP, clampedDateSizeDp)
+                        views.setTextColor(R.id.widget_date, textColor)
                     }
-                    views.setViewVisibility(R.id.widget_date, if (s.showDate) View.VISIBLE else View.GONE)
-                    views.setTextViewTextSize(R.id.widget_date, TypedValue.COMPLEX_UNIT_DIP, clampedDateSizeDp)
-                    views.setTextColor(R.id.widget_date, textColor)
 
                     views.setOnClickPendingIntent(R.id.widget_root, studioPending)
                     views.setOnClickPendingIntent(R.id.img_widget_canvas, studioPending)
                     views.setOnClickPendingIntent(R.id.circle_center_hit, studioPending)
+                    views.setOnClickPendingIntent(R.id.top_clock_hit, studioPending)
                     manager.updateAppWidget(id, views)
                     continue
                 }
@@ -726,9 +764,12 @@ class ClockWidgetProvider : AppWidgetProvider() {
                 (s.animCharging3d && (batt.isCharging || batt.percent <= 20 || s.previewChargingAnim)) ||
                 (s.animWeatherFx && (condition == "rain" || condition == "storm" || condition == "sun" || condition == "cloud"))
 
+            val isRadarTelemetry = (s.styleMode == "radarpro" || s.styleMode == "radarglow") && s.animRing
             val nowMs = System.currentTimeMillis()
             val msToNextMinute = (60_000L - (nowMs % 60_000L)).coerceAtLeast(1000L)
-            val delayMs = if (s.ringMode == "minute" && s.animRing) {
+            val delayMs = if (isRadarTelemetry) {
+                5_000L
+            } else if (s.ringMode == "minute" && s.animRing) {
                 msToNextMinute
             } else if (animateFast) {
                 60_000L

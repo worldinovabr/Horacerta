@@ -274,10 +274,24 @@ input[type='range'].studio-range:focus-visible::-webkit-slider-thumb {
 }
 
 .anim-radar-sweep {
-  animation: radarSweepSpin 6.5s linear infinite;
+  animation: radarSweepSpin 60s linear infinite;
   transform-origin: center center;
   backface-visibility: hidden;
   will-change: transform;
+}
+
+@keyframes radarPhosphorReveal {
+  0% { opacity: 1; filter: brightness(1.25); }
+  6% { opacity: 1; filter: brightness(1.1); }
+  22% { opacity: 0.48; filter: brightness(1); }
+  44% { opacity: 0; filter: brightness(0.9); }
+  95% { opacity: 0; filter: brightness(0.9); }
+  100% { opacity: 1; filter: brightness(1.25); }
+}
+
+.anim-radar-phosphor {
+  animation: radarPhosphorReveal 60s linear infinite;
+  will-change: opacity, filter;
 }
 
 .anim-gauge-pulse {
@@ -393,19 +407,19 @@ input[type='range'].studio-range:focus-visible::-webkit-slider-thumb {
 }
 
 .anim-cloud-drift-1 {
-  animation: cloudDriftSlow 18s linear infinite;
+  animation: cloudDriftSlow 48s linear infinite;
   will-change: transform, opacity;
   backface-visibility: hidden;
 }
 
 .anim-cloud-drift-2 {
-  animation: cloudDriftAlt 26s linear infinite;
+  animation: cloudDriftAlt 64s linear infinite;
   will-change: transform, opacity;
   backface-visibility: hidden;
 }
 
 .anim-cloud-sun {
-  animation: cloudSunPass 22s linear infinite;
+  animation: cloudSunPass 56s linear infinite;
   will-change: transform, opacity;
   backface-visibility: hidden;
 }

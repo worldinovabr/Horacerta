@@ -20,7 +20,7 @@
         android:layout_height="92dp"
         android:layout_gravity="center"
         android:autoStart="true"
-        android:flipInterval="240"
+        android:flipInterval="1100"
         android:visibility="gone">
 
         <ImageView android:id="@+id/cloud_img_01" android:layout_width="match_parent" android:layout_height="match_parent" android:contentDescription="@null" android:scaleType="fitCenter" android:src="@drawable/cloud_frame_01" />
@@ -669,7 +669,7 @@
         android:layout_height="216dp"
         android:layout_gravity="center"
         android:autoStart="true"
-        android:flipInterval="420"
+        android:flipInterval="650"
         android:visibility="gone">
         <ImageView
             android:layout_width="match_parent"

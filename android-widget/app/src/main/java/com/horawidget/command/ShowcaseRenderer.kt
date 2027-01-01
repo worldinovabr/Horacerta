@@ -352,8 +352,8 @@ object ShowcaseRenderer {
             "radar" -> drawRadar(canvas, settings, battPct, battFrac, isChargingVisual, currentTempC, tempFrac, cleanMin, cleanMax, cityText, cityScale, iconScale, secProgress, condition, animTimeSeconds, useNativeLauncherAnims, weatherBmp, textPaint, bmpPaint)
             "mesh" -> drawMesh(canvas, settings, battPct, battFrac, isChargingVisual, currentTempC, tempFrac, cleanMin, cleanMax, cityText, cityScale, iconScale, condition, animTimeSeconds, useNativeLauncherAnims, weatherBmp, textPaint, bmpPaint)
             "candles" -> drawCandles(canvas, settings, battPct, battFrac, isChargingVisual, minC, currentTempC, maxC, cleanMin, tempText, cleanMax, cityText, cityScale, iconScale, condition, animTimeSeconds, useNativeLauncherAnims, weatherBmp, textPaint, bmpPaint)
-            "radarpro" -> drawRadarTelemetry(canvas, settings, isGlow = false, battPct, battFrac, isChargingVisual, currentTempC, tempFrac, cleanMin, cleanMax, cityText, cityScale, iconScale, secProgress, condition, animTimeSeconds, useNativeLauncherAnims, windSpeedKmh, rainProbPct, textPaint)
-            "radarglow" -> drawRadarTelemetry(canvas, settings, isGlow = true, battPct, battFrac, isChargingVisual, currentTempC, tempFrac, cleanMin, cleanMax, cityText, cityScale, iconScale, secProgress, condition, animTimeSeconds, useNativeLauncherAnims, windSpeedKmh, rainProbPct, textPaint)
+            "radarpro" -> drawRadarTelemetry(canvas, settings, isGlow = false, battPct, battFrac, isChargingVisual, currentTempC, tempFrac, cleanMin, cleanMax, tempText, cityScale, iconScale, secProgress, condition, animTimeSeconds, useNativeLauncherAnims, windSpeedKmh, rainProbPct, textPaint)
+            "radarglow" -> drawRadarTelemetry(canvas, settings, isGlow = true, battPct, battFrac, isChargingVisual, currentTempC, tempFrac, cleanMin, cleanMax, tempText, cityScale, iconScale, secProgress, condition, animTimeSeconds, useNativeLauncherAnims, windSpeedKmh, rainProbPct, textPaint)
         }
 
         canvas.restore()
@@ -1138,6 +1138,16 @@ object ShowcaseRenderer {
         })
     }
 
+    private fun radarPhosphorAlpha(sweepDeg: Float, targetDeg: Float): Float {
+        val behind = ((sweepDeg - targetDeg) % 360f + 360f) % 360f
+        return when {
+            behind >= 348f -> (behind - 348f) / 12f
+            behind <= 24f -> 1f
+            behind <= 158f -> (1f - (behind - 24f) / 134f).toDouble().pow(1.45).toFloat()
+            else -> 0f
+        }.coerceIn(0f, 1f)
+    }
+
     private fun drawRadarTelemetry(
         canvas: Canvas,
         s: StudioSettings,
@@ -1149,7 +1159,7 @@ object ShowcaseRenderer {
         tempFrac: Float,
         minLabel: String,
         maxLabel: String,
-        cityText: String,
+        tempText: String,
         cityScale: Float,
         iconScale: Float,
         secProgress: Float,
@@ -1220,13 +1230,13 @@ object ShowcaseRenderer {
             canvas.drawRoundRect(card, 22f, 22f, border)
         }
 
-        // Left thermal curved gradient arc + 3D thermometer
+        // Left thermal curved gradient arc + 3D thermometer (aligned concentrically to lowered dial cy = 128)
         if (s.showSides) {
             val arcCx = if (isGlow) 184f else 176f
-            val arcCy = 108f
-            val arcR = if (isGlow) 146f else 106f
-            val arcStart = if (isGlow) 152f else 144f
-            val arcSweep = if (isGlow) 56f else 72f
+            val arcCy = 128f
+            val arcR = if (isGlow) 144f else 104f
+            val arcStart = if (isGlow) 155f else 146f
+            val arcSweep = if (isGlow) 50f else 68f
             val arcRect = RectF(arcCx - arcR, arcCy - arcR, arcCx + arcR, arcCy + arcR)
             val arcTopY = arcCy + arcR * sin(Math.toRadians((arcStart + arcSweep).toDouble())).toFloat()
             val arcBotY = arcCy + arcR * sin(Math.toRadians(arcStart.toDouble())).toFloat()
@@ -1263,12 +1273,12 @@ object ShowcaseRenderer {
                 color = beadCol
             })
 
-            // Max / Min labels aligned cleanly with arc ends
+            // Max / Min labels aligned cleanly with lowered arc ends
             textPaint.textAlign = Paint.Align.LEFT
             textPaint.textSize = 11.2f
             val labelX = if (isGlow) 24f else 50f
-            val maxY = if (isGlow) 32f else 36f
-            val minY = if (isGlow) 190f else 186f
+            val maxY = 58f
+            val minY = 202f
             textPaint.color = s.resolvedTextColor()
             canvas.drawText(maxLabel, labelX, maxY, textPaint)
             val maxW = textPaint.measureText(maxLabel)
@@ -1288,7 +1298,7 @@ object ShowcaseRenderer {
                 strokeCap = Paint.Cap.ROUND
             }
             for (i in 0..6) {
-                val ty = 86f + i * 7.2f
+                val ty = 106f + i * 7.2f
                 val len = if (i % 3 == 0) 6.5f else 3.8f
                 val active = kotlin.math.abs(1f - i / 6f - tempFrac) < 0.12f
                 tickP.color = if (active) Color.parseColor("#FB7185") else Color.argb(122, 226, 232, 240)
@@ -1299,15 +1309,15 @@ object ShowcaseRenderer {
             if (s.showIcons3d) {
                 val thermoX = if (isGlow) 68f else 30f
                 WidgetArtworkRenderer.drawThermometerIcon(
-                    canvas, thermoX, 108f, (46f * iconScale).coerceIn(32f, 58f), 1f, curC, animT, s.animIcons3d
+                    canvas, thermoX, 128f, (44f * iconScale).coerceIn(30f, 54f), 1f, curC, animT, s.animIcons3d
                 )
             }
         }
 
-        // Exact centered circular radar dial at (184, 108)
+        // Lowered circular radar dial at (184, 128) leaving room above for the clock
         val cx = 184f
-        val cy = 108f
-        val dialR = 75f
+        val cy = 128f
+        val dialR = 63.5f
 
         val ringGrad = LinearGradient(
             cx - dialR, cy, cx + dialR, cy,
@@ -1318,7 +1328,7 @@ object ShowcaseRenderer {
         if (isGlow) {
             canvas.drawCircle(cx, cy, dialR + 0.5f, Paint(Paint.ANTI_ALIAS_FLAG).apply {
                 style = Paint.Style.STROKE
-                strokeWidth = 8.5f
+                strokeWidth = 8.0f
                 shader = ringGrad
                 alpha = 62
             })
@@ -1328,7 +1338,7 @@ object ShowcaseRenderer {
             val innerAlpha = ((s.opacityPercent / 100f) * 234f).roundToInt()
             canvas.drawCircle(cx, cy, dialR, Paint(Paint.ANTI_ALIAS_FLAG).apply {
                 shader = RadialGradient(
-                    cx, cy - 8f, dialR * 1.15f,
+                    cx, cy - 7f, dialR * 1.15f,
                     intArrayOf(tintAlpha(fillCol, (innerAlpha * 0.88f).roundToInt()), Color.argb(innerAlpha, 11, 17, 24)),
                     floatArrayOf(0f, 1f), Shader.TileMode.CLAMP
                 )
@@ -1341,12 +1351,12 @@ object ShowcaseRenderer {
             strokeWidth = 0.75f
             color = Color.argb(56, 148, 163, 184)
         }
-        canvas.drawCircle(cx, cy, 58f, gridRingP)
-        canvas.drawCircle(cx, cy, 40f, gridRingP)
-        canvas.drawCircle(cx, cy, 22f, gridRingP)
+        canvas.drawCircle(cx, cy, 49f, gridRingP)
+        canvas.drawCircle(cx, cy, 33f, gridRingP)
+        canvas.drawCircle(cx, cy, 18f, gridRingP)
         gridRingP.alpha = 40
-        canvas.drawLine(cx - 70f, cy, cx + 70f, cy, gridRingP)
-        canvas.drawLine(cx, cy - 70f, cx, cy + 70f, gridRingP)
+        canvas.drawLine(cx - 59f, cy, cx + 59f, cy, gridRingP)
+        canvas.drawLine(cx, cy - 59f, cx, cy + 59f, gridRingP)
 
         // 60 color-graded radial minute ticks (cyan left -> emerald top/bottom -> amber right)
         val tickPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
@@ -1358,16 +1368,16 @@ object ShowcaseRenderer {
             val rad = Math.toRadians((deg - 90f).toDouble())
             val isMajor = i % 5 == 0
             val isCardinal = i % 15 == 0
-            val rOut = 70.5f
+            val rOut = 59f
             val rIn = when {
-                isCardinal -> 61.5f
-                isMajor -> 64f
-                else -> 66.2f
+                isCardinal -> 51f
+                isMajor -> 53.5f
+                else -> 55.2f
             }
             tickPaint.color = radarTickColor(deg, if (isMajor) 245 else 158)
             tickPaint.strokeWidth = when {
-                isCardinal -> 2.4f
-                isMajor -> 1.55f
+                isCardinal -> 2.3f
+                isMajor -> 1.5f
                 else -> 0.85f
             }
             canvas.drawLine(
@@ -1383,46 +1393,84 @@ object ShowcaseRenderer {
         if (isGlow) {
             canvas.drawCircle(cx, cy, dialR + 0.5f, Paint(Paint.ANTI_ALIAS_FLAG).apply {
                 style = Paint.Style.STROKE
-                strokeWidth = 2.8f
+                strokeWidth = 2.6f
                 shader = ringGrad
             })
         } else {
-            canvas.drawCircle(cx, cy, dialR + 1f, Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            canvas.drawCircle(cx, cy, dialR + 0.8f, Paint(Paint.ANTI_ALIAS_FLAG).apply {
                 style = Paint.Style.STROKE
-                strokeWidth = 2.6f
+                strokeWidth = 2.5f
                 color = tintAlpha(bezelCol, if (isClear) 128 else 192)
             })
             canvas.drawCircle(cx, cy, dialR - 1.5f, Paint(Paint.ANTI_ALIAS_FLAG).apply {
                 style = Paint.Style.STROKE
-                strokeWidth = 1.4f
+                strokeWidth = 1.3f
                 color = Color.argb(175, 2, 6, 12)
             })
         }
 
-        // Preview / paused radar sweep cone (home-screen widget uses 60fps prog_radar_sweep ProgressBar!)
-        if (!useNativeLauncherAnims || !s.animRing) {
-            val sweepDeg = if (s.animRing) ((animT * 55.38) % 360.0).toFloat() else secProgress * 360f
-            val sweepCol = s.resolvedAccentColor()
-            canvas.save()
-            canvas.rotate(sweepDeg, cx, cy)
-            val sectorRect = RectF(cx - 71f, cy - 71f, cx + 71f, cy + 71f)
-            canvas.drawArc(sectorRect, -140f, 50f, true, Paint(Paint.ANTI_ALIAS_FLAG).apply {
-                color = tintAlpha(sweepCol, 38)
-            })
-            canvas.drawArc(sectorRect, -112f, 22f, true, Paint(Paint.ANTI_ALIAS_FLAG).apply {
-                color = tintAlpha(sweepCol, 68)
-            })
-            canvas.drawLine(cx, cy, cx, cy - 71f, Paint(Paint.ANTI_ALIAS_FLAG).apply {
-                color = Color.parseColor("#FEF08A")
-                strokeWidth = 2.0f
-                strokeCap = Paint.Cap.ROUND
-            })
-            canvas.drawCircle(cx, cy - 68f, 6.2f, Paint(Paint.ANTI_ALIAS_FLAG).apply { color = tintAlpha(sweepCol, 82) })
-            canvas.drawCircle(cx, cy - 68f, 3.0f, Paint(Paint.ANTI_ALIAS_FLAG).apply { color = Color.parseColor("#FEF9C3") })
-            canvas.restore()
-        }
+        // Always draw real-second radar sweep cone + glowing needle + tip dot (60s exact clock sync)
+        val sweepDeg = secProgress * 360f
+        val sweepCol = s.resolvedAccentColor()
+        canvas.save()
+        canvas.rotate(sweepDeg, cx, cy)
+        val sectorRect = RectF(cx - 60f, cy - 60f, cx + 60f, cy + 60f)
+        canvas.drawArc(sectorRect, -140f, 50f, true, Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            color = tintAlpha(sweepCol, 34)
+        })
+        canvas.drawArc(sectorRect, -112f, 22f, true, Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            color = tintAlpha(sweepCol, 66)
+        })
+        canvas.drawLine(cx, cy, cx, cy - 60f, Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            color = Color.parseColor("#FEF08A")
+            strokeWidth = 1.9f
+            strokeCap = Paint.Cap.ROUND
+        })
+        canvas.drawCircle(cx, cy - 57f, 5.8f, Paint(Paint.ANTI_ALIAS_FLAG).apply { color = tintAlpha(sweepCol, 86) })
+        canvas.drawCircle(cx, cy - 57f, 2.8f, Paint(Paint.ANTI_ALIAS_FLAG).apply { color = Color.parseColor("#FEF9C3") })
+        canvas.restore()
 
-        // Right Dashboard Column: Battery, City|Temp, Wind km/h, Rain %, Real Moon Phase
+        // Phosphor reveal inside circle: full-weekday Date at TOP (0°), City at BOTTOM (180°)
+        val savedAlign = textPaint.textAlign
+        textPaint.textAlign = Paint.Align.CENTER
+        val phosphorPaint = Paint(textPaint)
+        if (s.showDate) {
+            val dateAlpha = if (s.animRing) radarPhosphorAlpha(sweepDeg, 0f) else 0.92f
+            if (dateAlpha > 0.02f) {
+                val calNow = java.util.Calendar.getInstance()
+                val weekDays = arrayOf("Domingo", "Segunda", "Terça", "Quarta", "Quinta", "Sexta", "Sábado")
+                val months = arrayOf("Jan", "Fev", "Mar", "Abr", "Mai", "Jun", "Jul", "Ago", "Set", "Out", "Nov", "Dez")
+                val dow = weekDays[(calNow.get(java.util.Calendar.DAY_OF_WEEK) - 1).coerceIn(0, 6)]
+                val dom = calNow.get(java.util.Calendar.DAY_OF_MONTH)
+                val mon = months[calNow.get(java.util.Calendar.MONTH).coerceIn(0, 11)]
+                val dateLabel = "$dow, $dom $mon"
+                phosphorPaint.color = tintAlpha(s.resolvedTextColor(), (dateAlpha * 255f).roundToInt())
+                phosphorPaint.textSize = 9.8f
+                phosphorPaint.setShadowLayer(
+                    6f * (0.4f + dateAlpha * 0.6f), 0f, 0f,
+                    tintAlpha(sweepCol, (dateAlpha * 160f).roundToInt())
+                )
+                canvas.drawText(dateLabel, cx, cy - 23f, phosphorPaint)
+            }
+        }
+        if (s.showWeather) {
+            val cityAlpha = if (s.animRing) radarPhosphorAlpha(sweepDeg, 180f) else 0.92f
+            if (cityAlpha > 0.02f) {
+                val maxCityChars = 15
+                val cleanCity = s.cityName.trim().ifEmpty { "Local" }
+                val shortCity = if (cleanCity.length > maxCityChars) cleanCity.take(maxCityChars - 1) + "…" else cleanCity
+                phosphorPaint.color = tintAlpha(s.resolvedTextColor(), (cityAlpha * 255f).roundToInt())
+                phosphorPaint.textSize = (10.6f * cityScale).coerceIn(8.5f, 12.6f)
+                phosphorPaint.setShadowLayer(
+                    6f * (0.4f + cityAlpha * 0.6f), 0f, 0f,
+                    tintAlpha(sweepCol, (cityAlpha * 160f).roundToInt())
+                )
+                canvas.drawText(shortCity, cx, cy + 28f, phosphorPaint)
+            }
+        }
+        textPaint.textAlign = savedAlign
+
+        // Right Dashboard Column: Battery, Temp agora, Wind km/h, Rain %, Real Moon Phase
         if (s.showSides) {
             val colX = 274f
             val segCount = 5
@@ -1461,13 +1509,11 @@ object ShowcaseRenderer {
             textPaint.color = segCol
             canvas.drawText(if (isCharging) "$battPct% ⚡" else "$battPct%", colX + 36f, 46f, textPaint)
 
-            // City | Temp
+            // Current temperature readout (city name shines exclusively inside the radar circle)
             if (s.showWeather) {
                 textPaint.color = s.resolvedTextColor()
-                textPaint.textSize = (10.6f * cityScale).coerceIn(8.5f, 13f)
-                val maxChars = 16
-                val displayCity = if (cityText.length > maxChars) cityText.take(maxChars - 1) + "…" else cityText
-                canvas.drawText(displayCity, colX, 78f, textPaint)
+                textPaint.textSize = (11.2f * cityScale).coerceIn(9f, 13.5f)
+                canvas.drawText("$tempText agora", colX, 78f, textPaint)
             }
 
             // Wind speed (real km/h)
