@@ -454,7 +454,7 @@ export const ControlPanel: React.FC<ControlPanelProps> = React.memo(({
           />
           <ToggleRow
             label="Energia da bateria"
-            description="Órbita luminosa e faíscas quando está carregando ou ≤20%."
+            description="Animação contínua em vermelho, amarelo e verde conforme o nível da bateria."
             checked={config.animCharging3d}
             onToggle={() => onChange({ animCharging3d: !config.animCharging3d })}
           />

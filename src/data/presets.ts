@@ -140,6 +140,8 @@ export const WIDGET_PRESETS: WidgetPreset[] = [
     wallpaperId: 'obsidian',
     config: {
       styleMode: 'gauges',
+      clockPosition: 'inside',
+      cityPosition: 'inside',
       fontId: 'outfit',
       thinDigits: false,
       clockScale: 108,
@@ -163,6 +165,8 @@ export const WIDGET_PRESETS: WidgetPreset[] = [
     wallpaperId: 'obsidian',
     config: {
       styleMode: 'matrix',
+      clockPosition: 'inside',
+      cityPosition: 'inside',
       fontId: 'outfit',
       thinDigits: false,
       clockScale: 112,
@@ -186,6 +190,8 @@ export const WIDGET_PRESETS: WidgetPreset[] = [
     wallpaperId: 'obsidian',
     config: {
       styleMode: 'waves',
+      clockPosition: 'inside',
+      cityPosition: 'inside',
       fontId: 'outfit',
       thinDigits: true,
       clockScale: 112,
@@ -209,6 +215,8 @@ export const WIDGET_PRESETS: WidgetPreset[] = [
     wallpaperId: 'obsidian',
     config: {
       styleMode: 'radar',
+      clockPosition: 'inside',
+      cityPosition: 'inside',
       fontId: 'outfit',
       thinDigits: false,
       clockScale: 108,
@@ -232,6 +240,8 @@ export const WIDGET_PRESETS: WidgetPreset[] = [
     wallpaperId: 'obsidian',
     config: {
       styleMode: 'mesh',
+      clockPosition: 'inside',
+      cityPosition: 'inside',
       fontId: 'outfit',
       thinDigits: false,
       clockScale: 114,
@@ -255,6 +265,8 @@ export const WIDGET_PRESETS: WidgetPreset[] = [
     wallpaperId: 'obsidian',
     config: {
       styleMode: 'candles',
+      clockPosition: 'inside',
+      cityPosition: 'inside',
       fontId: 'outfit',
       thinDigits: false,
       clockScale: 112,
@@ -278,6 +290,8 @@ export const WIDGET_PRESETS: WidgetPreset[] = [
     wallpaperId: 'obsidian',
     config: {
       styleMode: 'radarpro',
+      clockPosition: 'inside',
+      cityPosition: 'inside',
       fontId: 'outfit',
       thinDigits: false,
       clockScale: 100,
@@ -301,6 +315,8 @@ export const WIDGET_PRESETS: WidgetPreset[] = [
     wallpaperId: 'obsidian',
     config: {
       styleMode: 'radarglow',
+      clockPosition: 'inside',
+      cityPosition: 'inside',
       fontId: 'outfit',
       thinDigits: false,
       clockScale: 100,
@@ -324,6 +340,9 @@ export const WIDGET_PRESETS: WidgetPreset[] = [
     wallpaperId: 'travertine',
     config: {
       styleMode: 'triple',
+      clockPosition: 'inside',
+      cityPosition: 'inside',
+      clockScale: 100,
       fontId: 'outfit',
       thinDigits: true,
       bgColor: '#484B50',
@@ -346,6 +365,9 @@ export const WIDGET_PRESETS: WidgetPreset[] = [
     wallpaperId: 'alpine',
     config: {
       styleMode: 'triple',
+      clockPosition: 'inside',
+      cityPosition: 'inside',
+      clockScale: 100,
       fontId: 'outfit',
       thinDigits: true,
       bgColor: '#1E293B',
@@ -368,6 +390,9 @@ export const WIDGET_PRESETS: WidgetPreset[] = [
     wallpaperId: 'obsidian',
     config: {
       styleMode: 'triple',
+      clockPosition: 'inside',
+      cityPosition: 'inside',
+      clockScale: 100,
       fontId: 'outfit',
       thinDigits: true,
       bgColor: '#000000',
@@ -390,6 +415,9 @@ export const WIDGET_PRESETS: WidgetPreset[] = [
     wallpaperId: 'alpine',
     config: {
       styleMode: 'triple',
+      clockPosition: 'inside',
+      cityPosition: 'inside',
+      clockScale: 100,
       fontId: 'outfit',
       thinDigits: true,
       bgColor: '#0F172A',
@@ -412,6 +440,9 @@ export const WIDGET_PRESETS: WidgetPreset[] = [
     wallpaperId: 'oled',
     config: {
       styleMode: 'triple',
+      clockPosition: 'inside',
+      cityPosition: 'inside',
+      clockScale: 100,
       fontId: 'outfit',
       thinDigits: true,
       bgColor: '#1A1C20',
@@ -434,6 +465,9 @@ export const WIDGET_PRESETS: WidgetPreset[] = [
     wallpaperId: 'obsidian',
     config: {
       styleMode: 'triple',
+      clockPosition: 'inside',
+      cityPosition: 'inside',
+      clockScale: 100,
       fontId: 'outfit',
       thinDigits: true,
       bgColor: '#F8FAFC',
@@ -456,6 +490,9 @@ export const WIDGET_PRESETS: WidgetPreset[] = [
     wallpaperId: 'obsidian',
     config: {
       styleMode: 'triple',
+      clockPosition: 'inside',
+      cityPosition: 'inside',
+      clockScale: 100,
       fontId: 'mono',
       thinDigits: true,
       bgColor: '#24302B',
@@ -478,6 +515,9 @@ export const WIDGET_PRESETS: WidgetPreset[] = [
     wallpaperId: 'travertine',
     config: {
       styleMode: 'triple',
+      clockPosition: 'inside',
+      cityPosition: 'inside',
+      clockScale: 100,
       fontId: 'outfit',
       thinDigits: false,
       bgColor: '#ECEBE6',

@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { Component, ErrorInfo, ReactNode, useEffect, useState } from 'react';
 import { Check, Download, LayoutGrid, SlidersHorizontal, WifiOff } from 'lucide-react';
 import { ControlPanel } from './components/ControlPanel';
 import { ExportApkView } from './components/ExportApkView';
@@ -23,6 +23,7 @@ import {
   getNativeSettingsPatch,
   isNativeAndroidApp,
   isNativeConfigureMode,
+  mapNativeJsonToConfigPatch,
   setFloatingWidgetLocked,
   setFloatingWidgetScale,
   supportsFloatingWidget,
@@ -32,6 +33,12 @@ import {
 
 const STORAGE_KEY = 'horawidget_command_v4';
 const WALLPAPER_KEY = 'horawidget_wallpaper_v4';
+
+function clampNum(val: unknown, fallback: number, min: number, max: number): number {
+  return typeof val === 'number' && Number.isFinite(val)
+    ? Math.max(min, Math.min(max, val))
+    : fallback;
+}
 
 function loadConfig(): WidgetConfig {
   try {
@@ -47,10 +54,63 @@ function loadConfig(): WidgetConfig {
     };
     return {
       ...merged,
+      bgOpacity: clampNum(merged.bgOpacity, DEFAULT_CONFIG.bgOpacity, 0, 100),
+      bezelWidth: clampNum(merged.bezelWidth, DEFAULT_CONFIG.bezelWidth, 0, 12),
+      clockScale: clampNum(merged.clockScale, DEFAULT_CONFIG.clockScale, 60, 300),
+      cityFontScale: clampNum(merged.cityFontScale, DEFAULT_CONFIG.cityFontScale, 75, 260),
+      iconScale: clampNum(merged.iconScale, DEFAULT_CONFIG.iconScale, 60, 220),
+      sideSpread: clampNum(merged.sideSpread, DEFAULT_CONFIG.sideSpread, 0, 48),
+      radarSpeed: clampNum(merged.radarSpeed, DEFAULT_CONFIG.radarSpeed, 25, 1200),
+      previewBattery: clampNum(merged.previewBattery, DEFAULT_CONFIG.previewBattery, 0, 100),
       city: merged.city?.latitude !== undefined ? merged.city : DEFAULT_CONFIG.city,
     };
   } catch {
     return DEFAULT_CONFIG;
+  }
+}
+
+interface ErrorBoundaryProps {
+  onReset: () => void;
+  children: ReactNode;
+}
+
+interface ErrorBoundaryState {
+  hasError: boolean;
+}
+
+class StudioErrorBoundary extends Component<ErrorBoundaryProps, ErrorBoundaryState> {
+  state: ErrorBoundaryState = { hasError: false };
+
+  static getDerivedStateFromError(): ErrorBoundaryState {
+    return { hasError: true };
+  }
+
+  componentDidCatch(_error: Error, _info: ErrorInfo) {
+    // Handled via recovery fallback UI.
+  }
+
+  render() {
+    if (this.state.hasError) {
+      return (
+        <div className="mx-auto my-12 max-w-md rounded-2xl border border-rose-500/35 bg-[#141922] p-6 text-center shadow-xl">
+          <h2 className="text-base font-semibold text-white">Algo deu errado ao renderizar o modelo</h2>
+          <p className="mt-2 text-xs leading-relaxed text-slate-400">
+            Restaure as configurações padrão para continuar editando seu widget com segurança.
+          </p>
+          <button
+            type="button"
+            onClick={() => {
+              this.props.onReset();
+              this.setState({ hasError: false });
+            }}
+            className="mt-4 inline-flex min-h-[40px] items-center justify-center rounded-lg bg-sky-400 px-4 text-xs font-semibold text-[#0D1015] hover:bg-sky-300 transition-colors"
+          >
+            Restaurar padrão
+          </button>
+        </div>
+      );
+    }
+    return this.props.children;
   }
 }
 
@@ -129,6 +189,33 @@ export default function App() {
     }, 180);
     return () => window.clearTimeout(timer);
   }, [inNativeApk, config, weather]);
+
+  // Listen for native settings pushes when MainActivity resumes or receives a new intent
+  useEffect(() => {
+    if (!inNativeApk) return;
+    const w = window as unknown as {
+      __horaWidgetSyncFromNative?: (rawJson: string | Record<string, unknown>) => void;
+    };
+    w.__horaWidgetSyncFromNative = (rawJson) => {
+      try {
+        const parsed =
+          typeof rawJson === 'string'
+            ? (JSON.parse(rawJson) as Record<string, unknown>)
+            : rawJson;
+        const patch = mapNativeJsonToConfigPatch(parsed);
+        if (!patch) return;
+        const cleanPatch = Object.fromEntries(
+          Object.entries(patch).filter(([, v]) => v !== undefined)
+        ) as Partial<WidgetConfig>;
+        setConfig((prev) => ({ ...prev, ...cleanPatch }));
+      } catch {
+        // Ignore malformed native sync payloads.
+      }
+    };
+    return () => {
+      delete w.__horaWidgetSyncFromNative;
+    };
+  }, [inNativeApk]);
 
   const handleUpdateConfig = (patch: Partial<WidgetConfig>) => {
     setConfig((prev) => ({ ...prev, ...patch }));
@@ -270,6 +357,7 @@ export default function App() {
 
       {/* Main Content */}
       <main className="mx-auto max-w-6xl px-4 pt-6 pb-28 sm:px-6 md:pb-16 lg:pt-10">
+        <StudioErrorBoundary onReset={handleReset}>
         {activeTab === 'studio' && (
           <div className="space-y-8">
             <div className="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
@@ -356,6 +444,7 @@ export default function App() {
             onOpenFullscreen={() => setFullscreen(true)}
           />
         )}
+        </StudioErrorBoundary>
       </main>
 
       {nativeToastMsg && (

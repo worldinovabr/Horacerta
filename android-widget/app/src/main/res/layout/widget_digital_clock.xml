@@ -536,7 +536,7 @@
         android:indeterminateOnly="true"
         android:visibility="gone" />
 
-    <!-- Native 60fps rotating coral low-battery alert orbit around right battery icon -->
+    <!-- Native 60fps rotating red low-battery alert orbit around right battery icon -->
     <ProgressBar
         android:id="@+id/prog_battery_low_orbit"
         android:layout_width="42dp"
@@ -546,6 +546,19 @@
         android:layout_marginBottom="8dp"
         android:indeterminate="true"
         android:indeterminateDrawable="@drawable/battery_low_orbit_spinner"
+        android:indeterminateOnly="true"
+        android:visibility="gone" />
+
+    <!-- Native 60fps rotating yellow mid-battery orbit around right battery icon -->
+    <ProgressBar
+        android:id="@+id/prog_battery_yellow_orbit"
+        android:layout_width="42dp"
+        android:layout_height="42dp"
+        android:layout_gravity="center"
+        android:layout_marginStart="86dp"
+        android:layout_marginBottom="8dp"
+        android:indeterminate="true"
+        android:indeterminateDrawable="@drawable/battery_yellow_orbit_spinner"
         android:indeterminateOnly="true"
         android:visibility="gone" />
 

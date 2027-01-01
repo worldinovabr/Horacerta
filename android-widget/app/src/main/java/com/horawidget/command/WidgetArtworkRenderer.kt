@@ -122,7 +122,8 @@ object WidgetArtworkRenderer {
         val cityFontFactor = settings.cityFontScalePercent.coerceIn(80, 260) / 100f
         val spread = settings.sideSpread.coerceIn(0, 48).toFloat()
         val cityBelow = settings.showWeather && settings.cityPosition == "below"
-        val telemetryReserve = if (settings.showWeather) 20f * dpScale else 0f
+        val telemetryExtra = (iconScale - 1f).coerceAtLeast(0f) * 14f
+        val telemetryReserve = if (settings.showWeather) (20f + telemetryExtra) * dpScale else 0f
 
         val outerPad = (settings.bezelWidthDp * 0.65f + 2.5f) * dpScale
         val cityTextPx = (12.8f * cityFontFactor * dpScale)
@@ -590,16 +591,11 @@ object WidgetArtworkRenderer {
             }
             canvas.drawPath(pinPath, pinPaint)
 
-            // Right circle (Battery % + Dynamic Zone-Colored Battery Icon side-by-side)
+            // Right circle (Battery % + Dynamic Red/Yellow/Green Battery Icon & always-active zone animation)
             val clampedBatt = batteryPercent.coerceIn(0, 100)
             val battZone = getBatteryZoneColor(clampedBatt)
-            val needsCharge = clampedBatt <= 20
-            val activeChargeAnim = settings.animCharging3d && (isCharging || needsCharge || settings.previewChargingAnim)
-            val energyColor = if (isCharging || settings.previewChargingAnim) {
-                battZone.main
-            } else {
-                Color.parseColor("#FB7185") // coral low-battery alert
-            }
+            val activeChargeAnim = settings.animIcons3d || settings.animCharging3d
+            val energyColor = battZone.main
 
             val pctLabel = if (isCharging) "$clampedBatt%⚡" else "$clampedBatt%"
             val pctTextSize = (12.4f * scale).coerceAtMost(crescentW * 0.18f)
@@ -655,7 +651,7 @@ object WidgetArtworkRenderer {
                 )
 
                 sideTextPaint.textAlign = Paint.Align.RIGHT
-                sideTextPaint.color = if (activeChargeAnim && !isCharging && !settings.previewChargingAnim) energyColor else textColor
+                sideTextPaint.color = battZone.main
                 canvas.drawText(pctLabel, groupLeft + pctW, cy + 4f * scale, sideTextPaint)
                 sideTextPaint.color = textColor
             } else {
@@ -665,7 +661,7 @@ object WidgetArtworkRenderer {
                 canvas.drawText(if (isCharging) "CARREG." else "BAT", rightCrescentX, cy - 6f * scale, sideTextPaint)
                 sideTextPaint.alpha = 255
                 sideTextPaint.textSize = 13.5f * scale
-                sideTextPaint.color = if (activeChargeAnim && !isCharging && !settings.previewChargingAnim) energyColor else textColor
+                sideTextPaint.color = battZone.main
                 canvas.drawText(pctLabel, rightCrescentX, cy + 14f * scale, sideTextPaint)
                 sideTextPaint.color = textColor
             }
@@ -841,18 +837,20 @@ object WidgetArtworkRenderer {
 
         // 8. Real-data bottom telemetry strip (wind speed, rain probability, moon phase) on classic triple/compact models
         if (settings.showWeather) {
+            val stripH = (20f + (iconScale - 1f).coerceAtLeast(0f) * 14f) * scale
             ShowcaseRenderer.drawTelemetryStrip(
                 context = context,
                 canvas = canvas,
                 cx = cx,
-                cy = height - 10f * scale,
+                cy = height - stripH * 0.5f,
                 scale = (scale * 0.96f).coerceAtLeast(0.45f),
                 textColor = textColor,
                 windSpeedKmh = windSpeedKmh,
                 rainProbPct = rainProbPct,
                 textPaint = textPaint,
                 animT = animTimeSeconds,
-                animate = settings.animIcons3d
+                animate = settings.animIcons3d,
+                iconScale = iconScale
             )
         }
     }

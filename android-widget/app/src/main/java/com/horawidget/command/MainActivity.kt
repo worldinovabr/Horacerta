@@ -15,8 +15,9 @@ import android.net.Uri
 import android.os.Build
 import android.os.Bundle
 import android.provider.Settings
-import android.view.View
+import android.view.ViewGroup
 import android.webkit.JavascriptInterface
+import android.webkit.RenderProcessGoneDetail
 import android.webkit.WebResourceRequest
 import android.webkit.WebResourceResponse
 import android.webkit.WebSettings
@@ -32,7 +33,8 @@ import kotlin.concurrent.thread
 
 class MainActivity : AppCompatActivity() {
 
-    private lateinit var webView: WebView
+    private var webView: WebView? = null
+    private var webViewLoaded: Boolean = false
     private var appWidgetId: Int = AppWidgetManager.INVALID_APPWIDGET_ID
     private var startOverlayAfterPermission: Boolean = false
 
@@ -73,30 +75,76 @@ class MainActivity : AppCompatActivity() {
         ).show()
     }
 
-    @SuppressLint("SetJavaScriptEnabled")
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         readConfigureIntent(intent)
         setContentView(R.layout.activity_main)
+        setupWebView()
 
-        webView = findViewById(R.id.studio_webview)
-        webView.setBackgroundColor(Color.parseColor("#0D1015"))
-        webView.setLayerType(View.LAYER_TYPE_HARDWARE, null)
+        // Keep live weather fresh whenever the studio opens
+        ClockWidgetProvider.fetchWeatherNow(this)
+    }
+
+    @SuppressLint("SetJavaScriptEnabled")
+    private fun setupWebView() {
+        webViewLoaded = false
+        val currentWv = findViewById<WebView>(R.id.studio_webview)
+        val wv = if (currentWv != null) {
+            currentWv
+        } else {
+            val fresh = WebView(this)
+            fresh.id = R.id.studio_webview
+            setContentView(fresh)
+            fresh
+        }
+        webView = wv
+        wv.setBackgroundColor(Color.parseColor("#0D1015"))
 
         val assetLoader = WebViewAssetLoader.Builder()
             .addPathHandler("/assets/", WebViewAssetLoader.AssetsPathHandler(this))
             .build()
 
-        webView.webViewClient = object : WebViewClient() {
+        wv.webViewClient = object : WebViewClient() {
             override fun shouldInterceptRequest(
                 view: WebView,
                 request: WebResourceRequest
             ): WebResourceResponse? {
-                return assetLoader.shouldInterceptRequest(request.url)
+                return try {
+                    assetLoader.shouldInterceptRequest(request.url)
+                } catch (_: Throwable) {
+                    null
+                }
+            }
+
+            override fun onPageFinished(view: WebView?, url: String?) {
+                super.onPageFinished(view, url)
+                webViewLoaded = true
+            }
+
+            override fun onRenderProcessGone(
+                view: WebView?,
+                detail: RenderProcessGoneDetail?
+            ): Boolean {
+                // Recover cleanly if Chromium's renderer was reclaimed in background
+                webViewLoaded = false
+                try {
+                    (view?.parent as? ViewGroup)?.removeView(view)
+                    view?.removeJavascriptInterface("HoraWidgetBridge")
+                    view?.destroy()
+                } catch (_: Throwable) {
+                }
+                webView = null
+                runOnUiThread {
+                    if (!isFinishing && !isDestroyed) {
+                        setContentView(R.layout.activity_main)
+                        setupWebView()
+                    }
+                }
+                return true
             }
         }
 
-        webView.settings.apply {
+        wv.settings.apply {
             javaScriptEnabled = true
             domStorageEnabled = true
             databaseEnabled = true
@@ -108,17 +156,43 @@ class MainActivity : AppCompatActivity() {
             loadWithOverviewMode = true
         }
 
-        webView.addJavascriptInterface(HoraWidgetBridge(), "HoraWidgetBridge")
-        webView.loadUrl("https://appassets.androidplatform.net/assets/www/index.html")
+        try {
+            wv.removeJavascriptInterface("HoraWidgetBridge")
+        } catch (_: Throwable) {
+        }
+        wv.addJavascriptInterface(HoraWidgetBridge(), "HoraWidgetBridge")
+        wv.loadUrl("https://appassets.androidplatform.net/assets/www/index.html")
+    }
 
-        // Keep live weather fresh whenever the studio opens
-        ClockWidgetProvider.fetchWeatherNow(this)
+    private fun pushNativeSettingsToWebView() {
+        val wv = webView ?: return
+        if (!webViewLoaded) return
+        try {
+            val quotedJson = JSONObject.quote(HoraWidgetBridge().getSettingsJson())
+            wv.evaluateJavascript(
+                "window.__horaWidgetSyncFromNative && window.__horaWidgetSyncFromNative($quotedJson);",
+                null
+            )
+        } catch (_: Throwable) {
+        }
     }
 
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
         setIntent(intent)
         readConfigureIntent(intent)
+        pushNativeSettingsToWebView()
+        ClockWidgetProvider.fetchWeatherNow(this)
+    }
+
+    override fun onResume() {
+        super.onResume()
+        if (webView == null) {
+            setContentView(R.layout.activity_main)
+            setupWebView()
+        } else {
+            pushNativeSettingsToWebView()
+        }
     }
 
     private fun readConfigureIntent(target: Intent?) {
@@ -146,18 +220,21 @@ class MainActivity : AppCompatActivity() {
 
     @Deprecated("Deprecated in Java")
     override fun onBackPressed() {
-        if (::webView.isInitialized && webView.canGoBack()) {
-            webView.goBack()
+        val wv = webView
+        if (wv != null && wv.canGoBack()) {
+            wv.goBack()
         } else {
             super.onBackPressed()
         }
     }
 
     override fun onDestroy() {
-        if (::webView.isInitialized) {
-            webView.removeJavascriptInterface("HoraWidgetBridge")
-            webView.destroy()
+        try {
+            webView?.removeJavascriptInterface("HoraWidgetBridge")
+            webView?.destroy()
+        } catch (_: Throwable) {
         }
+        webView = null
         super.onDestroy()
     }
 
@@ -299,9 +376,7 @@ class MainActivity : AppCompatActivity() {
                 }
                 if (changedCache) prefEdit.apply()
 
-                thread {
-                    ClockWidgetProvider.updateAllWidgets(this@MainActivity)
-                }
+                ClockWidgetProvider.requestUpdateAllWidgets(applicationContext)
 
                 // Live push to floating WebView overlay if active
                 FloatingWidgetService.pushConfigToOverlay(jsonStr)
@@ -317,7 +392,7 @@ class MainActivity : AppCompatActivity() {
         @JavascriptInterface
         fun applyAndClose() {
             runOnUiThread {
-                ClockWidgetProvider.updateAllWidgets(this@MainActivity)
+                ClockWidgetProvider.requestUpdateAllWidgets(applicationContext)
                 if (appWidgetId != AppWidgetManager.INVALID_APPWIDGET_ID) {
                     val resultValue = Intent().putExtra(AppWidgetManager.EXTRA_APPWIDGET_ID, appWidgetId)
                     setResult(RESULT_OK, resultValue)

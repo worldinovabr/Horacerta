@@ -292,9 +292,18 @@ export const TelemetryStrip: React.FC<{
   now: Date;
   textColor?: string;
   animate?: boolean;
+  iconScale?: number;
   uid?: string;
   compact?: boolean;
-}> = ({ weather, now, textColor = '#F8FAFC', animate = false, uid = 'tel', compact = false }) => {
+}> = ({
+  weather,
+  now,
+  textColor = '#F8FAFC',
+  animate = false,
+  iconScale = 1,
+  uid = 'tel',
+  compact = false,
+}) => {
   const windKmh =
     typeof weather?.windSpeedKmh === 'number' && Number.isFinite(weather.windSpeedKmh)
       ? Math.round(weather.windSpeedKmh)
@@ -304,32 +313,41 @@ export const TelemetryStrip: React.FC<{
       ? Math.round(weather.rainProbability)
       : null;
   const moonInfo = getMoonPhase(now);
-  const iconSz = compact ? 13 : 14;
-  const fontPx = compact ? 10 : 10.5;
+  const teleScale = Math.min(1.95, Math.max(0.65, iconScale));
+  const iconSz = Math.round((compact ? 13 : 14) * teleScale);
+  const fontPx = teleScale > 1.55 ? 9.5 : compact ? 10 : 10.5;
+  const gapPx = teleScale > 1.5 ? 7 : 11;
   const textStyle: React.CSSProperties = {
     fontSize: `${fontPx}px`,
     color: textColor,
     textShadow: '0 1px 6px rgba(0,0,0,0.85)',
   };
   return (
-    <div className="pointer-events-none flex items-center justify-center gap-3 whitespace-nowrap select-none">
-      <div className="flex items-center gap-1">
+    <div
+      className="pointer-events-none flex max-w-[358px] items-center justify-center whitespace-nowrap select-none overflow-hidden"
+      style={{ gap: `${gapPx}px` }}
+    >
+      <div className="flex items-center gap-1 min-w-0">
         {renderWindIcon(iconSz, `${uid}-tw`, animate, windKmh)}
-        <span className="font-medium tabular-nums" style={textStyle}>
+        <span className="font-medium tabular-nums truncate" style={textStyle}>
           {windKmh !== null ? `${windKmh} km/h` : '-- km/h'}
         </span>
       </div>
-      <span className="h-2.5 w-px bg-white/25" />
-      <div className="flex items-center gap-1">
+      <span className="h-2.5 w-px shrink-0 bg-white/25" />
+      <div className="flex items-center gap-1 min-w-0">
         {renderRainProbIcon(iconSz, `${uid}-tr`, animate, rainProb)}
-        <span className="font-medium tabular-nums" style={textStyle}>
+        <span className="font-medium tabular-nums truncate" style={textStyle}>
           {rainProb !== null ? `${rainProb}%` : '--%'}
         </span>
       </div>
-      <span className="h-2.5 w-px bg-white/25" />
-      <div className="flex items-center gap-1">
+      <span className="h-2.5 w-px shrink-0 bg-white/25" />
+      <div className="flex items-center gap-1 min-w-0">
         {renderMoonSphere(moonInfo.phase, iconSz, `${uid}-tm`, animate)}
-        <span className="font-medium" style={textStyle} title={`${moonInfo.label} (${moonInfo.illuminationPct}%)`}>
+        <span
+          className="font-medium truncate max-w-[106px]"
+          style={textStyle}
+          title={`${moonInfo.label} (${moonInfo.illuminationPct}%)`}
+        >
           {moonInfo.label}
         </span>
       </div>
@@ -446,10 +464,14 @@ export const ShowcaseWidget: React.FC<ShowcaseWidgetProps> = React.memo(({
   const animOn = animIcons || animFx || Boolean(config.animRing);
   const showSides = Boolean(config.showSideCircles);
 
+  const animBatt = animIcons || Boolean(config.animCharging3d);
   const isRadarTelemetry = config.styleMode === 'radarpro' || config.styleMode === 'radarglow';
   const showFooterTelemetry = config.showWeather && !isRadarTelemetry;
+  const telemetryFooterH = showFooterTelemetry
+    ? Math.round(20 + Math.max(0, iconFactor - 1) * 14)
+    : 0;
   const baseW = 368;
-  const baseH = showFooterTelemetry ? 236 : 216;
+  const baseH = 216 + telemetryFooterH;
   const rawOpacityPct = Math.max(0, Math.min(100, config.bgOpacity ?? 26));
   const isFullyClear = rawOpacityPct <= 4;
   const glassOpacity = rawOpacityPct / 100;
@@ -558,7 +580,8 @@ export const ShowcaseWidget: React.FC<ShowcaseWidgetProps> = React.memo(({
                   : 'none',
               boxShadow:
                 '0 18px 42px rgba(0, 0, 0, 0.48), inset 0 1.5px 0 rgba(255, 255, 255, 0.28), inset 0 -1.5px 0 rgba(0, 0, 0, 0.36)',
-              backdropFilter: 'blur(14px)',
+              backdropFilter: 'blur(10px)',
+              WebkitBackdropFilter: 'blur(10px)',
             }
       }
     >
@@ -616,7 +639,7 @@ export const ShowcaseWidget: React.FC<ShowcaseWidgetProps> = React.memo(({
     const battDeg = -48 + battFrac * 150;
     const secSweep = (secondsNum / 60) * 360;
     const tColor = heatColor(tempFrac);
-    const bColor = clampedBatt <= 25 ? '#F87171' : clampedBatt <= 60 ? '#FACC15' : '#34D399';
+    const bColor = battZone.main;
     body = (
       <div className="relative h-full w-full overflow-hidden rounded-[24px]">
         {/* Ambient weather backdrop behind & softly around the metallic dials */}
@@ -639,8 +662,8 @@ export const ShowcaseWidget: React.FC<ShowcaseWidgetProps> = React.memo(({
               <stop offset="100%" stopColor="#FB7185" />
             </linearGradient>
             <linearGradient id={`bg-${uid}`} x1="0" y1="0" x2="0" y2="1">
-              <stop offset="0%" stopColor="#FDE047" />
-              <stop offset="65%" stopColor="#F59E0B" />
+              <stop offset="0%" stopColor="#EF4444" />
+              <stop offset="50%" stopColor="#FACC15" />
               <stop offset="100%" stopColor="#22C55E" />
             </linearGradient>
             <radialGradient id={`gc-${uid}`} cx="50%" cy="22%" r="76%">
@@ -723,15 +746,15 @@ export const ShowcaseWidget: React.FC<ShowcaseWidgetProps> = React.memo(({
             <text x="303" y="48" fill="#E2E8F0" fontSize="9" textAnchor="middle">0%</text>
             <text x="322" y="99" fill="#E2E8F0" fontSize="9" textAnchor="middle">50%</text>
             <text x="302" y="143" fill="#E2E8F0" fontSize="9" textAnchor="middle">100%</text>
-            <text x="292" y="79" fill="#FDE047" fontSize="14.5" fontWeight="600" textAnchor="middle">{clampedBatt}%{isChargingVisual ? '⚡' : ''}</text>
-            <g className={animOn ? 'anim-needle-breathe' : ''} style={{ transformOrigin: '292px 96px', animationDelay: '-1.2s' }}>
+            <text x="292" y="79" fill={bColor} fontSize="14.5" fontWeight="600" textAnchor="middle">{clampedBatt}%{isChargingVisual ? '⚡' : ''}</text>
+            <g className={animBatt ? 'anim-needle-breathe' : ''} style={{ transformOrigin: '292px 96px', animationDelay: '-1.2s' }}>
               <g transform={`rotate(${battDeg + 90} 292 96)`}>
                 <line x1="292" y1="96" x2="292" y2="45" stroke={bColor} strokeWidth="4.8" strokeLinecap="round" opacity="0.34" />
                 <line x1="292" y1="96" x2="292" y2="45" stroke={bColor} strokeWidth="2.8" strokeLinecap="round" />
                 <line x1="292" y1="96" x2="292" y2="47" stroke="#FFFFFF" strokeWidth="1.0" strokeLinecap="round" opacity="0.92" />
               </g>
             </g>
-            <circle cx="292" cy="96" r="8" fill={bColor} opacity="0.36" className={animOn ? 'anim-gauge-pulse' : ''} />
+            <circle cx="292" cy="96" r="8" fill={bColor} opacity="0.36" className={animBatt ? 'anim-gauge-pulse' : ''} />
             <circle cx="292" cy="96" r="4.4" fill="#FFFFFF" stroke={bColor} strokeWidth="2" />
             </g>
           </g>
@@ -780,7 +803,7 @@ export const ShowcaseWidget: React.FC<ShowcaseWidgetProps> = React.memo(({
                 level={clampedBatt}
                 charging={isChargingVisual}
                 height={Math.round(26 * Math.min(1.9, Math.max(0.65, iconFactor)))}
-                animate={animIcons || (isChargingVisual && config.animCharging3d)}
+                animate={animBatt}
               />
             </div>
           </>
@@ -914,19 +937,19 @@ export const ShowcaseWidget: React.FC<ShowcaseWidgetProps> = React.memo(({
           className="flex w-10 shrink-0 flex-col items-center justify-between border-l border-white/15 pl-3"
           style={{ marginLeft: `${Math.round(spreadShift * 0.45)}px` }}
         >
-          <div className="text-[11px] font-semibold tabular-nums" style={{ color: config.accentColor || '#F8FAFC' }}>
+          <div className="text-[11px] font-semibold tabular-nums" style={{ color: battZone.main }}>
             {clampedBatt}%
           </div>
           <div className="relative h-28 w-4 overflow-hidden rounded-full border border-white/35 bg-black/45 p-0.5 shadow-[inset_0_2px_6px_rgba(0,0,0,0.65)]">
             <div
-              className={`absolute bottom-0.5 left-0.5 right-0.5 overflow-hidden rounded-full ${animOn ? 'anim-batt-liquid' : ''}`}
+              className={`absolute bottom-0.5 left-0.5 right-0.5 overflow-hidden rounded-full ${animBatt ? 'anim-batt-liquid' : ''}`}
               style={{
                 height: `calc(${Math.max(10, clampedBatt)}% - 4px)`,
-                background: `linear-gradient(180deg, ${battZone.light} 0%, ${battZone.main} 45%, #EF4444 100%)`,
+                background: `linear-gradient(180deg, ${battZone.light} 0%, ${battZone.main} 55%, ${battZone.deep} 100%)`,
                 boxShadow: `0 0 14px ${battZone.main}`,
               }}
             >
-              {animOn && (
+              {animBatt && (
                 <div
                   className="anim-liquid-shimmer h-2 w-full"
                   style={{ background: 'linear-gradient(90deg, transparent, rgba(255,255,255,0.65), transparent)' }}
@@ -941,7 +964,7 @@ export const ShowcaseWidget: React.FC<ShowcaseWidgetProps> = React.memo(({
               level={clampedBatt}
               charging={isChargingVisual}
               height={Math.round(22 * Math.min(1.85, Math.max(0.65, iconFactor)))}
-              animate={animIcons || (isChargingVisual && config.animCharging3d)}
+              animate={animBatt}
             />
           ) : (
             <div className="text-[9px] text-slate-300/80">{isChargingVisual ? '⚡' : 'BAT'}</div>
@@ -1038,16 +1061,16 @@ export const ShowcaseWidget: React.FC<ShowcaseWidgetProps> = React.memo(({
           className="flex w-10 shrink-0 flex-col items-center justify-between pl-1"
           style={{ marginLeft: `${Math.round(spreadShift * 0.45)}px` }}
         >
-          <div className="text-[10.5px] font-semibold tabular-nums" style={{ color: config.accentColor || '#F8FAFC' }}>{clampedBatt}%</div>
+          <div className="text-[10.5px] font-semibold tabular-nums" style={{ color: battZone.main }}>{clampedBatt}%</div>
           <div className="flex h-[118px] w-5 flex-col-reverse gap-[2.5px] rounded-md border border-white/25 bg-black/40 p-1 shadow-[inset_0_2px_6px_rgba(0,0,0,0.55)]">
             {Array.from({ length: segs }, (_, i) => {
               const on = i < filledSegs;
               const isPeak = on && i === filledSegs - 1;
-              const segCol = i < 6 ? '#F97316' : i < 13 ? '#FACC15' : '#34D399';
+              const segCol = i < 6 ? '#EF4444' : i < 13 ? '#FACC15' : '#22C55E';
               return (
                 <div
                   key={i}
-                  className={`flex-1 rounded-[1px] ${animOn && isPeak ? 'anim-led-pulse' : ''}`}
+                  className={`flex-1 rounded-[1px] ${animBatt && isPeak ? 'anim-led-pulse' : ''}`}
                   style={{
                     backgroundColor: on ? segCol : 'rgba(255,255,255,0.1)',
                     boxShadow: isPeak ? `0 0 10px ${segCol}` : undefined,
@@ -1061,7 +1084,7 @@ export const ShowcaseWidget: React.FC<ShowcaseWidgetProps> = React.memo(({
               level={clampedBatt}
               charging={isChargingVisual}
               height={Math.round(22 * Math.min(1.85, Math.max(0.65, iconFactor)))}
-              animate={animIcons || (isChargingVisual && config.animCharging3d)}
+              animate={animBatt}
             />
           )}
         </div>
@@ -1234,20 +1257,23 @@ export const ShowcaseWidget: React.FC<ShowcaseWidgetProps> = React.memo(({
                   level={clampedBatt}
                   charging={isChargingVisual}
                   height={Math.round(18 * Math.min(1.85, Math.max(0.65, iconFactor)))}
-                  animate={animIcons || (isChargingVisual && config.animCharging3d)}
+                  animate={animBatt}
                 />
               )}
-              <span className="text-[11px] font-semibold text-amber-300 tabular-nums">{clampedBatt}%</span>
+              <span className="text-[11px] font-semibold tabular-nums" style={{ color: battZone.main }}>{clampedBatt}%</span>
             </div>
-            <div className="flex h-[74px] w-6 flex-col-reverse gap-[2px] rounded border border-amber-300/45 bg-black/50 p-1 shadow-[inset_0_2px_6px_rgba(0,0,0,0.6)]">
+            <div
+              className="flex h-[74px] w-6 flex-col-reverse gap-[2px] rounded border bg-black/50 p-1 shadow-[inset_0_2px_6px_rgba(0,0,0,0.6)]"
+              style={{ borderColor: hexToRgba(battZone.main, 45) }}
+            >
               {Array.from({ length: segs }, (_, i) => {
                 const on = i < filledSegs;
                 const isPeak = on && i === filledSegs - 1;
-                const segCol = i < 4 ? '#F97316' : i < 10 ? '#FACC15' : '#34D399';
+                const segCol = i < 4 ? '#EF4444' : i < 10 ? '#FACC15' : '#22C55E';
                 return (
                   <div
                     key={i}
-                    className={`flex-1 rounded-[1px] ${animOn && isPeak ? 'anim-led-pulse' : ''}`}
+                    className={`flex-1 rounded-[1px] ${animBatt && isPeak ? 'anim-led-pulse' : ''}`}
                     style={{
                       backgroundColor: on ? segCol : 'rgba(255,255,255,0.08)',
                       boxShadow: isPeak ? `0 0 8px ${segCol}` : undefined,
@@ -1369,16 +1395,19 @@ export const ShowcaseWidget: React.FC<ShowcaseWidgetProps> = React.memo(({
         {/* Right 3D liquid glass battery tube with meniscus shimmer + weather */}
         {showSides && (
         <div className="absolute right-3 top-[66px] z-20 flex items-center gap-2">
-          <span className="text-[13px] font-semibold tabular-nums text-amber-300">{clampedBatt}%{isChargingVisual ? '⚡' : ''}</span>
-          <div className="relative h-14 w-9 overflow-hidden rounded-lg border border-amber-200/60 bg-black/45 p-0.5 shadow-[0_0_20px_rgba(251,191,36,0.34),inset_0_2px_6px_rgba(0,0,0,0.65)]">
+          <span className="text-[13px] font-semibold tabular-nums" style={{ color: battZone.main }}>{clampedBatt}%{isChargingVisual ? '⚡' : ''}</span>
+          <div
+            className="relative h-14 w-9 overflow-hidden rounded-lg border bg-black/45 p-0.5 shadow-[inset_0_2px_6px_rgba(0,0,0,0.65)]"
+            style={{ borderColor: hexToRgba(battZone.main, 62), boxShadow: `0 0 20px ${battZone.glow}, inset 0 2px 6px rgba(0,0,0,0.65)` }}
+          >
             <div
-              className={`absolute bottom-0.5 left-0.5 right-0.5 overflow-hidden rounded-[5px] ${animOn ? 'anim-batt-liquid' : ''}`}
+              className={`absolute bottom-0.5 left-0.5 right-0.5 overflow-hidden rounded-[5px] ${animBatt ? 'anim-batt-liquid' : ''}`}
               style={{
                 height: `calc(${Math.max(12, clampedBatt)}% - 4px)`,
-                background: `linear-gradient(180deg, #FEF08A 0%, ${battZone.main} 68%, #D97706 100%)`,
+                background: `linear-gradient(180deg, ${battZone.light} 0%, ${battZone.main} 68%, ${battZone.deep} 100%)`,
               }}
             >
-              {animOn && (
+              {animBatt && (
                 <div
                   className="anim-liquid-shimmer h-2 w-full"
                   style={{ background: 'linear-gradient(90deg, transparent, rgba(255,255,255,0.7), transparent)' }}
@@ -1405,7 +1434,7 @@ export const ShowcaseWidget: React.FC<ShowcaseWidgetProps> = React.memo(({
     const dialCenterY = dialTop + dialCy; // 128
     const segCount = 5;
     const filledSegs = Math.max(isChargingVisual ? 1 : 0, Math.round(battFrac * segCount));
-    const segColor = clampedBatt <= 25 ? '#EF4444' : clampedBatt <= 55 ? '#F59E0B' : '#FACC15';
+    const segColor = battZone.main;
     const sweepColor = config.accentColor || '#FACC15';
     const sweepAngleDeg =
       speedPct === 100
@@ -1416,8 +1445,11 @@ export const ShowcaseWidget: React.FC<ShowcaseWidgetProps> = React.memo(({
     const dateDelay = `-${sweepDelaySec.toFixed(3)}s`;
     const cityDelay = `-${((sweepDelaySec + radarCycleSec * 0.5) % radarCycleSec).toFixed(3)}s`;
     const thermoHeight = Math.round(48 * Math.min(1.8, Math.max(0.7, iconFactor)));
-    const miniIconSize = Math.round(20 * Math.min(1.6, Math.max(0.75, iconFactor)));
-    const moonSize = Math.round(22 * Math.min(1.6, Math.max(0.75, iconFactor)));
+    const teleScale = Math.min(1.85, Math.max(0.65, iconFactor));
+    const miniIconSize = Math.round(20 * teleScale);
+    const moonSize = Math.round(20 * teleScale);
+    const battBadgeScale = Math.min(1.24, Math.max(0.85, iconFactor));
+    const rightColW = Math.round(86 + Math.max(0, teleScale - 1) * 24);
     // Exact vertical left-side crescent aligned concentrically to lowered dial center (cy = 128)
     const arcCx = isGlow ? 184 : 176;
     const arcCy = dialCenterY;
@@ -1454,8 +1486,8 @@ export const ShowcaseWidget: React.FC<ShowcaseWidgetProps> = React.memo(({
                 boxShadow: isGlow
                   ? '0 18px 42px rgba(0, 0, 0, 0.5), inset 0 1px 0 rgba(255, 255, 255, 0.24)'
                   : '0 18px 42px rgba(0, 0, 0, 0.52), inset 0 1px 0 rgba(255, 255, 255, 0.18), inset 0 -1px 0 rgba(0, 0, 0, 0.4)',
-                backdropFilter: 'blur(16px)',
-                WebkitBackdropFilter: 'blur(16px)',
+                backdropFilter: 'blur(10px)',
+                WebkitBackdropFilter: 'blur(10px)',
               }
         }
       >
@@ -1852,15 +1884,22 @@ export const ShowcaseWidget: React.FC<ShowcaseWidgetProps> = React.memo(({
         {/* Right Dashboard Column: Battery, Temp, Wind, Rain %, Real Moon Phase */}
         {showSides && (
           <div
-            className="absolute top-[24px] bottom-[22px] w-[86px] z-10 flex flex-col justify-between"
-            style={{ right: `${Math.max(4, 10 - Math.round(spreadShift * 0.35))}px` }}
+            className="absolute top-[22px] bottom-[18px] z-10 flex flex-col justify-between"
+            style={{
+              width: `${rightColW}px`,
+              right: `${Math.max(4, 10 - Math.round(spreadShift * 0.35))}px`,
+            }}
           >
             {/* Horizontal 3D segmented battery bar + % */}
             <div className="flex items-center gap-1.5">
-              <div className="relative flex items-center">
+              <div className="relative flex items-center shrink-0">
                 <div
-                  className="flex h-[15px] w-[28px] items-center gap-[1.8px] rounded-[3.5px] border border-slate-300/60 bg-slate-950/65 p-[2px]"
-                  style={{ boxShadow: 'inset 0 1px 2px rgba(0,0,0,0.75)' }}
+                  className="flex items-center gap-[1.8px] rounded-[3.5px] border border-slate-300/60 bg-slate-950/65 p-[2px]"
+                  style={{
+                    width: `${Math.round(28 * battBadgeScale)}px`,
+                    height: `${Math.round(15 * battBadgeScale)}px`,
+                    boxShadow: 'inset 0 1px 2px rgba(0,0,0,0.75)',
+                  }}
                 >
                   {Array.from({ length: segCount }, (_, i) => {
                     const active = i < filledSegs;
@@ -1868,18 +1907,12 @@ export const ShowcaseWidget: React.FC<ShowcaseWidgetProps> = React.memo(({
                       <div
                         key={i}
                         className={`h-full flex-1 rounded-[1px] ${
-                          (isChargingVisual && config.animCharging3d && active) ||
-                          (animIcons && active && clampedBatt <= 20)
-                            ? 'anim-led-pulse'
-                            : ''
+                          animBatt && active ? 'anim-led-pulse' : ''
                         }`}
                         style={{
                           backgroundColor: active ? segColor : 'rgba(255,255,255,0.12)',
                           boxShadow: active ? `0 0 6px ${hexToRgba(segColor, 65)}` : undefined,
-                          animationDelay:
-                            isChargingVisual && config.animCharging3d
-                              ? `${(i * 0.14).toFixed(2)}s`
-                              : undefined,
+                          animationDelay: animBatt ? `${(i * 0.14).toFixed(2)}s` : undefined,
                         }}
                       />
                     );
@@ -1888,14 +1921,14 @@ export const ShowcaseWidget: React.FC<ShowcaseWidgetProps> = React.memo(({
                 <div className="h-[7px] w-[2.5px] rounded-r-[1.5px] bg-slate-300/65" />
                 {isChargingVisual && (
                   <span
-                    className={`absolute -right-0.5 -top-2 text-[9px] text-amber-300 drop-shadow ${config.animCharging3d ? 'anim-gauge-pulse' : ''}`}
+                    className={`absolute -right-0.5 -top-2 text-[9px] text-amber-300 drop-shadow ${animBatt ? 'anim-gauge-pulse' : ''}`}
                   >
                     ⚡
                   </span>
                 )}
               </div>
               <span
-                className={`text-[12px] font-semibold tabular-nums ${animIcons && clampedBatt <= 20 && !isChargingVisual ? 'anim-gauge-pulse' : ''}`}
+                className={`text-[12px] font-semibold tabular-nums ${animBatt ? 'anim-gauge-pulse' : ''}`}
                 style={{ color: segColor, textShadow: '0 1px 8px rgba(0,0,0,0.8)' }}
               >
                 {clampedBatt}%
@@ -1905,7 +1938,7 @@ export const ShowcaseWidget: React.FC<ShowcaseWidgetProps> = React.memo(({
             {/* Current temperature (city now lives inside radar sweep circle) */}
             {config.showWeather && (
               <div
-                className="font-semibold tracking-tight tabular-nums"
+                className="font-semibold tracking-tight tabular-nums truncate"
                 style={{
                   fontSize: `${Math.round(14 * Math.min(1.22, cityFontFactor))}px`,
                   color: config.textColor || '#F8FAFC',
@@ -1931,10 +1964,10 @@ export const ShowcaseWidget: React.FC<ShowcaseWidgetProps> = React.memo(({
             )}
 
             {/* Wind speed (real km/h) */}
-            <div className="flex items-center gap-1.5">
+            <div className="flex items-center gap-1.5 min-w-0">
               {renderWindIcon(miniIconSize, `${uid}-w`, animIcons, windKmh)}
               <span
-                className="text-[11.5px] font-medium tabular-nums whitespace-nowrap"
+                className="min-w-0 truncate text-[11.5px] font-medium tabular-nums"
                 style={{ color: config.textColor || '#F8FAFC', textShadow: '0 1px 8px rgba(0,0,0,0.8)' }}
               >
                 {windKmh !== null ? `${windKmh} km/h` : '-- km/h'}
@@ -1942,10 +1975,10 @@ export const ShowcaseWidget: React.FC<ShowcaseWidgetProps> = React.memo(({
             </div>
 
             {/* Rain probability (real %) */}
-            <div className="flex items-center gap-1.5">
+            <div className="flex items-center gap-1.5 min-w-0">
               {renderRainProbIcon(miniIconSize, `${uid}-r`, animIcons, rainProb)}
               <span
-                className="text-[11.5px] font-medium tabular-nums whitespace-nowrap"
+                className="min-w-0 truncate text-[11.5px] font-medium tabular-nums"
                 style={{ color: config.textColor || '#F8FAFC', textShadow: '0 1px 8px rgba(0,0,0,0.8)' }}
               >
                 {rainProb !== null ? `${rainProb}%` : '--%'}
@@ -1953,10 +1986,10 @@ export const ShowcaseWidget: React.FC<ShowcaseWidgetProps> = React.memo(({
             </div>
 
             {/* Moon phase (real astronomical synodic cycle) */}
-            <div className="flex items-center gap-1.5">
+            <div className="flex items-center gap-1.5 min-w-0">
               {renderMoonSphere(moonInfo.phase, moonSize, `${uid}-m`, animIcons)}
               <span
-                className="text-[10.5px] font-medium leading-tight truncate"
+                className="min-w-0 truncate text-[10.5px] font-medium leading-tight"
                 style={{ color: config.textColor || '#F8FAFC', textShadow: '0 1px 8px rgba(0,0,0,0.8)' }}
                 title={`${moonInfo.label} (${moonInfo.illuminationPct}%)`}
               >
@@ -2041,18 +2074,18 @@ export const ShowcaseWidget: React.FC<ShowcaseWidgetProps> = React.memo(({
           className="flex w-12 shrink-0 flex-col items-center justify-between pl-1"
           style={{ marginLeft: `${Math.round(spreadShift * 0.4)}px` }}
         >
-          <span className="text-[11px] font-semibold tabular-nums" style={{ color: config.accentColor || '#F8FAFC' }}>{clampedBatt}%</span>
+          <span className="text-[11px] font-semibold tabular-nums" style={{ color: battZone.main }}>{clampedBatt}%</span>
           <div className="flex h-[116px] gap-1.5 rounded-md border border-white/15 bg-black/30 p-1 shadow-[inset_0_2px_6px_rgba(0,0,0,0.5)]">
             {[0, 1].map((col) => (
               <div key={col} className="flex w-4 flex-col-reverse gap-[2.5px]">
                 {Array.from({ length: segs }, (_, i) => {
                   const on = i < filledSegs;
                   const isPeak = on && i === filledSegs - 1;
-                  const segCol = i < 4 ? '#EF4444' : i < 9 ? '#F59E0B' : '#FDE047';
+                  const segCol = i < 4 ? '#EF4444' : i < 9 ? '#FACC15' : '#22C55E';
                   return (
                     <div
                       key={i}
-                      className={`flex-1 rounded-[1.5px] ${animOn && isPeak ? 'anim-led-pulse' : ''}`}
+                      className={`flex-1 rounded-[1.5px] ${animBatt && isPeak ? 'anim-led-pulse' : ''}`}
                       style={{
                         backgroundColor: on ? segCol : 'rgba(255,255,255,0.12)',
                         boxShadow: isPeak ? `0 0 10px ${segCol}` : undefined,
@@ -2068,7 +2101,7 @@ export const ShowcaseWidget: React.FC<ShowcaseWidgetProps> = React.memo(({
               level={clampedBatt}
               charging={isChargingVisual}
               height={Math.round(22 * Math.min(1.85, Math.max(0.65, iconFactor)))}
-              animate={animIcons || (isChargingVisual && config.animCharging3d)}
+              animate={animBatt}
             />
           ) : (
             <span className="text-[9px] text-amber-300/90">{isChargingVisual ? '⚡' : 'BAT'}</span>
@@ -2099,12 +2132,16 @@ export const ShowcaseWidget: React.FC<ShowcaseWidgetProps> = React.memo(({
           {body}
         </div>
         {showFooterTelemetry && (
-          <div className="flex h-[20px] w-full items-center justify-center pt-[2px]">
+          <div
+            className="flex w-full items-center justify-center pt-[2px]"
+            style={{ height: `${telemetryFooterH}px` }}
+          >
             <TelemetryStrip
               weather={weather}
               now={now}
               textColor={config.textColor || '#F8FAFC'}
               animate={animIcons}
+              iconScale={iconFactor}
               uid={uid}
               compact
             />

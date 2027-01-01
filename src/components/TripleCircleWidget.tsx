@@ -137,7 +137,9 @@ export const TripleCircleWidget: React.FC<TripleCircleWidgetProps> = React.memo(
 
   const spread = Math.max(0, Math.min(48, config.sideSpread ?? 0));
   const cityBelow = config.showWeather && config.cityPosition === 'below';
-  const telemetryExtraH = config.showWeather ? 22 : 0;
+  const telemetryExtraH = config.showWeather
+    ? Math.round(22 + Math.max(0, iconFactor - 1) * 14)
+    : 0;
 
   // Center circle grows smoothly with clock font size ONLY when clock is inside!
   const centerGrow = clockAbove
@@ -253,8 +255,9 @@ export const TripleCircleWidget: React.FC<TripleCircleWidgetProps> = React.memo(
       : condition;
 
   const needsCharge = clampedBatt <= 20;
-  const showCharge3d = batteryCharging || needsCharge || config.previewChargingAnim;
-  const chargeColor = batteryCharging || config.previewChargingAnim ? battZone.main : '#FB7185';
+  const batteryAnimActive = Boolean(config.animIcons3d || config.animCharging3d);
+  const showChargeSparks = batteryCharging || needsCharge || config.previewChargingAnim;
+  const chargeColor = battZone.main;
   const battIconHeight = Math.round(46 * iconFactor);
   const thermoHeight = Math.round(48 * iconFactor);
   const weatherIconSize = Math.round((clockAbove ? 38 : 28) * iconFactor);
@@ -592,32 +595,29 @@ export const TripleCircleWidget: React.FC<TripleCircleWidgetProps> = React.memo(
               }}
             >
               <span
-                className="relative z-10 text-[13px] font-medium leading-none tabular-nums whitespace-nowrap"
+                className="relative z-10 text-[13px] font-semibold leading-none tabular-nums whitespace-nowrap"
                 style={{
-                  color:
-                    showCharge3d && !batteryCharging && !config.previewChargingAnim
-                      ? chargeColor
-                      : undefined,
+                  color: chargeColor,
                 }}
               >
                 {clampedBatt}%{batteryCharging ? '⚡' : ''}
               </span>
 
               <div className="relative flex shrink-0 items-center justify-center">
-                {showCharge3d && (
+                {batteryAnimActive && (
                   <>
                     <span
-                      className={`${config.animCharging3d ? 'anim-charge-orbit ' : ''}pointer-events-none absolute left-1/2 top-1/2 rounded-full border-2 border-transparent`}
+                      className="anim-charge-orbit pointer-events-none absolute left-1/2 top-1/2 rounded-full border-2 border-transparent"
                       style={{
                         width: `${Math.round(battIconHeight + 8)}px`,
                         height: `${Math.round(battIconHeight + 8)}px`,
                         marginLeft: `-${Math.round((battIconHeight + 8) / 2)}px`,
                         marginTop: `-${Math.round((battIconHeight + 8) / 2)}px`,
                         borderTopColor: chargeColor,
-                        borderBottomColor: hexToRgba(chargeColor, 45),
+                        borderBottomColor: hexToRgba(chargeColor, 48),
                       }}
                     />
-                    {config.animCharging3d && [0, 1, 2].map((idx) => {
+                    {showChargeSparks && config.animCharging3d && [0, 1, 2].map((idx) => {
                       const sparkSize = Math.max(4, Math.round(5.5 * iconFactor));
                       return (
                         <span
@@ -638,12 +638,12 @@ export const TripleCircleWidget: React.FC<TripleCircleWidgetProps> = React.memo(
                 )}
 
                 {config.showIcons3d && (
-                  <div className={showCharge3d && config.animCharging3d ? 'anim-charge-battery-3d relative z-10' : 'relative z-10'}>
+                  <div className={batteryAnimActive ? 'anim-charge-battery-3d relative z-10' : 'relative z-10'}>
                     <DynamicBatteryIcon
                       level={clampedBatt}
                       charging={batteryCharging || config.previewChargingAnim}
                       height={battIconHeight}
-                      animate={config.animIcons3d || (showCharge3d && config.animCharging3d)}
+                      animate={batteryAnimActive}
                     />
                   </div>
                 )}
@@ -975,13 +975,15 @@ export const TripleCircleWidget: React.FC<TripleCircleWidgetProps> = React.memo(
         {/* Real-data telemetry strip (wind speed, rain probability, moon phase) */}
         {config.showWeather && (
           <div
-            className="pointer-events-none absolute inset-x-0 bottom-0 z-30 flex h-[20px] items-center justify-center"
+            className="pointer-events-none absolute inset-x-0 bottom-0 z-30 flex items-center justify-center"
+            style={{ height: `${Math.max(20, telemetryExtraH - 2)}px` }}
           >
             <TelemetryStrip
               weather={weather}
               now={now}
               textColor={config.textColor}
               animate={config.animIcons3d}
+              iconScale={iconFactor}
               uid={uid}
               compact
             />

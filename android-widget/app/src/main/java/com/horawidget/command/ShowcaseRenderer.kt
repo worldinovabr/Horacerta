@@ -313,10 +313,12 @@ object ShowcaseRenderer {
         windSpeedKmh: Float = -1f,
         rainProbPct: Int = -1
     ) {
+        val iconScale = (settings.iconScalePercent.coerceIn(60, 220) / 100f)
         val sizeMult = settings.sizeScale()
         val isRadarTelemetry = settings.styleMode == "radarpro" || settings.styleMode == "radarglow"
         val showFooterTelemetry = settings.showWeather && !isRadarTelemetry
-        val stageH = if (showFooterTelemetry) 236f else 216f
+        val footerH = if (showFooterTelemetry) (20f + (iconScale - 1f).coerceAtLeast(0f) * 14f) else 0f
+        val stageH = 216f + footerH
         val sx = (width * sizeMult) / 368f
         val sy = (height * sizeMult) / stageH
         val u = min(sx, sy)
@@ -334,7 +336,6 @@ object ShowcaseRenderer {
         val condition = WidgetPrefs.resolveWeatherCondition(settings.weatherEffectMode, weatherCode)
         val isChargingVisual = isCharging || settings.previewChargingAnim
         val cityScale = (settings.cityFontScalePercent.coerceIn(80, 260) / 100f)
-        val iconScale = (settings.iconScalePercent.coerceIn(60, 220) / 100f)
 
         val textPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
             color = settings.resolvedTextColor()
@@ -364,14 +365,15 @@ object ShowcaseRenderer {
                 context = context,
                 canvas = canvas,
                 cx = 184f,
-                cy = 226f,
+                cy = 216f + footerH * 0.5f,
                 scale = 1.0f,
                 textColor = settings.resolvedTextColor(),
                 windSpeedKmh = windSpeedKmh,
                 rainProbPct = rainProbPct,
                 textPaint = textPaint,
                 animT = animTimeSeconds,
-                animate = settings.animIcons3d
+                animate = settings.animIcons3d,
+                iconScale = iconScale
             )
         }
 
@@ -527,10 +529,11 @@ object ShowcaseRenderer {
             if (strokePx > 0.1f) {
                 canvas.drawCircle(292f, 96f, 68f, dialBorder(224f, 28f, 164f, strokePx))
             }
-            // Right battery arc + glowing needle
+            // Right battery arc + glowing needle (unified Red <=33%, Yellow 34..66%, Green >=67%)
             val bArc = RectF(236f, 40f, 348f, 152f)
-            val bCol = when { battPct <= 25 -> Color.parseColor("#F87171"); battPct <= 60 -> Color.parseColor("#FACC15"); else -> Color.parseColor("#34D399") }
-            canvas.drawArc(bArc, -68f, 136f, false, Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.STROKE; strokeWidth = 5.2f; strokeCap = Paint.Cap.ROUND; color = Color.argb(58, 250, 204, 21) })
+            val bCol = battZoneColor(battPct)
+            val bPulse = if (s.animIcons3d || s.animCharging3d) (0.78f + 0.22f * sin(animT * 3.2).toFloat()) else 1f
+            canvas.drawArc(bArc, -68f, 136f, false, Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.STROKE; strokeWidth = 5.2f; strokeCap = Paint.Cap.ROUND; color = tintAlpha(bCol, (62 * bPulse).roundToInt()) })
             canvas.drawArc(bArc, 68f - battFrac * 136f, battFrac * 136f, false, Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.STROKE; strokeWidth = 4.6f; strokeCap = Paint.Cap.ROUND; color = bCol })
             for (i in 0 until 24) {
                 val a = Math.toRadians(-68.0 + i * (136.0 / 23.0))
@@ -539,14 +542,14 @@ object ShowcaseRenderer {
                 canvas.drawLine((292 + r1 * cos(a)).toFloat(), (96 + r1 * sin(a)).toFloat(), (292 + 53 * cos(a)).toFloat(), (96 + 53 * sin(a)).toFloat(), tickP)
             }
             val bAngle = Math.toRadians(68.0 - battFrac * 136.0)
-            canvas.drawLine(292f, 96f, (292 + 48 * cos(bAngle)).toFloat(), (96 + 48 * sin(bAngle)).toFloat(), Paint(Paint.ANTI_ALIAS_FLAG).apply { color = bCol; alpha = 92; strokeWidth = 5.2f; strokeCap = Paint.Cap.ROUND })
+            canvas.drawLine(292f, 96f, (292 + 48 * cos(bAngle)).toFloat(), (96 + 48 * sin(bAngle)).toFloat(), Paint(Paint.ANTI_ALIAS_FLAG).apply { color = bCol; alpha = (95 * bPulse).roundToInt(); strokeWidth = 5.2f; strokeCap = Paint.Cap.ROUND })
             canvas.drawLine(292f, 96f, (292 + 48 * cos(bAngle)).toFloat(), (96 + 48 * sin(bAngle)).toFloat(), Paint(Paint.ANTI_ALIAS_FLAG).apply { color = bCol; strokeWidth = 2.8f; strokeCap = Paint.Cap.ROUND })
-            canvas.drawCircle(292f, 96f, 7.6f, Paint(Paint.ANTI_ALIAS_FLAG).apply { color = bCol; alpha = 85 })
+            canvas.drawCircle(292f, 96f, 7.6f, Paint(Paint.ANTI_ALIAS_FLAG).apply { color = bCol; alpha = (90 * bPulse).roundToInt() })
             canvas.drawCircle(292f, 96f, 4.2f, Paint(Paint.ANTI_ALIAS_FLAG).apply { color = Color.WHITE })
-            textPaint.textSize = 14f; textPaint.color = Color.parseColor("#FDE047"); canvas.drawText("$battPct%${if (isCharging) "⚡" else ""}", 292f, 80f, textPaint)
+            textPaint.textSize = 14f; textPaint.color = bCol; canvas.drawText("$battPct%${if (isCharging) "⚡" else ""}", 292f, 80f, textPaint)
             textPaint.textSize = 9f; textPaint.color = Color.parseColor("#E2E8F0"); canvas.drawText("100%", 302f, 49f, textPaint); canvas.drawText("0%", 302f, 144f, textPaint)
             if (s.showIcons3d) {
-                WidgetArtworkRenderer.drawDynamicBatteryIcon(canvas, 292f, 128f, 24f * iconMult, 1f, battPct, isCharging, animT, s.animIcons3d)
+                WidgetArtworkRenderer.drawDynamicBatteryIcon(canvas, 292f, 128f, 24f * iconMult, 1f, battPct, isCharging, animT, s.animIcons3d || s.animCharging3d)
             }
             canvas.restore()
 
@@ -701,21 +704,28 @@ object ShowcaseRenderer {
         if (s.showSides) {
             canvas.save()
             canvas.translate(sideSpreadShift(s) * 0.25f, 0f)
+            val bCol = battZoneColor(battPct)
             canvas.drawLine(312f, 22f, 312f, 194f, Paint(Paint.ANTI_ALIAS_FLAG).apply { color = Color.argb(46, 255, 255, 255); strokeWidth = 1f })
-            textPaint.textSize = 11.5f; textPaint.color = s.resolvedAccentColor()
+            textPaint.textSize = 11.5f; textPaint.color = bCol
             canvas.drawText("$battPct%", 338f, 30f, textPaint)
             canvas.drawRoundRect(RectF(330f, 40f, 346f, 166f), 8f, 8f, Paint(Paint.ANTI_ALIAS_FLAG).apply { color = Color.argb(115, 0, 0, 0) })
             val fillH = (118f * battFrac).coerceAtLeast(10f)
             val topY = 162f - fillH
-            val bCol = battZoneColor(battPct)
+            val midZoneCol = Color.parseColor("#FACC15")
+            val lowZoneCol = Color.parseColor("#EF4444")
+            val gradCols = when {
+                battPct >= 67 -> intArrayOf(bCol, midZoneCol, lowZoneCol)
+                battPct >= 34 -> intArrayOf(midZoneCol, Color.parseColor("#F59E0B"), lowZoneCol)
+                else -> intArrayOf(lowZoneCol, Color.parseColor("#B91C1C"))
+            }
             canvas.drawRoundRect(RectF(333f, topY, 343f, 162f), 5f, 5f, Paint(Paint.ANTI_ALIAS_FLAG).apply {
-                shader = LinearGradient(333f, topY, 333f, 162f, intArrayOf(bCol, Color.parseColor("#F59E0B"), Color.parseColor("#EF4444")), null, Shader.TileMode.CLAMP)
+                shader = LinearGradient(333f, topY, 333f, 162f, gradCols, null, Shader.TileMode.CLAMP)
             })
             // Specular reflection stripe on capsule glass
             canvas.drawLine(334.5f, 46f, 334.5f, 158f, Paint(Paint.ANTI_ALIAS_FLAG).apply { color = Color.argb(105, 255, 255, 255); strokeWidth = 1.6f; strokeCap = Paint.Cap.ROUND })
-            canvas.drawRoundRect(RectF(330f, 40f, 346f, 166f), 8f, 8f, Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.STROKE; strokeWidth = 1.3f; color = Color.argb(95, 255, 255, 255) })
+            canvas.drawRoundRect(RectF(330f, 40f, 346f, 166f), 8f, 8f, Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.STROKE; strokeWidth = 1.3f; color = tintAlpha(bCol, 130) })
             if (s.showIcons3d) {
-                WidgetArtworkRenderer.drawDynamicBatteryIcon(canvas, 338f, 186f, (22f * iconScale).coerceIn(16f, 38f), 1f, battPct, isCharging, animT, s.animIcons3d)
+                WidgetArtworkRenderer.drawDynamicBatteryIcon(canvas, 338f, 186f, (22f * iconScale).coerceIn(16f, 38f), 1f, battPct, isCharging, animT, s.animIcons3d || s.animCharging3d)
             } else if (isCharging) {
                 textPaint.textSize = 11f; canvas.drawText("⚡", 338f, 194f, textPaint)
             }
@@ -795,23 +805,24 @@ object ShowcaseRenderer {
         if (s.showSides) {
             canvas.save()
             canvas.translate(sideSpreadShift(s) * 0.25f, 0f)
-            textPaint.textSize = 11f; textPaint.color = s.resolvedAccentColor()
+            val bZoneCol = battZoneColor(battPct)
+            textPaint.textSize = 11f; textPaint.color = bZoneCol
             canvas.drawText("$battPct%", 336f, 28f, textPaint)
             canvas.drawRoundRect(RectF(324f, 38f, 348f, 166f), 6f, 6f, Paint(Paint.ANTI_ALIAS_FLAG).apply { color = Color.argb(95, 0, 0, 0) })
-            canvas.drawRoundRect(RectF(324f, 38f, 348f, 166f), 6f, 6f, Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.STROKE; strokeWidth = 1f; color = Color.argb(72, 255, 255, 255) })
+            canvas.drawRoundRect(RectF(324f, 38f, 348f, 166f), 6f, 6f, Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.STROKE; strokeWidth = 1f; color = tintAlpha(bZoneCol, 108) })
             val segs = 18
             val filled = (battFrac * segs).roundToInt()
             for (i in 0 until segs) {
                 val on = i < filled
                 val segY = 159f - i * 6.6f
-                val col = when { i < 5 -> Color.parseColor("#F97316"); i < 12 -> Color.parseColor("#FACC15"); else -> Color.parseColor("#34D399") }
+                val col = when { i < 6 -> Color.parseColor("#EF4444"); i < 12 -> Color.parseColor("#FACC15"); else -> Color.parseColor("#22C55E") }
                 if (on && i == filled - 1) {
-                    canvas.drawRoundRect(RectF(326f, segY - 1.5f, 346f, segY + 5.5f), 2f, 2f, Paint(Paint.ANTI_ALIAS_FLAG).apply { color = col; alpha = 85 })
+                    canvas.drawRoundRect(RectF(326f, segY - 1.5f, 346f, segY + 5.5f), 2f, 2f, Paint(Paint.ANTI_ALIAS_FLAG).apply { color = col; alpha = 95 })
                 }
                 canvas.drawRoundRect(RectF(328f, segY, 344f, segY + 4.1f), 1.5f, 1.5f, Paint(Paint.ANTI_ALIAS_FLAG).apply { color = if (on) col else Color.argb(28, 255, 255, 255) })
             }
             if (s.showIcons3d) {
-                WidgetArtworkRenderer.drawDynamicBatteryIcon(canvas, 336f, 186f, (22f * iconScale).coerceIn(16f, 38f), 1f, battPct, isCharging, animT, s.animIcons3d)
+                WidgetArtworkRenderer.drawDynamicBatteryIcon(canvas, 336f, 186f, (22f * iconScale).coerceIn(16f, 38f), 1f, battPct, isCharging, animT, s.animIcons3d || s.animCharging3d)
             }
             canvas.restore()
         }
@@ -931,20 +942,21 @@ object ShowcaseRenderer {
         if (s.showSides) {
             canvas.save()
             canvas.translate(spreadShift * 0.5f, 0f)
+            val bZoneCol = battZoneColor(battPct)
             if (s.showIcons3d) {
-                WidgetArtworkRenderer.drawDynamicBatteryIcon(canvas, 308f, 24f, 18f * iconMult, 1f, battPct, isCharging, animT, s.animIcons3d)
+                WidgetArtworkRenderer.drawDynamicBatteryIcon(canvas, 308f, 24f, 18f * iconMult, 1f, battPct, isCharging, animT, s.animIcons3d || s.animCharging3d)
             }
-            textPaint.textSize = 11.5f; textPaint.color = Color.parseColor("#FDE047"); canvas.drawText("$battPct%", 332f, 28f, textPaint)
+            textPaint.textSize = 11.5f; textPaint.color = bZoneCol; canvas.drawText("$battPct%", 332f, 28f, textPaint)
             canvas.drawRoundRect(RectF(314f, 38f, 338f, 122f), 5f, 5f, Paint(Paint.ANTI_ALIAS_FLAG).apply { color = Color.argb(122, 0, 0, 0) })
-            canvas.drawRoundRect(RectF(314f, 38f, 338f, 122f), 5f, 5f, Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.STROKE; strokeWidth = 1.1f; color = Color.argb(95, 253, 224, 71) })
+            canvas.drawRoundRect(RectF(314f, 38f, 338f, 122f), 5f, 5f, Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.STROKE; strokeWidth = 1.1f; color = tintAlpha(bZoneCol, 118) })
             val segs = 13
             val filled = (battFrac * segs).roundToInt()
             for (i in 0 until segs) {
                 val on = i < filled
                 val y = 114f - i * 5.6f
-                val col = when { i < 4 -> Color.parseColor("#F97316"); i < 9 -> Color.parseColor("#FACC15"); else -> Color.parseColor("#34D399") }
+                val col = when { i < 4 -> Color.parseColor("#EF4444"); i < 9 -> Color.parseColor("#FACC15"); else -> Color.parseColor("#22C55E") }
                 if (on && i == filled - 1) {
-                    canvas.drawRoundRect(RectF(316f, y - 1f, 336f, y + 4.8f), 1.5f, 1.5f, Paint(Paint.ANTI_ALIAS_FLAG).apply { color = col; alpha = 85 })
+                    canvas.drawRoundRect(RectF(316f, y - 1f, 336f, y + 4.8f), 1.5f, 1.5f, Paint(Paint.ANTI_ALIAS_FLAG).apply { color = col; alpha = 95 })
                 }
                 canvas.drawRoundRect(RectF(318f, y, 334f, y + 3.6f), 1.2f, 1.2f, Paint(Paint.ANTI_ALIAS_FLAG).apply { color = if (on) col else Color.argb(24, 255, 255, 255) })
             }
@@ -1038,16 +1050,22 @@ object ShowcaseRenderer {
 
         // Right 3D liquid glass battery tube with meniscus & glossy stripe
         if (s.showSides) {
-            textPaint.textSize = 13f; textPaint.color = Color.parseColor("#FDE047"); canvas.drawText("$battPct%${if (isCharging) "⚡" else ""}", 294f, 102f, textPaint)
+            val bZoneCol = battZoneColor(battPct)
+            val bLightCol = when {
+                battPct <= 33 -> Color.parseColor("#FCA5A5")
+                battPct <= 66 -> Color.parseColor("#FEF08A")
+                else -> Color.parseColor("#86EFAC")
+            }
+            textPaint.textSize = 13f; textPaint.color = bZoneCol; canvas.drawText("$battPct%${if (isCharging) "⚡" else ""}", 294f, 102f, textPaint)
             canvas.drawRoundRect(RectF(318f, 66f, 350f, 126f), 8f, 8f, Paint(Paint.ANTI_ALIAS_FLAG).apply { color = Color.argb(122, 0, 0, 0) })
             val fillH = (52f * battFrac).coerceAtLeast(8f)
             canvas.drawRoundRect(RectF(322f, 122f - fillH, 346f, 122f), 5f, 5f, Paint(Paint.ANTI_ALIAS_FLAG).apply {
-                shader = LinearGradient(322f, 122f - fillH, 322f, 122f, Color.parseColor("#FEF08A"), battZoneColor(battPct), Shader.TileMode.CLAMP)
+                shader = LinearGradient(322f, 122f - fillH, 322f, 122f, bLightCol, bZoneCol, Shader.TileMode.CLAMP)
             })
             // Liquid meniscus line + vertical specular glass highlight
             canvas.drawRoundRect(RectF(323f, 122f - fillH, 345f, 124.5f - fillH), 1.5f, 1.5f, Paint(Paint.ANTI_ALIAS_FLAG).apply { color = Color.argb(215, 255, 255, 255) })
             canvas.drawLine(325f, 72f, 325f, 118f, Paint(Paint.ANTI_ALIAS_FLAG).apply { color = Color.argb(95, 255, 255, 255); strokeWidth = 2.6f; strokeCap = Paint.Cap.ROUND })
-            canvas.drawRoundRect(RectF(318f, 66f, 350f, 126f), 8f, 8f, Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.STROKE; strokeWidth = 1.5f; color = Color.argb(152, 253, 224, 71) })
+            canvas.drawRoundRect(RectF(318f, 66f, 350f, 126f), 8f, 8f, Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.STROKE; strokeWidth = 1.5f; color = tintAlpha(bZoneCol, 175) })
         }
 
         if (s.showWeather) {
@@ -1128,7 +1146,8 @@ object ShowcaseRenderer {
         if (s.showSides) {
             canvas.save()
             canvas.translate(sideSpreadShift(s) * 0.25f, 0f)
-            textPaint.textSize = 11f; textPaint.color = s.resolvedAccentColor()
+            val bZoneCol = battZoneColor(battPct)
+            textPaint.textSize = 11f; textPaint.color = bZoneCol
             canvas.drawText("$battPct%", 332f, 30f, textPaint)
             val segs = 13
             val filled = (battFrac * segs).roundToInt()
@@ -1137,17 +1156,17 @@ object ShowcaseRenderer {
                 for (i in 0 until segs) {
                     val on = i < filled
                     val y = 158f - i * 8.8f
-                    val col = when { i < 4 -> Color.parseColor("#EF4444"); i < 9 -> Color.parseColor("#F59E0B"); else -> Color.parseColor("#FDE047") }
+                    val col = when { i < 4 -> Color.parseColor("#EF4444"); i < 9 -> Color.parseColor("#FACC15"); else -> Color.parseColor("#22C55E") }
                     if (on && i == filled - 1) {
-                        canvas.drawRoundRect(RectF(bx - 1.5f, y - 1f, bx + 16.5f, y + 6.6f), 2f, 2f, Paint(Paint.ANTI_ALIAS_FLAG).apply { color = col; alpha = 85 })
+                        canvas.drawRoundRect(RectF(bx - 1.5f, y - 1f, bx + 16.5f, y + 6.6f), 2f, 2f, Paint(Paint.ANTI_ALIAS_FLAG).apply { color = col; alpha = 95 })
                     }
                     canvas.drawRoundRect(RectF(bx, y, bx + 15f, y + 5.6f), 1.5f, 1.5f, Paint(Paint.ANTI_ALIAS_FLAG).apply { color = if (on) col else Color.argb(30, 255, 255, 255) })
                 }
             }
             if (s.showIcons3d) {
-                WidgetArtworkRenderer.drawDynamicBatteryIcon(canvas, 332f, 186f, (22f * iconScale).coerceIn(16f, 38f), 1f, battPct, isCharging, animT, s.animIcons3d)
+                WidgetArtworkRenderer.drawDynamicBatteryIcon(canvas, 332f, 186f, (22f * iconScale).coerceIn(16f, 38f), 1f, battPct, isCharging, animT, s.animIcons3d || s.animCharging3d)
             } else if (isCharging) {
-                textPaint.textSize = 10f; textPaint.color = Color.parseColor("#FDE047"); canvas.drawText("⚡", 332f, 198f, textPaint)
+                textPaint.textSize = 10f; textPaint.color = bZoneCol; canvas.drawText("⚡", 332f, 198f, textPaint)
             }
             canvas.restore()
         }
@@ -1342,7 +1361,8 @@ object ShowcaseRenderer {
         rainProbPct: Int,
         textPaint: Paint,
         animT: Double = 0.0,
-        animate: Boolean = false
+        animate: Boolean = false,
+        iconScale: Float = 1.0f
     ) {
         val windLabel = if (windSpeedKmh >= 0f) "${windSpeedKmh.roundToInt()} km/h" else "-- km/h"
         val rainLabel = if (rainProbPct in 0..100) "$rainProbPct%" else "--%"
@@ -1353,25 +1373,46 @@ object ShowcaseRenderer {
         val savedColor = textPaint.color
         val savedTypeface = textPaint.typeface
 
-        val iconR = 6.2f * scale
-        val gapIcon = 3.5f * scale
-        val gapSep = 9f * scale
-        val sepH = 9f * scale
-        val fontSize = 9.8f * scale
+        val teleMult = iconScale.coerceIn(0.65f, 1.95f)
+        val iconR = (6.2f * scale * teleMult).coerceIn(4.2f * scale, 12.2f * scale)
+        var gapIcon = (3.5f + (teleMult - 1f).coerceAtLeast(0f) * 1.4f) * scale
+        var gapSep = (9f - (teleMult - 1.2f).coerceAtLeast(0f) * 3.5f).coerceAtLeast(4.5f) * scale
+        val sepH = (9f + (teleMult - 1f).coerceAtLeast(0f) * 4f) * scale
+        var fontSize = 9.8f * scale
 
         textPaint.typeface = Typeface.create("sans-serif-medium", Typeface.NORMAL)
         textPaint.textSize = fontSize
         textPaint.textAlign = Paint.Align.LEFT
         textPaint.color = textColor
 
-        val wWind = textPaint.measureText(windLabel)
-        val wRain = textPaint.measureText(rainLabel)
-        val wMoon = textPaint.measureText(moon.label)
+        var wWind = textPaint.measureText(windLabel)
+        var wRain = textPaint.measureText(rainLabel)
+        var wMoon = textPaint.measureText(moon.label)
+        var totalW = (iconR * 2f + gapIcon) * 3f + wWind + wRain + wMoon + gapSep * 4f
+
+        val maxW = 354f * scale
+        if (totalW > maxW && maxW > 1f) {
+            gapSep = max(3.5f * scale, gapSep * 0.68f)
+            gapIcon = max(2.4f * scale, gapIcon * 0.78f)
+            fontSize = max(7.4f * scale, fontSize * 0.88f)
+            textPaint.textSize = fontSize
+            wWind = textPaint.measureText(windLabel)
+            wRain = textPaint.measureText(rainLabel)
+            wMoon = textPaint.measureText(moon.label)
+            totalW = (iconR * 2f + gapIcon) * 3f + wWind + wRain + wMoon + gapSep * 4f
+            if (totalW > maxW) {
+                val squeeze = (maxW / totalW).coerceAtLeast(0.75f)
+                fontSize *= squeeze
+                textPaint.textSize = fontSize
+                wWind = textPaint.measureText(windLabel)
+                wRain = textPaint.measureText(rainLabel)
+                wMoon = textPaint.measureText(moon.label)
+                totalW = (iconR * 2f + gapIcon) * 3f + wWind + wRain + wMoon + gapSep * 4f
+            }
+        }
 
         val item1W = iconR * 2f + gapIcon + wWind
         val item2W = iconR * 2f + gapIcon + wRain
-        val item3W = iconR * 2f + gapIcon + wMoon
-        val totalW = item1W + gapSep * 2f + item2W + gapSep * 2f + item3W
 
         var x = cx - totalW * 0.5f
         val baseTextY = cy + fontSize * 0.34f
@@ -1757,74 +1798,92 @@ object ShowcaseRenderer {
         }
         textPaint.textAlign = savedAlign
 
-        // Right Dashboard Column: Battery, Temp agora, Wind km/h, Rain %, Real Moon Phase
+        // Right Dashboard Column: Battery (always Red/Yellow/Green animated), Temp agora, scaled Wind km/h, Rain %, Real Moon Phase
         if (s.showSides) {
             canvas.save()
             canvas.translate(radarSpread, 0f)
-            val colX = 274f
+            val teleMult = iconScale.coerceIn(0.65f, 1.85f)
+            val colX = (274f - (teleMult - 1f).coerceAtLeast(0f) * 18f).coerceAtLeast(254f)
+            val battScale = iconScale.coerceIn(0.85f, 1.28f)
             val segCount = 5
             val filledSegs = max(if (isCharging) 1 else 0, (battFrac * segCount).roundToInt())
-            val segCol = when {
-                battPct <= 25 -> Color.parseColor("#EF4444")
-                battPct <= 55 -> Color.parseColor("#F59E0B")
-                else -> Color.parseColor("#FACC15")
-            }
+            val segCol = battZoneColor(battPct)
+            val animBatt = (s.animIcons3d || s.animCharging3d) && !useNativeLauncherAnims
 
-            // Horizontal 3D segmented battery housing
-            val batRect = RectF(colX, 34f, colX + 28f, 49f)
+            // Horizontal 3D segmented battery housing (Red <=33%, Yellow 34..66%, Green >=67%)
+            val batW = 28f * battScale
+            val batH = 15f * battScale
+            val batTop = 41.5f - batH * 0.5f
+            val batBot = 41.5f + batH * 0.5f
+            val batRect = RectF(colX, batTop, colX + batW, batBot)
+            canvas.drawRoundRect(RectF(colX - 2f, batTop - 2f, colX + batW + 2f, batBot + 2f), 4.5f, 4.5f, Paint(Paint.ANTI_ALIAS_FLAG).apply {
+                color = tintAlpha(segCol, if (animBatt) (58 + (sin(animT * 3.2) * 32).roundToInt()).coerceIn(28, 96) else 44)
+            })
             canvas.drawRoundRect(batRect, 3.2f, 3.2f, Paint(Paint.ANTI_ALIAS_FLAG).apply {
                 color = Color.argb(168, 8, 13, 20)
             })
             canvas.drawRoundRect(batRect, 3.2f, 3.2f, Paint(Paint.ANTI_ALIAS_FLAG).apply {
                 style = Paint.Style.STROKE
                 strokeWidth = 1.1f
-                color = Color.argb(168, 203, 213, 225)
+                color = tintAlpha(segCol, 178)
             })
-            canvas.drawRoundRect(RectF(colX + 28.5f, 38f, colX + 31.2f, 45f), 1f, 1f, Paint(Paint.ANTI_ALIAS_FLAG).apply {
-                color = Color.argb(165, 203, 213, 225)
+            canvas.drawRoundRect(RectF(colX + batW + 0.5f, 41.5f - 3.5f * battScale, colX + batW + 3.2f * battScale, 41.5f + 3.5f * battScale), 1f, 1f, Paint(Paint.ANTI_ALIAS_FLAG).apply {
+                color = Color.argb(175, 203, 213, 225)
             })
-            val innerW = (24f - (segCount - 1) * 1.6f) / segCount
+            val innerW = (batW - 4f - (segCount - 1) * 1.6f) / segCount
             for (i in 0 until segCount) {
                 val sx = colX + 2f + i * (innerW + 1.6f)
+                val active = i < filledSegs
+                val pulseA = if (active && animBatt) (185 + (sin(animT * 3.8 - i * 0.7) * 70.0).roundToInt()).coerceIn(135, 255) else 255
+                if (active) {
+                    canvas.drawRoundRect(
+                        RectF(sx - 0.8f, batTop + 1.4f, sx + innerW + 0.8f, batBot - 1.4f), 1.4f, 1.4f,
+                        Paint(Paint.ANTI_ALIAS_FLAG).apply { color = tintAlpha(segCol, (pulseA * 0.34f).roundToInt()) }
+                    )
+                }
                 canvas.drawRoundRect(
-                    RectF(sx, 36.2f, sx + innerW, 46.8f), 1f, 1f,
+                    RectF(sx, batTop + 2.2f, sx + innerW, batBot - 2.2f), 1f, 1f,
                     Paint(Paint.ANTI_ALIAS_FLAG).apply {
-                        color = if (i < filledSegs) segCol else Color.argb(32, 255, 255, 255)
+                        color = if (active) tintAlpha(segCol, pulseA) else Color.argb(32, 255, 255, 255)
                     }
                 )
             }
             textPaint.textAlign = Paint.Align.LEFT
             textPaint.textSize = 12f
             textPaint.color = segCol
-            canvas.drawText(if (isCharging) "$battPct% ⚡" else "$battPct%", colX + 36f, 46f, textPaint)
+            val battLabelX = colX + batW + 6.5f
+            drawFittedText(canvas, if (isCharging) "$battPct% ⚡" else "$battPct%", battLabelX, 46f, (360f - battLabelX).coerceAtLeast(26f), 12f, 9f, textPaint)
 
             // Current temperature readout (city name shines exclusively inside the radar circle)
             if (s.showWeather) {
                 textPaint.color = s.resolvedTextColor()
-                drawFittedText(canvas, "$tempText agora", colX, 78f, 80f, (11.8f * cityScale.coerceAtMost(1.38f)).coerceIn(9.5f, 16f), 8f, textPaint)
+                drawFittedText(canvas, "$tempText agora", colX, 78f, (358f - colX).coerceAtLeast(60f), (11.8f * cityScale.coerceAtMost(1.38f)).coerceIn(9.5f, 16f), 8f, textPaint)
             }
 
-            // Wind speed (real km/h) with animated 3D swirling glass wind icon
+            // Scaled Wind, Rain Probability & Real Moon Phase icons without label overlap
+            val windR = (10.6f * teleMult).coerceIn(7f, 15.8f)
+            val rainR = (10.6f * teleMult).coerceIn(7f, 15.8f)
+            val moonR = (10.0f * teleMult).coerceIn(6.6f, 15.0f)
+            val maxIconR = max(windR, max(rainR, moonR))
+            val iconCx = colX + maxIconR
+            val labelX = colX + maxIconR * 2f + 4.5f
+            val labelMaxW = (358f - labelX).coerceAtLeast(32f)
+
             val animTeleIcons = s.animIcons3d && !useNativeLauncherAnims
-            drawWindGlyph(context, canvas, colX + 11f, 108f, 10.8f, animT, animTeleIcons)
+            drawWindGlyph(context, canvas, iconCx, 108f, windR, animT, animTeleIcons)
             textPaint.color = s.resolvedTextColor()
-            textPaint.textSize = 11.2f
             val windLabel = if (windSpeedKmh >= 0f) "${windSpeedKmh.roundToInt()} km/h" else "-- km/h"
-            canvas.drawText(windLabel, colX + 26f, 112f, textPaint)
+            drawFittedText(canvas, windLabel, labelX, 112f, labelMaxW, 11.2f, 7.6f, textPaint)
 
-            // Rain probability (real %) with animated 3D storm cloud & falling glass droplets
-            drawRainProbGlyph(context, canvas, colX + 11f, 141f, 10.8f, animT, animTeleIcons)
+            drawRainProbGlyph(context, canvas, iconCx, 141f, rainR, animT, animTeleIcons)
             textPaint.color = s.resolvedTextColor()
-            textPaint.textSize = 11.2f
             val rainLabel = if (rainProbPct in 0..100) "$rainProbPct%" else "--%"
-            canvas.drawText(rainLabel, colX + 26f, 145f, textPaint)
+            drawFittedText(canvas, rainLabel, labelX, 145f, labelMaxW, 11.2f, 7.6f, textPaint)
 
-            // Realistic 3D cratered Moon phase disc with pulsing halo
             val moon = WidgetPrefs.computeMoonPhase()
-            drawMoonPhaseDisc(context, canvas, colX + 11f, 174f, 10.2f, moon.phase, animT, animTeleIcons)
+            drawMoonPhaseDisc(context, canvas, iconCx, 174f, moonR, moon.phase, animT, animTeleIcons)
             textPaint.color = s.resolvedTextColor()
-            textPaint.textSize = 9.8f
-            canvas.drawText(moon.label, colX + 26f, 177.5f, textPaint)
+            drawFittedText(canvas, moon.label, labelX, 177.5f, labelMaxW, 9.8f, 7.2f, textPaint)
             canvas.restore()
         }
     }
