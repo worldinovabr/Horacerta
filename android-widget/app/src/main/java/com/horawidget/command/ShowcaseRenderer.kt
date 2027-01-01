@@ -149,6 +149,35 @@ object ShowcaseRenderer {
                     }
                 }
             }
+            "storm" -> {
+                if (showRectBackdrop) {
+                    val mist = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+                        shader = LinearGradient(
+                            0f, 0f, 0f, 190f,
+                            intArrayOf(Color.argb(82, 51, 65, 85), Color.argb(30, 30, 41, 59), Color.argb(0, 15, 23, 42)),
+                            floatArrayOf(0f, 0.52f, 1f), Shader.TileMode.CLAMP
+                        )
+                    }
+                    canvas.drawRect(rect, mist)
+                }
+                if (s.animWeatherFx && !useNativeLauncherAnims) {
+                    WidgetArtworkRenderer.drawDriftingCloud(canvas, 184f, 6f, 80f, animT, 0.06, 0.1, Color.argb(92, 148, 163, 184), Color.argb(78, 30, 41, 59))
+                    WidgetArtworkRenderer.drawDriftingCloud(canvas, 184f, 28f, 58f, animT, 0.044, 0.6, Color.argb(76, 100, 116, 139), Color.argb(58, 15, 23, 42))
+                    val dp = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+                        style = Paint.Style.STROKE
+                        strokeCap = Paint.Cap.ROUND
+                        strokeWidth = 1.5f
+                    }
+                    for (i in 0 until 22) {
+                        val sx = 14f + ((i * 47) % 340)
+                        val p = ((animT * (0.76 + (i % 3) * 0.14) + i * 0.21) % 1.0).toFloat()
+                        val sy = p * 212f
+                        dp.color = Color.argb((sin(p * Math.PI).toFloat() * 165f).toInt().coerceIn(28, 175), 196, 226, 255)
+                        canvas.drawLine(sx, sy, sx - 4f, sy + 15f, dp)
+                    }
+                    WidgetArtworkRenderer.drawThunderstormBolts(canvas, 20f, 12f, 328f, 192f, animT)
+                }
+            }
         }
     }
 

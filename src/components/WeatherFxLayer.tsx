@@ -1,18 +1,18 @@
 import React from 'react';
 import { WidgetConfig } from '../types/widget';
 
-export type WeatherCondition = 'sun' | 'cloud' | 'rain';
+export type WeatherCondition = 'sun' | 'cloud' | 'rain' | 'storm';
 
 export function resolveWeatherCondition(
   mode: WidgetConfig['weatherEffectMode'],
   weatherCode: number
 ): WeatherCondition {
-  if (mode === 'sun' || mode === 'rain') return mode;
+  if (mode === 'sun' || mode === 'rain' || mode === 'storm') return mode;
   if (weatherCode === 0 || weatherCode === 1) return 'sun';
+  if (weatherCode >= 95) return 'storm';
   if (
     (weatherCode >= 51 && weatherCode <= 67) ||
-    (weatherCode >= 80 && weatherCode <= 82) ||
-    weatherCode >= 95
+    (weatherCode >= 80 && weatherCode <= 82)
   ) {
     return 'rain';
   }
@@ -24,6 +24,13 @@ const RAIN_DROPS = Array.from({ length: 14 }, (_, i) => ({
   delay: (i * 0.23) % 1.4,
   dur: 0.95 + (i % 3) * 0.22,
   h: 13 + (i % 3) * 5,
+}));
+
+const STORM_DROPS = Array.from({ length: 20 }, (_, i) => ({
+  left: 5 + ((i * 19) % 90),
+  delay: (i * 0.17) % 1.15,
+  dur: 0.68 + (i % 3) * 0.16,
+  h: 15 + (i % 3) * 6,
 }));
 
 const CloudShape: React.FC<{
@@ -261,6 +268,231 @@ export const WeatherFxLayer: React.FC<WeatherFxLayerProps> = React.memo(({
             />
           </>
         )}
+      </div>
+    );
+  }
+
+  if (condition === 'storm') {
+    return (
+      <div
+        className={`pointer-events-none absolute inset-0 overflow-hidden ${isCircle ? 'rounded-full' : ''}`}
+        style={
+          showBackdrop
+            ? {
+                background:
+                  'linear-gradient(180deg, rgba(30,41,59,0.34) 0%, rgba(15,23,42,0.18) 52%, rgba(15,23,42,0) 86%)',
+              }
+            : undefined
+        }
+      >
+        {showBackdrop && (
+          <div
+            className={`absolute inset-x-0 top-0 ${animate ? 'anim-storm-mist' : ''}`}
+            style={{
+              height: '46%',
+              background:
+                'radial-gradient(ellipse at 50% 0%, rgba(71,85,105,0.42) 0%, rgba(15,23,42,0) 78%)',
+            }}
+          />
+        )}
+
+        {/* Distant cloud sheet-lightning subtle illumination (soft radial, never a sharp box) */}
+        {animate && (
+          <>
+            <div
+              className="anim-sheet-flash absolute inset-0"
+              style={{
+                background:
+                  'radial-gradient(ellipse at 50% 16%, rgba(165,180,252,0.32) 0%, rgba(56,189,248,0.08) 42%, rgba(15,23,42,0) 74%)',
+              }}
+            />
+            <div
+              className="anim-cloud-flash-left absolute rounded-full"
+              style={{
+                left: isCircle ? '8%' : '12%',
+                top: isCircle ? '-4%' : '-8%',
+                width: isCircle ? '96px' : '148px',
+                height: isCircle ? '84px' : '122px',
+                background:
+                  'radial-gradient(circle, rgba(224,242,254,0.62) 0%, rgba(129,140,248,0.28) 42%, rgba(56,189,248,0) 76%)',
+              }}
+            />
+            <div
+              className="anim-cloud-flash-right absolute rounded-full"
+              style={{
+                right: isCircle ? '8%' : '12%',
+                top: isCircle ? '-4%' : '-8%',
+                width: isCircle ? '92px' : '142px',
+                height: isCircle ? '80px' : '116px',
+                background:
+                  'radial-gradient(circle, rgba(224,242,254,0.58) 0%, rgba(96,165,250,0.24) 44%, rgba(56,189,248,0) 76%)',
+              }}
+            />
+          </>
+        )}
+
+        {/* Brooding storm clouds */}
+        {animate ? (
+          <>
+            <CloudShape
+              tint="storm"
+              className="anim-cloud-drift-1 absolute left-0"
+              style={{
+                top: isCircle ? '2%' : '0%',
+                width: isCircle ? '74px' : '86px',
+                animationDuration: '14s',
+                animationDelay: '-2s',
+              }}
+            />
+            <CloudShape
+              tint="storm"
+              className="anim-cloud-drift-2 absolute left-0"
+              style={{
+                top: isCircle ? '14%' : '10%',
+                width: isCircle ? '60px' : '70px',
+                animationDuration: '19s',
+                animationDelay: '-8s',
+                opacity: 0.88,
+              }}
+            />
+          </>
+        ) : (
+          <CloudShape
+            tint="storm"
+            className="absolute opacity-75"
+            style={{ top: '2%', left: '14%', width: isCircle ? '64px' : '74px' }}
+          />
+        )}
+
+        {/* Realistic forked lightning bolts positioned on the flanks so digits stay readable */}
+        <svg
+          viewBox="0 0 240 160"
+          preserveAspectRatio="xMidYMid meet"
+          className="pointer-events-none absolute inset-0 h-full w-full overflow-visible"
+          aria-hidden="true"
+        >
+          <defs>
+            <filter id="bolt-glow-sm" x="-40%" y="-20%" width="180%" height="140%">
+              <feGaussianBlur stdDeviation="2.6" />
+            </filter>
+          </defs>
+
+          {/* Left forked lightning bolt */}
+          <g className={animate ? 'anim-bolt-left' : 'opacity-35'}>
+            <g filter="url(#bolt-glow-sm)" fill="none" strokeLinecap="round" strokeLinejoin="round">
+              <path
+                d="M58 10 L47 44 L59 48 L43 86 L54 90 L38 134"
+                stroke="#818CF8"
+                strokeWidth="7.5"
+                strokeOpacity="0.65"
+              />
+              <path
+                d="M47 44 L34 64 L38 76"
+                stroke="#60A5FA"
+                strokeWidth="3.6"
+                strokeOpacity="0.55"
+              />
+              <path
+                d="M43 86 L62 108"
+                stroke="#60A5FA"
+                strokeWidth="3.2"
+                strokeOpacity="0.48"
+              />
+            </g>
+            <g fill="none" strokeLinecap="round" strokeLinejoin="round">
+              <path
+                d="M58 10 L47 44 L59 48 L43 86 L54 90 L38 134"
+                stroke="#BAE6FD"
+                strokeWidth="3.1"
+                strokeOpacity="0.92"
+              />
+              <path
+                d="M58 10 L47 44 L59 48 L43 86 L54 90 L38 134"
+                stroke="#FFFFFF"
+                strokeWidth="1.45"
+              />
+              <path
+                d="M47 44 L34 64 L38 76"
+                stroke="#E0F2FE"
+                strokeWidth="1.2"
+                strokeOpacity="0.9"
+              />
+              <path
+                d="M43 86 L62 108"
+                stroke="#E0F2FE"
+                strokeWidth="0.95"
+                strokeOpacity="0.78"
+              />
+            </g>
+          </g>
+
+          {/* Right forked lightning bolt */}
+          {animate && (
+            <g className="anim-bolt-right">
+              <g filter="url(#bolt-glow-sm)" fill="none" strokeLinecap="round" strokeLinejoin="round">
+                <path
+                  d="M184 8 L195 39 L183 45 L199 80 L187 86 L202 128"
+                  stroke="#60A5FA"
+                  strokeWidth="7.2"
+                  strokeOpacity="0.62"
+                />
+                <path
+                  d="M195 39 L209 58 L205 70"
+                  stroke="#818CF8"
+                  strokeWidth="3.4"
+                  strokeOpacity="0.52"
+                />
+                <path
+                  d="M199 80 L178 102"
+                  stroke="#60A5FA"
+                  strokeWidth="3"
+                  strokeOpacity="0.45"
+                />
+              </g>
+              <g fill="none" strokeLinecap="round" strokeLinejoin="round">
+                <path
+                  d="M184 8 L195 39 L183 45 L199 80 L187 86 L202 128"
+                  stroke="#BAE6FD"
+                  strokeWidth="2.9"
+                  strokeOpacity="0.9"
+                />
+                <path
+                  d="M184 8 L195 39 L183 45 L199 80 L187 86 L202 128"
+                  stroke="#FFFFFF"
+                  strokeWidth="1.35"
+                />
+                <path
+                  d="M195 39 L209 58 L205 70"
+                  stroke="#E0F2FE"
+                  strokeWidth="1.1"
+                  strokeOpacity="0.88"
+                />
+                <path
+                  d="M199 80 L178 102"
+                  stroke="#E0F2FE"
+                  strokeWidth="0.9"
+                  strokeOpacity="0.74"
+                />
+              </g>
+            </g>
+          )}
+        </svg>
+
+        {/* Denser heavy diagonal thunderstorm rain */}
+        {animate &&
+          STORM_DROPS.map((drop, idx) => (
+            <span
+              key={idx}
+              className="anim-rain-drop absolute top-0 rounded-full bg-gradient-to-b from-transparent via-indigo-100/80 to-sky-200/95"
+              style={{
+                left: `${drop.left}%`,
+                width: `${(1.65 * rainScale).toFixed(2)}px`,
+                height: `${Math.round(drop.h * rainScale)}px`,
+                animationDuration: `${drop.dur}s`,
+                animationDelay: `${drop.delay}s`,
+              }}
+            />
+          ))}
       </div>
     );
   }

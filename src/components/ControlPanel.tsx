@@ -77,6 +77,7 @@ export const ControlPanel: React.FC<ControlPanelProps> = React.memo(({
     { id: 'auto', label: 'Auto (Real)' },
     { id: 'sun', label: 'Sol' },
     { id: 'rain', label: 'Chuva' },
+    { id: 'storm', label: 'Trovoada' },
   ];
 
   return (
@@ -146,9 +147,9 @@ export const ControlPanel: React.FC<ControlPanelProps> = React.memo(({
           </button>
         </div>
 
-        <div className="flex items-center justify-between gap-2 pt-1">
+        <div className="flex flex-wrap items-center justify-between gap-2 pt-1">
           <span className="text-xs font-medium text-slate-300">Efeito visual do clima</span>
-          <div className="flex items-center gap-1 rounded-lg bg-[#161B24] p-1">
+          <div className="flex flex-wrap items-center gap-1 rounded-lg bg-[#161B24] p-1">
             {fxOptions.map((opt) => (
               <button
                 key={opt.id}
@@ -158,7 +159,9 @@ export const ControlPanel: React.FC<ControlPanelProps> = React.memo(({
                   config.weatherEffectMode === opt.id
                     ? opt.id === 'sun'
                       ? 'bg-amber-400 text-[#0D1015]'
-                      : 'bg-sky-400 text-[#0D1015]'
+                      : opt.id === 'storm'
+                        ? 'bg-indigo-300 text-[#0D1015]'
+                        : 'bg-sky-400 text-[#0D1015]'
                     : 'text-slate-300 hover:text-white'
                 }`}
               >
@@ -393,8 +396,8 @@ export const ControlPanel: React.FC<ControlPanelProps> = React.memo(({
             onToggle={() => onChange({ animIcons3d: !config.animIcons3d })}
           />
           <ToggleRow
-            label="Efeitos de clima (sol e chuva)"
-            description="Raios solares giratórios ou gotas de chuva caindo."
+            label="Efeitos de clima (sol, chuva e trovoada)"
+            description="Raios solares, nuvens, chuva caindo ou relâmpagos."
             checked={config.animWeatherFx}
             onToggle={() => onChange({ animWeatherFx: !config.animWeatherFx })}
           />

@@ -932,9 +932,144 @@ object WidgetArtworkRenderer {
                     canvas.drawLine(startX, startY, startX - slant, startY + len, dropPaint)
                 }
             }
+        } else if (condition == "storm") {
+            // Moody brooding slate mist at top
+            val mistPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+                shader = LinearGradient(
+                    cx, cy - clipR, cx, cy + clipR * 0.48f,
+                    intArrayOf(Color.argb(92, 51, 65, 85), Color.argb(28, 30, 41, 59), Color.argb(0, 15, 23, 42)),
+                    floatArrayOf(0f, 0.55f, 1f),
+                    Shader.TileMode.CLAMP
+                )
+            }
+            canvas.drawCircle(cx, cy, clipR, mistPaint)
+
+            if (!drawStaticBackdropOnly) {
+                drawDriftingCloud(canvas, cx, cy - clipR * 0.62f, clipR * 0.88f, animT, 0.085, 0.12, Color.argb(104, 148, 163, 184), Color.argb(96, 30, 41, 59))
+                val rainMult = 1f + (iconScale - 1f) * 0.25f
+                val dropPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+                    style = Paint.Style.STROKE
+                    strokeCap = Paint.Cap.ROUND
+                }
+                val drops = 22
+                for (i in 0 until drops) {
+                    val seedX = ((i * 47) % 100) / 100f
+                    val speed = 0.72 + ((i * 17) % 7) * 0.09
+                    val phase = ((animT * speed + i * 0.23) % 1.0).toFloat()
+                    val startX = cx - clipR * 0.92f + seedX * clipR * 1.9f
+                    val startY = cy - clipR * 1.05f + phase * clipR * 2.15f
+                    val len = (11f + (i % 3) * 5.5f) * rainMult * scale
+                    val slant = len * 0.24f
+                    val alpha = (sin(phase * Math.PI).toFloat() * 160f).toInt().coerceIn(30, 175)
+                    dropPaint.strokeWidth = (1.25f + (i % 2) * 0.55f) * rainMult * scale
+                    dropPaint.color = Color.argb(alpha, 196, 226, 255)
+                    canvas.drawLine(startX, startY, startX - slant, startY + len, dropPaint)
+                }
+                drawThunderstormBolts(canvas, cx - clipR * 0.95f, cy - clipR * 0.66f, clipR * 1.9f, clipR * 1.32f, animT)
+            }
         }
 
         canvas.restore()
+    }
+
+    internal fun drawThunderstormBolts(
+        canvas: Canvas,
+        left: Float,
+        top: Float,
+        width: Float,
+        height: Float,
+        animT: Double
+    ) {
+        fun flashStrength(period: Double, offset: Double): Float {
+            val p = ((animT + offset) % period) / period
+            return when {
+                p in 0.14..0.165 -> 1.0f
+                p in 0.165..0.18 -> 0.18f
+                p in 0.18..0.205 -> 0.86f
+                p in 0.205..0.25 -> ((0.25 - p) / 0.045 * 0.22).toFloat()
+                else -> 0f
+            }
+        }
+
+        fun drawBolt(points: List<Pair<Float, Float>>, forks: List<List<Pair<Float, Float>>>, strength: Float) {
+            if (strength <= 0.02f) return
+            val sx = width / 240f
+            val sy = height / 160f
+            val sw = min(sx, sy).coerceAtLeast(0.45f)
+
+            val glowPt = points.first()
+            val gx = left + glowPt.first * sx
+            val gy = top + (glowPt.second + 8f) * sy
+            val glowP = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+                shader = RadialGradient(
+                    gx, gy, 54f * sw,
+                    intArrayOf(
+                        Color.argb((strength * 155).toInt(), 224, 242, 254),
+                        Color.argb((strength * 75).toInt(), 129, 140, 248),
+                        Color.argb(0, 56, 189, 248)
+                    ),
+                    floatArrayOf(0f, 0.45f, 1f),
+                    Shader.TileMode.CLAMP
+                )
+            }
+            canvas.drawCircle(gx, gy, 54f * sw, glowP)
+
+            fun pathOf(pts: List<Pair<Float, Float>>): android.graphics.Path {
+                val p = android.graphics.Path()
+                pts.forEachIndexed { idx, (px, py) ->
+                    val ax = left + px * sx
+                    val ay = top + py * sy
+                    if (idx == 0) p.moveTo(ax, ay) else p.lineTo(ax, ay)
+                }
+                return p
+            }
+
+            val mainPath = pathOf(points)
+            val paint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+                style = Paint.Style.STROKE
+                strokeCap = Paint.Cap.ROUND
+                strokeJoin = Paint.Join.ROUND
+            }
+            // Soft outer indigo bloom
+            paint.color = Color.argb((strength * 105).toInt(), 129, 140, 248)
+            paint.strokeWidth = 9.0f * sw
+            canvas.drawPath(mainPath, paint)
+            // Mid cyan corona
+            paint.color = Color.argb((strength * 190).toInt(), 186, 230, 253)
+            paint.strokeWidth = 3.8f * sw
+            canvas.drawPath(mainPath, paint)
+            // Crisp white filament
+            paint.color = Color.argb((strength * 252).toInt(), 255, 255, 255)
+            paint.strokeWidth = 1.6f * sw
+            canvas.drawPath(mainPath, paint)
+
+            forks.forEach { fk ->
+                val fp = pathOf(fk)
+                paint.color = Color.argb((strength * 78).toInt(), 96, 165, 250)
+                paint.strokeWidth = 4.2f * sw
+                canvas.drawPath(fp, paint)
+                paint.color = Color.argb((strength * 215).toInt(), 224, 242, 254)
+                paint.strokeWidth = 1.0f * sw
+                canvas.drawPath(fp, paint)
+            }
+        }
+
+        drawBolt(
+            points = listOf(62f to 18f, 52f to 48f, 63f to 52f, 48f to 86f, 58f to 90f, 44f to 126f),
+            forks = listOf(
+                listOf(52f to 48f, 41f to 65f, 44f to 76f),
+                listOf(48f to 86f, 63f to 104f)
+            ),
+            strength = flashStrength(5.4, 0.0)
+        )
+        drawBolt(
+            points = listOf(178f to 16f, 189f to 45f, 178f to 51f, 192f to 83f, 182f to 88f, 195f to 124f),
+            forks = listOf(
+                listOf(189f to 45f, 201f to 62f, 197f to 73f),
+                listOf(192f to 83f, 175f to 101f)
+            ),
+            strength = flashStrength(7.2, 1.9)
+        )
     }
 
     internal fun drawDriftingCloud(

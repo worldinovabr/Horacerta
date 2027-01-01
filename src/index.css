@@ -385,6 +385,74 @@ input[type='range'].studio-range:focus-visible::-webkit-slider-thumb {
   will-change: transform, opacity;
 }
 
+@keyframes lightningStrikeLeft {
+  0%, 13%, 100% { opacity: 0; }
+  14.2% { opacity: 0.98; }
+  15.8% { opacity: 0.14; }
+  17.1% { opacity: 0.88; }
+  19.4% { opacity: 0.18; }
+  23% { opacity: 0; }
+}
+
+@keyframes lightningStrikeRight {
+  0%, 42%, 100% { opacity: 0; }
+  43.1% { opacity: 0.95; }
+  44.5% { opacity: 0.12; }
+  45.7% { opacity: 0.82; }
+  48.2% { opacity: 0.14; }
+  51.5% { opacity: 0; }
+}
+
+@keyframes lightningCloudGlowLeft {
+  0%, 12%, 100% { opacity: 0; transform: scale3d(0.92, 0.92, 1); }
+  14.2% { opacity: 0.72; transform: scale3d(1.06, 1.06, 1); }
+  15.8% { opacity: 0.2; transform: scale3d(1, 1, 1); }
+  17.1% { opacity: 0.56; transform: scale3d(1.04, 1.04, 1); }
+  24% { opacity: 0; transform: scale3d(0.95, 0.95, 1); }
+}
+
+@keyframes lightningCloudGlowRight {
+  0%, 41%, 100% { opacity: 0; transform: scale3d(0.92, 0.92, 1); }
+  43.1% { opacity: 0.68; transform: scale3d(1.06, 1.06, 1); }
+  44.5% { opacity: 0.18; transform: scale3d(1, 1, 1); }
+  45.7% { opacity: 0.5; transform: scale3d(1.03, 1.03, 1); }
+  53% { opacity: 0; transform: scale3d(0.95, 0.95, 1); }
+}
+
+@keyframes distantSheetFlash {
+  0%, 71%, 79%, 100% { opacity: 0; }
+  73.5% { opacity: 0.28; }
+  75% { opacity: 0.08; }
+  76.2% { opacity: 0.22; }
+}
+
+.anim-bolt-left {
+  animation: lightningStrikeLeft 5.4s linear infinite;
+  will-change: opacity;
+}
+
+.anim-bolt-right {
+  animation: lightningStrikeRight 7.2s linear infinite;
+  animation-delay: -1.1s;
+  will-change: opacity;
+}
+
+.anim-cloud-flash-left {
+  animation: lightningCloudGlowLeft 5.4s ease-out infinite;
+  will-change: transform, opacity;
+}
+
+.anim-cloud-flash-right {
+  animation: lightningCloudGlowRight 7.2s ease-out infinite;
+  animation-delay: -1.1s;
+  will-change: transform, opacity;
+}
+
+.anim-sheet-flash {
+  animation: distantSheetFlash 9.6s ease-out infinite;
+  will-change: opacity;
+}
+
 .anim-icon-gentle {
   animation: iconFloatGentle 3.2s ease-in-out infinite;
   will-change: transform;

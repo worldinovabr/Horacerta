@@ -38,7 +38,7 @@ data class StudioSettings(
     val cityPosition: String, // "inside", "below"
     val clockPosition: String, // "inside", "above"
     val widgetSize: String, // "small", "medium", "large"
-    val weatherEffectMode: String, // "auto", "sun", "rain"
+    val weatherEffectMode: String, // "auto", "sun", "rain", "storm"
     val previewChargingAnim: Boolean, // lets user preview 3D charging animation anytime
     val animRing: Boolean,
     val animIcons3d: Boolean,
@@ -141,10 +141,11 @@ object WidgetPrefs {
     )
 
     fun resolveWeatherCondition(effectMode: String, weatherCode: Int): String {
-        if (effectMode == "sun" || effectMode == "rain") return effectMode
+        if (effectMode == "sun" || effectMode == "rain" || effectMode == "storm") return effectMode
         return when (weatherCode) {
             0, 1 -> "sun"
-            51, 53, 55, 56, 57, 61, 63, 65, 66, 67, 80, 81, 82, 95, 96, 99 -> "rain"
+            95, 96, 99 -> "storm"
+            51, 53, 55, 56, 57, 61, 63, 65, 66, 67, 80, 81, 82 -> "rain"
             else -> "cloud"
         }
     }
