@@ -286,27 +286,30 @@ class ClockWidgetProvider : AppWidgetProvider() {
                     views.setViewVisibility(R.id.widget_seconds, View.GONE)
 
                     if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
-                        val cloudW = (340f * u).coerceAtLeast(160f)
-                        val cloudH = (186f * u).coerceAtLeast(92f)
-                        views.setViewLayoutWidth(R.id.flip_clouds_fx, cloudW, TypedValue.COMPLEX_UNIT_DIP)
-                        views.setViewLayoutHeight(R.id.flip_clouds_fx, cloudH, TypedValue.COMPLEX_UNIT_DIP)
+                        val isFramelessShow = s.styleMode == "gauges" || s.styleMode == "radar" || s.styleMode == "mesh"
+                        val cloudW = (if (isFramelessShow) 260f else 284f) * u
+                        val cloudH = (if (isFramelessShow) 96f else 104f) * u
+                        val cloudBot = (if (isFramelessShow) 48f else 44f) * u
+                        views.setViewLayoutWidth(R.id.flip_clouds_fx, cloudW.coerceAtLeast(120f), TypedValue.COMPLEX_UNIT_DIP)
+                        views.setViewLayoutHeight(R.id.flip_clouds_fx, cloudH.coerceAtLeast(48f), TypedValue.COMPLEX_UNIT_DIP)
                         views.setViewLayoutMargin(R.id.flip_clouds_fx, RemoteViews.MARGIN_TOP, 0f, TypedValue.COMPLEX_UNIT_DIP)
-                        views.setViewLayoutMargin(R.id.flip_clouds_fx, RemoteViews.MARGIN_BOTTOM, 16f * u, TypedValue.COMPLEX_UNIT_DIP)
+                        views.setViewLayoutMargin(R.id.flip_clouds_fx, RemoteViews.MARGIN_BOTTOM, cloudBot, TypedValue.COMPLEX_UNIT_DIP)
 
-                        val rainW = (330f * u).coerceAtLeast(150f)
-                        val rainH = (196f * u).coerceAtLeast(110f)
+                        val rainW = (320f * u).coerceAtLeast(140f)
+                        val rainH = (188f * u).coerceAtLeast(100f)
                         views.setViewLayoutWidth(R.id.flip_rain_fx, rainW, TypedValue.COMPLEX_UNIT_DIP)
                         views.setViewLayoutHeight(R.id.flip_rain_fx, rainH, TypedValue.COMPLEX_UNIT_DIP)
                         views.setViewLayoutMargin(R.id.flip_rain_fx, RemoteViews.MARGIN_TOP, 0f, TypedValue.COMPLEX_UNIT_DIP)
                         views.setViewLayoutMargin(R.id.flip_rain_fx, RemoteViews.MARGIN_BOTTOM, 0f, TypedValue.COMPLEX_UNIT_DIP)
 
-                        val sunSize = (108f * u).coerceAtLeast(64f)
-                        val sunStart = if (s.styleMode == "gauges" || s.styleMode == "radar" || s.styleMode == "mesh") 0f else (180f * u)
+                        val sunSize = (104f * u).coerceAtLeast(60f)
+                        // In FrameLayout Gravity.CENTER, single margin shifts center by 1x (not margin/2)
+                        val sunStart = if (isFramelessShow) 0f else (90f * u)
                         views.setViewLayoutWidth(R.id.prog_sun_rays, sunSize, TypedValue.COMPLEX_UNIT_DIP)
                         views.setViewLayoutHeight(R.id.prog_sun_rays, sunSize, TypedValue.COMPLEX_UNIT_DIP)
                         views.setViewLayoutMargin(R.id.prog_sun_rays, RemoteViews.MARGIN_START, sunStart, TypedValue.COMPLEX_UNIT_DIP)
                         views.setViewLayoutMargin(R.id.prog_sun_rays, RemoteViews.MARGIN_TOP, 0f, TypedValue.COMPLEX_UNIT_DIP)
-                        views.setViewLayoutMargin(R.id.prog_sun_rays, RemoteViews.MARGIN_BOTTOM, 128f * u, TypedValue.COMPLEX_UNIT_DIP)
+                        views.setViewLayoutMargin(R.id.prog_sun_rays, RemoteViews.MARGIN_BOTTOM, 74f * u, TypedValue.COMPLEX_UNIT_DIP)
                     }
 
                     val isCenterGauge = s.styleMode == "gauges" || s.styleMode == "radar"
@@ -337,14 +340,15 @@ class ClockWidgetProvider : AppWidgetProvider() {
                             views.setViewLayoutWidth(R.id.circle_center_hit, 160f * u, TypedValue.COMPLEX_UNIT_DIP)
                             views.setViewLayoutHeight(R.id.circle_center_hit, 128f * u, TypedValue.COMPLEX_UNIT_DIP)
                             views.setViewPadding(R.id.circle_center_hit, 0, 0, 0, 0)
-                            views.setViewLayoutMargin(R.id.circle_center_hit, RemoteViews.MARGIN_TOP, if (cyShiftDp >= 0f) 2f * cyShiftDp else 0f, TypedValue.COMPLEX_UNIT_DIP)
-                            views.setViewLayoutMargin(R.id.circle_center_hit, RemoteViews.MARGIN_BOTTOM, if (cyShiftDp < 0f) -2f * cyShiftDp else 0f, TypedValue.COMPLEX_UNIT_DIP)
+                            views.setViewLayoutMargin(R.id.circle_center_hit, RemoteViews.MARGIN_TOP, if (cyShiftDp >= 0f) cyShiftDp else 0f, TypedValue.COMPLEX_UNIT_DIP)
+                            views.setViewLayoutMargin(R.id.circle_center_hit, RemoteViews.MARGIN_BOTTOM, if (cyShiftDp < 0f) -cyShiftDp else 0f, TypedValue.COMPLEX_UNIT_DIP)
                             if (showGaugeRing) {
-                                val rb = 152f * u
+                                // ShowcaseRenderer gauges arc radius = 67.5u, ring_sec radius ratio = 90/200 = 0.45 => 150u
+                                val rb = 150f * u
                                 views.setViewLayoutWidth(R.id.flip_seconds_ring, rb, TypedValue.COMPLEX_UNIT_DIP)
                                 views.setViewLayoutHeight(R.id.flip_seconds_ring, rb, TypedValue.COMPLEX_UNIT_DIP)
                                 views.setViewLayoutMargin(R.id.flip_seconds_ring, RemoteViews.MARGIN_TOP, 0f, TypedValue.COMPLEX_UNIT_DIP)
-                                views.setViewLayoutMargin(R.id.flip_seconds_ring, RemoteViews.MARGIN_BOTTOM, 24f * u, TypedValue.COMPLEX_UNIT_DIP)
+                                views.setViewLayoutMargin(R.id.flip_seconds_ring, RemoteViews.MARGIN_BOTTOM, 12f * u, TypedValue.COMPLEX_UNIT_DIP)
                             }
                         }
                         views.setInt(R.id.circle_center_hit, "setGravity", Gravity.CENTER)
@@ -355,7 +359,7 @@ class ClockWidgetProvider : AppWidgetProvider() {
                             views.setViewLayoutHeight(R.id.circle_center_hit, 108f * u, TypedValue.COMPLEX_UNIT_DIP)
                             views.setViewPadding(R.id.circle_center_hit, 0, (4f * u * density).roundToInt(), 0, 0)
                             views.setViewLayoutMargin(R.id.circle_center_hit, RemoteViews.MARGIN_TOP, 0f, TypedValue.COMPLEX_UNIT_DIP)
-                            views.setViewLayoutMargin(R.id.circle_center_hit, RemoteViews.MARGIN_BOTTOM, (68f * u).coerceAtLeast(0f), TypedValue.COMPLEX_UNIT_DIP)
+                            views.setViewLayoutMargin(R.id.circle_center_hit, RemoteViews.MARGIN_BOTTOM, (50f * u).coerceAtLeast(0f), TypedValue.COMPLEX_UNIT_DIP)
                         }
                         views.setInt(R.id.circle_center_hit, "setGravity", Gravity.CENTER_HORIZONTAL or Gravity.TOP)
                     } else {
@@ -454,10 +458,10 @@ class ClockWidgetProvider : AppWidgetProvider() {
                     )
                     views.setViewLayoutWidth(R.id.circle_center_hit, m.centerR * 1.92f, TypedValue.COMPLEX_UNIT_DIP)
                     views.setViewLayoutHeight(R.id.circle_center_hit, m.centerR * 1.42f, TypedValue.COMPLEX_UNIT_DIP)
-                    // In FrameLayout center gravity, single margin shifts center by margin/2 -> multiply by 2f in ALL modes!
-                    val centerDelta2x = 2f * (m.clockShiftDown - m.cityShiftUp)
-                    val centerShiftTop = if (m.clockAbove) centerDelta2x.coerceAtLeast(0f) else 0f
-                    val centerShiftBot = if (m.clockAbove) (-centerDelta2x).coerceAtLeast(0f) else (2f * m.cityShiftUp)
+                    // In AOSP FrameLayout with Gravity.CENTER, child center shifts by EXACTLY (topMargin - bottomMargin) and (startMargin - endMargin) — 1x, NOT 2x!
+                    val centerDelta = m.clockShiftDown - m.cityShiftUp
+                    val centerShiftTop = centerDelta.coerceAtLeast(0f)
+                    val centerShiftBot = (-centerDelta).coerceAtLeast(0f)
                     views.setViewLayoutMargin(R.id.circle_center_hit, RemoteViews.MARGIN_TOP, centerShiftTop, TypedValue.COMPLEX_UNIT_DIP)
                     views.setViewLayoutMargin(R.id.circle_center_hit, RemoteViews.MARGIN_BOTTOM, centerShiftBot, TypedValue.COMPLEX_UNIT_DIP)
 
@@ -467,13 +471,13 @@ class ClockWidgetProvider : AppWidgetProvider() {
                     views.setViewLayoutMargin(R.id.flip_seconds_ring, RemoteViews.MARGIN_TOP, centerShiftTop, TypedValue.COMPLEX_UNIT_DIP)
                     views.setViewLayoutMargin(R.id.flip_seconds_ring, RemoteViews.MARGIN_BOTTOM, centerShiftBot, TypedValue.COMPLEX_UNIT_DIP)
 
-                    val cloudBoxW = (m.centerR * 1.88f).coerceAtLeast(106f)
-                    val cloudBoxH = (m.centerR * 1.08f).coerceAtLeast(62f)
-                    val cloudShiftBot = centerShiftBot + (m.centerR * 0.54f)
+                    val cloudBoxW = (m.centerR * 1.62f).coerceAtLeast(92f)
+                    val cloudBoxH = (m.centerR * 0.78f).coerceAtLeast(44f)
+                    val cloudShiftDelta = centerDelta - (m.centerR * 0.30f)
                     views.setViewLayoutWidth(R.id.flip_clouds_fx, cloudBoxW, TypedValue.COMPLEX_UNIT_DIP)
                     views.setViewLayoutHeight(R.id.flip_clouds_fx, cloudBoxH, TypedValue.COMPLEX_UNIT_DIP)
-                    views.setViewLayoutMargin(R.id.flip_clouds_fx, RemoteViews.MARGIN_TOP, centerShiftTop, TypedValue.COMPLEX_UNIT_DIP)
-                    views.setViewLayoutMargin(R.id.flip_clouds_fx, RemoteViews.MARGIN_BOTTOM, cloudShiftBot, TypedValue.COMPLEX_UNIT_DIP)
+                    views.setViewLayoutMargin(R.id.flip_clouds_fx, RemoteViews.MARGIN_TOP, cloudShiftDelta.coerceAtLeast(0f), TypedValue.COMPLEX_UNIT_DIP)
+                    views.setViewLayoutMargin(R.id.flip_clouds_fx, RemoteViews.MARGIN_BOTTOM, (-cloudShiftDelta).coerceAtLeast(0f), TypedValue.COMPLEX_UNIT_DIP)
 
                     val rainBoxDp = ((m.centerR * 0.91f) / 0.44f).coerceAtMost(min(availW, availH) * 0.98f)
                     views.setViewLayoutWidth(R.id.flip_rain_fx, rainBoxDp, TypedValue.COMPLEX_UNIT_DIP)
@@ -487,9 +491,9 @@ class ClockWidgetProvider : AppWidgetProvider() {
                     views.setViewLayoutWidth(R.id.prog_sun_rays, sunBoxDp, TypedValue.COMPLEX_UNIT_DIP)
                     views.setViewLayoutHeight(R.id.prog_sun_rays, sunBoxDp, TypedValue.COMPLEX_UNIT_DIP)
                     views.setViewLayoutMargin(R.id.prog_sun_rays, RemoteViews.MARGIN_START, 0f, TypedValue.COMPLEX_UNIT_DIP)
-                    val sunDeltaY = if (m.clockAbove) (2f * (m.clockShiftDown - m.cityShiftUp - m.wCyOffset)) else -(2f * (m.wCyOffset + m.cityShiftUp))
-                    views.setViewLayoutMargin(R.id.prog_sun_rays, RemoteViews.MARGIN_TOP, if (sunDeltaY >= 0f) sunDeltaY else 0f, TypedValue.COMPLEX_UNIT_DIP)
-                    views.setViewLayoutMargin(R.id.prog_sun_rays, RemoteViews.MARGIN_BOTTOM, if (sunDeltaY < 0f) -sunDeltaY else 0f, TypedValue.COMPLEX_UNIT_DIP)
+                    val sunDeltaY = centerDelta - m.wCyOffset
+                    views.setViewLayoutMargin(R.id.prog_sun_rays, RemoteViews.MARGIN_TOP, sunDeltaY.coerceAtLeast(0f), TypedValue.COMPLEX_UNIT_DIP)
+                    views.setViewLayoutMargin(R.id.prog_sun_rays, RemoteViews.MARGIN_BOTTOM, (-sunDeltaY).coerceAtLeast(0f), TypedValue.COMPLEX_UNIT_DIP)
 
                     // Scale battery charging / low-battery orbit ring in exact sync with WidgetArtworkRenderer dynamic battery icon
                     val maxBattH = (m.crescentW * 0.64f).coerceAtLeast(28f * m.dpScale)
@@ -507,9 +511,9 @@ class ClockWidgetProvider : AppWidgetProvider() {
                     }
                     val battOffsetX = (battGroupLeft + estPctW + 3.5f * m.dpScale + battWRaw * 0.5f) - m.cx
                     val battOrbitDp = (battHRaw + 16f * m.dpScale) / 0.8125f
-                    val battDelta2x = 2f * (m.clockShiftDown - m.cityShiftUp) - 8f * m.dpScale
-                    val battShiftTop = if (m.clockAbove) battDelta2x.coerceAtLeast(0f) else 0f
-                    val battShiftBot = if (m.clockAbove) (-battDelta2x).coerceAtLeast(0f) else (8f * m.dpScale + 2f * m.cityShiftUp)
+                    val battDelta = centerDelta - 4f * m.dpScale
+                    val battShiftTop = battDelta.coerceAtLeast(0f)
+                    val battShiftBot = (-battDelta).coerceAtLeast(0f)
 
                     views.setViewLayoutWidth(R.id.prog_battery_orbit, battOrbitDp, TypedValue.COMPLEX_UNIT_DIP)
                     views.setViewLayoutHeight(R.id.prog_battery_orbit, battOrbitDp, TypedValue.COMPLEX_UNIT_DIP)
@@ -523,28 +527,27 @@ class ClockWidgetProvider : AppWidgetProvider() {
                     views.setViewLayoutMargin(R.id.prog_battery_low_orbit, RemoteViews.MARGIN_TOP, battShiftTop, TypedValue.COMPLEX_UNIT_DIP)
                     views.setViewLayoutMargin(R.id.prog_battery_low_orbit, RemoteViews.MARGIN_BOTTOM, battShiftBot, TypedValue.COMPLEX_UNIT_DIP)
 
-                    // Sync interactive pin, palette & bottom-bar hitboxes to exact circle coordinates.
-                    // In FrameLayout with layout_gravity="center", a single margin shifts the child's center by margin / 2.
+                    // Sync interactive pin, palette & bottom-bar hitboxes to exact circle coordinates (1x margin offset!)
                     val toggleOffsetY = m.centerR - 11f * m.dpScale - shiftY
                     views.setViewLayoutWidth(R.id.btn_toggle_sides, 88f * m.dpScale, TypedValue.COMPLEX_UNIT_DIP)
                     views.setViewLayoutHeight(R.id.btn_toggle_sides, 36f * m.dpScale, TypedValue.COMPLEX_UNIT_DIP)
-                    views.setViewLayoutMargin(R.id.btn_toggle_sides, RemoteViews.MARGIN_TOP, if (toggleOffsetY >= 0f) 2f * toggleOffsetY else 0f, TypedValue.COMPLEX_UNIT_DIP)
-                    views.setViewLayoutMargin(R.id.btn_toggle_sides, RemoteViews.MARGIN_BOTTOM, if (toggleOffsetY < 0f) -2f * toggleOffsetY else 0f, TypedValue.COMPLEX_UNIT_DIP)
+                    views.setViewLayoutMargin(R.id.btn_toggle_sides, RemoteViews.MARGIN_TOP, toggleOffsetY.coerceAtLeast(0f), TypedValue.COMPLEX_UNIT_DIP)
+                    views.setViewLayoutMargin(R.id.btn_toggle_sides, RemoteViews.MARGIN_BOTTOM, (-toggleOffsetY).coerceAtLeast(0f), TypedValue.COMPLEX_UNIT_DIP)
 
                     val pinShiftFromCenter = (m.cx - m.pinX).coerceAtLeast(0f)
                     val sideOffsetY = m.btnOffsetY - shiftY
                     val sideHitSize = maxOf(34f * m.dpScale, m.paletteIconBase + 16f * m.dpScale)
                     views.setViewLayoutWidth(R.id.btn_location_pin, sideHitSize, TypedValue.COMPLEX_UNIT_DIP)
                     views.setViewLayoutHeight(R.id.btn_location_pin, sideHitSize, TypedValue.COMPLEX_UNIT_DIP)
-                    views.setViewLayoutMargin(R.id.btn_location_pin, RemoteViews.MARGIN_END, 2f * pinShiftFromCenter, TypedValue.COMPLEX_UNIT_DIP)
-                    views.setViewLayoutMargin(R.id.btn_location_pin, RemoteViews.MARGIN_TOP, if (sideOffsetY >= 0f) 2f * sideOffsetY else 0f, TypedValue.COMPLEX_UNIT_DIP)
-                    views.setViewLayoutMargin(R.id.btn_location_pin, RemoteViews.MARGIN_BOTTOM, if (sideOffsetY < 0f) -2f * sideOffsetY else 0f, TypedValue.COMPLEX_UNIT_DIP)
+                    views.setViewLayoutMargin(R.id.btn_location_pin, RemoteViews.MARGIN_END, pinShiftFromCenter, TypedValue.COMPLEX_UNIT_DIP)
+                    views.setViewLayoutMargin(R.id.btn_location_pin, RemoteViews.MARGIN_TOP, sideOffsetY.coerceAtLeast(0f), TypedValue.COMPLEX_UNIT_DIP)
+                    views.setViewLayoutMargin(R.id.btn_location_pin, RemoteViews.MARGIN_BOTTOM, (-sideOffsetY).coerceAtLeast(0f), TypedValue.COMPLEX_UNIT_DIP)
 
                     views.setViewLayoutWidth(R.id.btn_cycle_palette, sideHitSize, TypedValue.COMPLEX_UNIT_DIP)
                     views.setViewLayoutHeight(R.id.btn_cycle_palette, sideHitSize, TypedValue.COMPLEX_UNIT_DIP)
-                    views.setViewLayoutMargin(R.id.btn_cycle_palette, RemoteViews.MARGIN_START, 2f * pinShiftFromCenter, TypedValue.COMPLEX_UNIT_DIP)
-                    views.setViewLayoutMargin(R.id.btn_cycle_palette, RemoteViews.MARGIN_TOP, if (sideOffsetY >= 0f) 2f * sideOffsetY else 0f, TypedValue.COMPLEX_UNIT_DIP)
-                    views.setViewLayoutMargin(R.id.btn_cycle_palette, RemoteViews.MARGIN_BOTTOM, if (sideOffsetY < 0f) -2f * sideOffsetY else 0f, TypedValue.COMPLEX_UNIT_DIP)
+                    views.setViewLayoutMargin(R.id.btn_cycle_palette, RemoteViews.MARGIN_START, pinShiftFromCenter, TypedValue.COMPLEX_UNIT_DIP)
+                    views.setViewLayoutMargin(R.id.btn_cycle_palette, RemoteViews.MARGIN_TOP, sideOffsetY.coerceAtLeast(0f), TypedValue.COMPLEX_UNIT_DIP)
+                    views.setViewLayoutMargin(R.id.btn_cycle_palette, RemoteViews.MARGIN_BOTTOM, (-sideOffsetY).coerceAtLeast(0f), TypedValue.COMPLEX_UNIT_DIP)
                 }
 
                 // External giant top clock (visible when clockPosition == "above")

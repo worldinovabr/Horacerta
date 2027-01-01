@@ -17,7 +17,7 @@
     <ViewFlipper
         android:id="@+id/flip_clouds_fx"
         android:layout_width="220dp"
-        android:layout_height="128dp"
+        android:layout_height="92dp"
         android:layout_gravity="center"
         android:autoStart="true"
         android:flipInterval="240"

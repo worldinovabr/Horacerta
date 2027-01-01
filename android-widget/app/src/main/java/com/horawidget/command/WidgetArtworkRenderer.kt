@@ -948,25 +948,45 @@ object WidgetArtworkRenderer {
         topColor: Int,
         baseColor: Int
     ) {
-        val travel = cloudW * 2.6f
+        val travel = cloudW * 2.8f
         val p = ((animT * speed + phaseOffset) % 1.0).toFloat()
         val x = centerX - travel * 0.5f + p * travel
-        val h = cloudW * 0.36f
-        val path = Path().apply {
-            val left = x - cloudW * 0.5f
-            val base = topY + h
-            moveTo(left + cloudW * 0.16f, base)
-            lineTo(left + cloudW * 0.84f, base)
-            cubicTo(left + cloudW * 0.98f, base, left + cloudW * 1.02f, base - h * 0.42f, left + cloudW * 0.86f, base - h * 0.46f)
-            cubicTo(left + cloudW * 0.84f, topY + h * 0.14f, left + cloudW * 0.64f, topY, left + cloudW * 0.48f, topY + h * 0.24f)
-            cubicTo(left + cloudW * 0.34f, topY + h * 0.16f, left + cloudW * 0.16f, topY + h * 0.38f, left + cloudW * 0.16f, base - h * 0.28f)
-            cubicTo(left + cloudW * 0.02f, base - h * 0.26f, left + cloudW * 0.02f, base, left + cloudW * 0.16f, base)
-            close()
+        val h = cloudW * 0.34f
+        val edgeAlpha = (sin(p * Math.PI).toFloat() * 1.15f).coerceIn(0.25f, 1f)
+
+        val tr = Color.red(topColor); val tg = Color.green(topColor); val tb = Color.blue(topColor); val ta = (Color.alpha(topColor) * edgeAlpha).toInt()
+        val br = Color.red(baseColor); val bg = Color.green(baseColor); val bb = Color.blue(baseColor); val ba = (Color.alpha(baseColor) * edgeAlpha).toInt()
+
+        fun drawPuff(px: Float, py: Float, rx: Float, ry: Float, r: Int, g: Int, b: Int, a: Int) {
+            if (a <= 2 || rx <= 1f || ry <= 1f) return
+            val paint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+                shader = RadialGradient(
+                    0f, -ry * 0.14f, maxOf(rx, ry),
+                    intArrayOf(
+                        Color.argb(a, r, g, b),
+                        Color.argb((a * 0.45f).toInt(), r, g, b),
+                        Color.argb(0, r, g, b)
+                    ),
+                    floatArrayOf(0f, 0.56f, 1f),
+                    Shader.TileMode.CLAMP
+                )
+            }
+            canvas.save()
+            canvas.translate(px, py)
+            canvas.scale(1f, ry / rx)
+            canvas.drawCircle(0f, 0f, rx, paint)
+            canvas.restore()
         }
-        val paint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-            shader = LinearGradient(x, topY, x, topY + h, topColor, baseColor, Shader.TileMode.CLAMP)
-        }
-        canvas.drawPath(path, paint)
+
+        val cy = topY + h * 0.62f
+        // Soft shaded underbelly
+        drawPuff(x, cy + h * 0.18f, cloudW * 0.46f, h * 0.38f, br, bg, bb, (ba * 0.65f).toInt())
+        // Outer volumetric puffs
+        drawPuff(x - cloudW * 0.28f, cy + h * 0.04f, cloudW * 0.26f, h * 0.34f, tr, tg, tb, (ta * 0.72f).toInt())
+        drawPuff(x + cloudW * 0.26f, cy + h * 0.06f, cloudW * 0.24f, h * 0.31f, tr, tg, tb, (ta * 0.68f).toInt())
+        // Core & sunlit crown
+        drawPuff(x - cloudW * 0.08f, cy - h * 0.16f, cloudW * 0.28f, h * 0.42f, tr, tg, tb, (ta * 0.88f).toInt())
+        drawPuff(x + cloudW * 0.11f, cy - h * 0.08f, cloudW * 0.22f, h * 0.36f, tr, tg, tb, (ta * 0.82f).toInt())
     }
 
     private fun drawBattery3DAnimation(

@@ -102,7 +102,7 @@ object ShowcaseRenderer {
                 }
                 canvas.drawCircle(sunX, 34f, 118f, sunGlow)
                 if (s.animWeatherFx && !useNativeLauncherAnims) {
-                    WidgetArtworkRenderer.drawDriftingCloud(canvas, 184f, 18f, 96f, animT, 0.04, 0.1, Color.argb(68, 255, 248, 225), Color.argb(32, 253, 224, 152))
+                    WidgetArtworkRenderer.drawDriftingCloud(canvas, 184f, 12f, 58f, animT, 0.04, 0.1, Color.argb(66, 255, 248, 225), Color.argb(28, 253, 224, 152))
                 }
             }
             "cloud" -> {
@@ -110,15 +110,15 @@ object ShowcaseRenderer {
                     val haze = Paint(Paint.ANTI_ALIAS_FLAG).apply {
                         shader = LinearGradient(
                             0f, 0f, 0f, 145f,
-                            intArrayOf(Color.argb(56, 148, 163, 184), Color.argb(18, 100, 116, 139), Color.argb(0, 15, 23, 42)),
+                            intArrayOf(Color.argb(46, 148, 163, 184), Color.argb(14, 100, 116, 139), Color.argb(0, 15, 23, 42)),
                             floatArrayOf(0f, 0.55f, 1f), Shader.TileMode.CLAMP
                         )
                     }
                     canvas.drawRect(rect, haze)
                 }
                 if (s.animWeatherFx && !useNativeLauncherAnims) {
-                    WidgetArtworkRenderer.drawDriftingCloud(canvas, 184f, 16f, 118f, animT, 0.048, 0.08, Color.argb(102, 241, 245, 249), Color.argb(64, 148, 163, 184))
-                    WidgetArtworkRenderer.drawDriftingCloud(canvas, 184f, 74f, 92f, animT, 0.035, 0.55, Color.argb(80, 226, 232, 240), Color.argb(46, 100, 116, 139))
+                    WidgetArtworkRenderer.drawDriftingCloud(canvas, 184f, 10f, 70f, animT, 0.044, 0.08, Color.argb(92, 241, 245, 249), Color.argb(52, 148, 163, 184))
+                    WidgetArtworkRenderer.drawDriftingCloud(canvas, 184f, 48f, 54f, animT, 0.032, 0.55, Color.argb(72, 226, 232, 240), Color.argb(38, 100, 116, 139))
                 }
             }
             "rain" -> {
@@ -126,14 +126,15 @@ object ShowcaseRenderer {
                     val mist = Paint(Paint.ANTI_ALIAS_FLAG).apply {
                         shader = LinearGradient(
                             0f, 0f, 0f, 180f,
-                            intArrayOf(Color.argb(66, 56, 189, 248), Color.argb(26, 30, 41, 59), Color.argb(0, 15, 23, 42)),
+                            intArrayOf(Color.argb(56, 56, 189, 248), Color.argb(20, 30, 41, 59), Color.argb(0, 15, 23, 42)),
                             floatArrayOf(0f, 0.48f, 1f), Shader.TileMode.CLAMP
                         )
                     }
                     canvas.drawRect(rect, mist)
                 }
                 if (s.animWeatherFx && !useNativeLauncherAnims) {
-                    WidgetArtworkRenderer.drawDriftingCloud(canvas, 184f, 10f, 122f, animT, 0.055, 0.14, Color.argb(86, 148, 163, 184), Color.argb(70, 51, 65, 85))
+                    WidgetArtworkRenderer.drawDriftingCloud(canvas, 184f, 8f, 72f, animT, 0.052, 0.14, Color.argb(82, 148, 163, 184), Color.argb(58, 51, 65, 85))
+                    WidgetArtworkRenderer.drawDriftingCloud(canvas, 184f, 34f, 52f, animT, 0.038, 0.62, Color.argb(68, 148, 163, 184), Color.argb(44, 51, 65, 85))
                     val dp = Paint(Paint.ANTI_ALIAS_FLAG).apply {
                         style = Paint.Style.STROKE
                         strokeCap = Paint.Cap.ROUND
