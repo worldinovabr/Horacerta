@@ -68,9 +68,11 @@ export const ControlPanel: React.FC<ControlPanelProps> = React.memo(({
   ];
 
   const sizeOptions: { id: WidgetSize; label: string }[] = [
+    { id: 'auto', label: 'Auto' },
     { id: 'small', label: 'Pequeno' },
     { id: 'medium', label: 'Médio' },
     { id: 'large', label: 'Grande' },
+    { id: 'xlarge', label: 'Extra G.' },
   ];
 
   const fxOptions: { id: WeatherEffectMode; label: string }[] = [
@@ -223,7 +225,7 @@ export const ControlPanel: React.FC<ControlPanelProps> = React.memo(({
           <input
             type="range"
             min={80}
-            max={220}
+            max={260}
             value={config.cityFontScale}
             onChange={(e) => onChange({ cityFontScale: Number(e.target.value) })}
             className="studio-range"
@@ -394,7 +396,7 @@ export const ControlPanel: React.FC<ControlPanelProps> = React.memo(({
               <span className="font-medium text-slate-200">Velocidade do ponteiro do radar</span>
               <span className="font-mono tabular-nums text-sky-300">
                 {(() => {
-                  const sp = Math.max(25, Math.min(600, config.radarSpeed ?? 100));
+                  const sp = Math.max(25, Math.min(1200, config.radarSpeed ?? 100));
                   const mult = sp / 100;
                   const sec = Math.round(60 / mult);
                   return sp === 100 ? '1× (60s · relógio)' : `${mult % 1 === 0 ? mult.toFixed(0) : mult.toFixed(2).replace(/0$/, '')}× (${sec}s)`;
@@ -404,9 +406,9 @@ export const ControlPanel: React.FC<ControlPanelProps> = React.memo(({
             <input
               type="range"
               min={25}
-              max={600}
+              max={1200}
               step={25}
-              value={Math.max(25, Math.min(600, config.radarSpeed ?? 100))}
+              value={Math.max(25, Math.min(1200, config.radarSpeed ?? 100))}
               onChange={(e) => onChange({ radarSpeed: Number(e.target.value) })}
               className="studio-range"
             />
@@ -417,6 +419,8 @@ export const ControlPanel: React.FC<ControlPanelProps> = React.memo(({
                 { val: 200, label: '2×' },
                 { val: 400, label: '4×' },
                 { val: 600, label: '6×' },
+                { val: 1000, label: '10×' },
+                { val: 1200, label: '12×' },
               ].map((preset) => {
                 const active = (config.radarSpeed ?? 100) === preset.val;
                 return (
@@ -527,15 +531,15 @@ export const ControlPanel: React.FC<ControlPanelProps> = React.memo(({
           />
         </div>
 
-        <div className="flex items-center justify-between gap-2 pt-1">
+        <div className="flex flex-wrap items-center justify-between gap-2 pt-1">
           <span className="text-xs font-medium text-slate-300">Tamanho do widget</span>
-          <div className="flex items-center gap-1 rounded-lg bg-[#161B24] p-1">
+          <div className="flex flex-wrap items-center gap-1 rounded-lg bg-[#161B24] p-1">
             {sizeOptions.map((opt) => (
               <button
                 key={opt.id}
                 type="button"
                 onClick={() => onChange({ widgetSize: opt.id })}
-                className={`min-h-[32px] rounded-md px-3 text-xs font-medium transition-colors whitespace-nowrap shrink-0 ${
+                className={`min-h-[32px] rounded-md px-2.5 text-xs font-medium transition-colors whitespace-nowrap shrink-0 ${
                   config.widgetSize === opt.id
                     ? 'bg-sky-400 text-[#0D1015]'
                     : 'text-slate-300 hover:text-white'
@@ -575,7 +579,7 @@ export const ControlPanel: React.FC<ControlPanelProps> = React.memo(({
           <input
             type="range"
             min={60}
-            max={160}
+            max={220}
             value={config.iconScale}
             onChange={(e) => onChange({ iconScale: Number(e.target.value) })}
             className="studio-range"
@@ -601,7 +605,7 @@ export const ControlPanel: React.FC<ControlPanelProps> = React.memo(({
                   } else {
                     onChange({
                       clockPosition: 'inside',
-                      clockScale: Math.min(config.clockScale, 200),
+                      clockScale: Math.min(config.clockScale, 260),
                     });
                   }
                 }}
@@ -629,8 +633,8 @@ export const ControlPanel: React.FC<ControlPanelProps> = React.memo(({
           <input
             type="range"
             min={75}
-            max={config.clockPosition === 'above' ? 240 : 200}
-            value={Math.min(config.clockScale, config.clockPosition === 'above' ? 240 : 200)}
+            max={config.clockPosition === 'above' ? 300 : 260}
+            value={Math.min(config.clockScale, config.clockPosition === 'above' ? 300 : 260)}
             onChange={(e) => onChange({ clockScale: Number(e.target.value) })}
             className="studio-range"
           />

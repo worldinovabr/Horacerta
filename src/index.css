@@ -248,8 +248,8 @@ input[type='range'].studio-range:focus-visible::-webkit-slider-thumb {
 }
 
 @keyframes radarSweepSpin {
-  from { transform: rotate(0deg) translateZ(0); }
-  to { transform: rotate(360deg) translateZ(0); }
+  0% { transform: rotate(0deg) translate3d(0, 0, 0); }
+  100% { transform: rotate(360deg) translate3d(0, 0, 0); }
 }
 
 @keyframes gaugeGlowPulse {
@@ -276,22 +276,25 @@ input[type='range'].studio-range:focus-visible::-webkit-slider-thumb {
 .anim-radar-sweep {
   animation: radarSweepSpin 60s linear infinite;
   transform-origin: center center;
+  transform-box: fill-box;
   backface-visibility: hidden;
+  -webkit-backface-visibility: hidden;
   will-change: transform;
 }
 
 @keyframes radarPhosphorReveal {
-  0% { opacity: 1; filter: brightness(1.25); }
-  6% { opacity: 1; filter: brightness(1.1); }
-  22% { opacity: 0.48; filter: brightness(1); }
-  44% { opacity: 0; filter: brightness(0.9); }
-  95% { opacity: 0; filter: brightness(0.9); }
-  100% { opacity: 1; filter: brightness(1.25); }
+  0% { opacity: 1; }
+  6% { opacity: 1; }
+  22% { opacity: 0.48; }
+  44% { opacity: 0; }
+  95% { opacity: 0; }
+  100% { opacity: 1; }
 }
 
 .anim-radar-phosphor {
   animation: radarPhosphorReveal 60s linear infinite;
-  will-change: opacity, filter;
+  backface-visibility: hidden;
+  will-change: opacity;
 }
 
 .anim-gauge-pulse {

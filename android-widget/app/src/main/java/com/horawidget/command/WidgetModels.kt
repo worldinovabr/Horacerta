@@ -31,17 +31,17 @@ data class StudioSettings(
     val textHex: String,
     val accentHex: String,
     val opacityPercent: Int, // 0..100
-    val clockScalePercent: Int, // 75..200 inside, up to 240 above
-    val cityFontScalePercent: Int, // 80..220
-    val iconScalePercent: Int, // 60..160
+    val clockScalePercent: Int, // 75..260 inside, up to 300 above
+    val cityFontScalePercent: Int, // 80..260
+    val iconScalePercent: Int, // 60..220
     val sideSpread: Int, // 0..48 separation between side circles and center circle
     val cityPosition: String, // "inside", "below"
     val clockPosition: String, // "inside", "above"
-    val widgetSize: String, // "small", "medium", "large"
+    val widgetSize: String, // "auto", "small", "medium", "large", "xlarge"
     val weatherEffectMode: String, // "auto", "sun", "rain", "storm"
     val previewChargingAnim: Boolean, // lets user preview 3D charging animation anytime
     val animRing: Boolean,
-    val radarSpeedPercent: Int = 100, // 25..600 (100 = 60s real clock seconds)
+    val radarSpeedPercent: Int = 100, // 25..1200 (100 = 60s real clock seconds)
     val animIcons3d: Boolean,
     val animWeatherFx: Boolean,
     val animCharging3d: Boolean,
@@ -76,9 +76,12 @@ data class StudioSettings(
     fun resolvedAccentColor(): Int = safeColor(accentHex, "#5AC8FA")
 
     fun sizeScale(): Float = when (widgetSize) {
-        "small" -> 0.72f
-        "medium" -> 0.88f
-        else -> 1.04f
+        "small" -> 0.78f
+        "medium" -> 0.94f
+        "large" -> 1.12f
+        "xlarge" -> 1.28f
+        "auto" -> 1.0f
+        else -> 1.0f
     }
 
     private fun safeColor(hex: String, fallback: String): Int =
@@ -205,7 +208,7 @@ object WidgetPrefs {
             weatherEffectMode = p.getString("weather_effect_mode", "auto") ?: "auto",
             previewChargingAnim = p.getBoolean("preview_charging_anim", false),
             animRing = p.getBoolean("anim_ring", true),
-            radarSpeedPercent = p.getInt("radar_speed_percent", 100).coerceIn(25, 600),
+            radarSpeedPercent = p.getInt("radar_speed_percent", 100).coerceIn(25, 1200),
             animIcons3d = p.getBoolean("anim_icons3d", true),
             animWeatherFx = p.getBoolean("anim_weather_fx", true),
             animCharging3d = p.getBoolean("anim_charging_3d", true),
@@ -250,7 +253,7 @@ object WidgetPrefs {
             .putString("weather_effect_mode", s.weatherEffectMode)
             .putBoolean("preview_charging_anim", s.previewChargingAnim)
             .putBoolean("anim_ring", s.animRing)
-            .putInt("radar_speed_percent", s.radarSpeedPercent.coerceIn(25, 600))
+            .putInt("radar_speed_percent", s.radarSpeedPercent.coerceIn(25, 1200))
             .putBoolean("anim_icons3d", s.animIcons3d)
             .putBoolean("anim_weather_fx", s.animWeatherFx)
             .putBoolean("anim_charging_3d", s.animCharging3d)

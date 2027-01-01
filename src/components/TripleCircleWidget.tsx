@@ -10,7 +10,7 @@ import {
   getBatteryZoneColor,
 } from './DynamicSideIcons';
 import { Icon3D } from './Icon3D';
-import { ShowcaseWidget } from './ShowcaseWidgets';
+import { ShowcaseWidget, TelemetryStrip } from './ShowcaseWidgets';
 import { WeatherFxLayer, resolveWeatherCondition } from './WeatherFxLayer';
 
 interface TripleCircleWidgetProps {
@@ -120,28 +120,42 @@ export const TripleCircleWidget: React.FC<TripleCircleWidgetProps> = React.memo(
         : Math.max(0, Math.min(100, batteryLevel)) / 100;
 
   const sizeMultiplier =
-    config.widgetSize === 'small' ? 0.72 : config.widgetSize === 'large' ? 1.04 : 0.88;
-  const iconFactor = Math.max(0.6, Math.min(1.6, config.iconScale / 100));
+    config.widgetSize === 'small'
+      ? 0.78
+      : config.widgetSize === 'medium'
+        ? 0.94
+        : config.widgetSize === 'large'
+          ? 1.12
+          : config.widgetSize === 'xlarge'
+            ? 1.28
+            : 1.0;
+  const iconFactor = Math.max(0.6, Math.min(2.2, config.iconScale / 100));
   const clockAbove = config.clockPosition === 'above';
-  const clockMaxFactor = clockAbove ? 2.4 : 2.0;
+  const clockMaxFactor = clockAbove ? 3.0 : 2.6;
   const clockFactor = Math.max(0.75, Math.min(clockMaxFactor, config.clockScale / 100));
-  const cityFontFactor = Math.max(0.8, Math.min(2.2, (config.cityFontScale ?? 100) / 100));
+  const cityFontFactor = Math.max(0.8, Math.min(2.6, (config.cityFontScale ?? 100) / 100));
 
   const spread = Math.max(0, Math.min(48, config.sideSpread ?? 0));
   const cityBelow = config.showWeather && config.cityPosition === 'below';
+  const telemetryExtraH = config.showWeather ? 22 : 0;
 
   // Center circle grows smoothly with clock font size ONLY when clock is inside!
   const centerGrow = clockAbove
     ? 1
-    : clockFactor > 1
-      ? 1 + (clockFactor - 1) * 0.72
-      : 1 - (1 - clockFactor) * 0.22;
+    : Math.min(
+        1.85,
+        clockFactor > 1
+          ? 1 + (clockFactor - 1) * 0.72
+          : 1 - (1 - clockFactor) * 0.22
+      );
   const centerR = Math.round((clockAbove ? 88 : 98) * centerGrow);
   const centerSize = centerR * 2;
 
   // Side circles stay large and bold independently of center circle growth!
-  const sideGrow =
-    iconFactor > 1 ? 1 + (iconFactor - 1) * 0.42 : 1 - (1 - iconFactor) * 0.14;
+  const sideGrow = Math.min(
+    1.62,
+    iconFactor > 1 ? 1 + (iconFactor - 1) * 0.42 : 1 - (1 - iconFactor) * 0.14
+  );
   const sideSize = Math.round((clockAbove ? 148 : 158) * sideGrow);
   const sideR = sideSize / 2;
   const baseSideOffset = clockAbove ? 90 : 98;
@@ -157,7 +171,7 @@ export const TripleCircleWidget: React.FC<TripleCircleWidgetProps> = React.memo(
   const maxCircleR = config.showSideCircles ? Math.max(centerR, sideR) : centerR;
   const baseW = 368;
   const centerY = topClockExtraH + maxCircleR + 2;
-  const baseH = centerY + maxCircleR + cityExtraH;
+  const baseH = centerY + maxCircleR + cityExtraH + telemetryExtraH;
   const centerX = baseW / 2;
   const leftCx = centerX - sideCenterOffset;
   const rightCx = centerX + sideCenterOffset;
@@ -930,6 +944,22 @@ export const TripleCircleWidget: React.FC<TripleCircleWidgetProps> = React.memo(
             >
               {cityLabel} | {tempText}
             </span>
+          </div>
+        )}
+
+        {/* Real-data telemetry strip (wind speed, rain probability, moon phase) */}
+        {config.showWeather && (
+          <div
+            className="pointer-events-none absolute inset-x-0 bottom-0 z-30 flex h-[20px] items-center justify-center"
+          >
+            <TelemetryStrip
+              weather={weather}
+              now={now}
+              textColor={config.textColor}
+              animate={config.animIcons3d}
+              uid={uid}
+              compact
+            />
           </div>
         )}
       </div>

@@ -314,11 +314,14 @@ object ShowcaseRenderer {
         rainProbPct: Int = -1
     ) {
         val sizeMult = settings.sizeScale()
+        val isRadarTelemetry = settings.styleMode == "radarpro" || settings.styleMode == "radarglow"
+        val showFooterTelemetry = settings.showWeather && !isRadarTelemetry
+        val stageH = if (showFooterTelemetry) 236f else 216f
         val sx = (width * sizeMult) / 368f
-        val sy = (height * sizeMult) / 216f
+        val sy = (height * sizeMult) / stageH
         val u = min(sx, sy)
         val ox = (width - 368f * u) * 0.5f
-        val oy = (height - 216f * u) * 0.5f
+        val oy = (height - stageH * u) * 0.5f
 
         val minC = minText.replace(Regex("[^0-9.-]"), "").toFloatOrNull() ?: (currentTempC - 4f)
         val maxC = maxText.replace(Regex("[^0-9.-]"), "").toFloatOrNull() ?: (currentTempC + 2f)
@@ -330,8 +333,8 @@ object ShowcaseRenderer {
         val cleanMin = minText.replace("▼", "").trim()
         val condition = WidgetPrefs.resolveWeatherCondition(settings.weatherEffectMode, weatherCode)
         val isChargingVisual = isCharging || settings.previewChargingAnim
-        val cityScale = (settings.cityFontScalePercent.coerceIn(85, 220) / 100f)
-        val iconScale = (settings.iconScalePercent.coerceIn(70, 145) / 100f)
+        val cityScale = (settings.cityFontScalePercent.coerceIn(80, 260) / 100f)
+        val iconScale = (settings.iconScalePercent.coerceIn(60, 220) / 100f)
 
         val textPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
             color = settings.resolvedTextColor()
@@ -354,6 +357,19 @@ object ShowcaseRenderer {
             "candles" -> drawCandles(canvas, settings, battPct, battFrac, isChargingVisual, minC, currentTempC, maxC, cleanMin, tempText, cleanMax, cityText, cityScale, iconScale, condition, animTimeSeconds, useNativeLauncherAnims, weatherBmp, textPaint, bmpPaint)
             "radarpro" -> drawRadarTelemetry(canvas, settings, isGlow = false, battPct, battFrac, isChargingVisual, currentTempC, tempFrac, cleanMin, cleanMax, tempText, cityScale, iconScale, secProgress, condition, animTimeSeconds, useNativeLauncherAnims, windSpeedKmh, rainProbPct, textPaint)
             "radarglow" -> drawRadarTelemetry(canvas, settings, isGlow = true, battPct, battFrac, isChargingVisual, currentTempC, tempFrac, cleanMin, cleanMax, tempText, cityScale, iconScale, secProgress, condition, animTimeSeconds, useNativeLauncherAnims, windSpeedKmh, rainProbPct, textPaint)
+        }
+
+        if (showFooterTelemetry) {
+            drawTelemetryStrip(
+                canvas = canvas,
+                cx = 184f,
+                cy = 226f,
+                scale = 1.0f,
+                textColor = settings.resolvedTextColor(),
+                windSpeedKmh = windSpeedKmh,
+                rainProbPct = rainProbPct,
+                textPaint = textPaint
+            )
         }
 
         canvas.restore()
@@ -404,7 +420,7 @@ object ShowcaseRenderer {
         val strokePx = s.bezelWidthDp.coerceIn(0f, 6f) * 0.9f
         val fillCol = s.resolvedFillColor()
         val bezelCol = s.resolvedBezelColor()
-        val iconMult = iconScale.coerceIn(0.7f, 1.3f)
+        val iconMult = iconScale.coerceIn(0.65f, 1.90f)
 
         fun dialPaint(cx: Float, cy: Float, r: Float): Paint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
             val alphaBase = ((s.opacityPercent.coerceIn(0, 100) / 100f) * 228f).roundToInt()
@@ -589,13 +605,13 @@ object ShowcaseRenderer {
 
         if (s.showWeather) {
             if (s.showIcons3d) {
-                WidgetArtworkRenderer.drawThermometerIcon(canvas, 214f, 44f, (28f * iconScale).coerceIn(20f, 36f), 1f, curC, animT, s.animIcons3d)
+                WidgetArtworkRenderer.drawThermometerIcon(canvas, 214f, 44f, (28f * iconScale).coerceIn(20f, 46f), 1f, curC, animT, s.animIcons3d)
             }
             if (s.showIcons3d && weatherBmp != null) {
-                val ws = (42f * iconScale).coerceIn(28f, 52f)
+                val ws = (42f * iconScale).coerceIn(28f, 64f)
                 canvas.drawBitmap(weatherBmp, null, RectF(269f - ws * 0.5f, 37f - ws * 0.5f, 269f + ws * 0.5f, 37f + ws * 0.5f), bmpPaint)
             }
-            textPaint.textSize = (11.5f * cityScale).coerceIn(9.5f, 16f)
+            textPaint.textSize = (11.5f * cityScale).coerceIn(9.5f, 19f)
             textPaint.color = s.resolvedTextColor()
             canvas.drawText(cityText, 268f, 74f, textPaint)
         }
@@ -655,7 +671,7 @@ object ShowcaseRenderer {
             canvas.drawLine(334.5f, 46f, 334.5f, 158f, Paint(Paint.ANTI_ALIAS_FLAG).apply { color = Color.argb(105, 255, 255, 255); strokeWidth = 1.6f; strokeCap = Paint.Cap.ROUND })
             canvas.drawRoundRect(RectF(330f, 40f, 346f, 166f), 8f, 8f, Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.STROKE; strokeWidth = 1.3f; color = Color.argb(95, 255, 255, 255) })
             if (s.showIcons3d) {
-                WidgetArtworkRenderer.drawDynamicBatteryIcon(canvas, 338f, 186f, (22f * iconScale).coerceIn(16f, 30f), 1f, battPct, isCharging, animT, s.animIcons3d)
+                WidgetArtworkRenderer.drawDynamicBatteryIcon(canvas, 338f, 186f, (22f * iconScale).coerceIn(16f, 38f), 1f, battPct, isCharging, animT, s.animIcons3d)
             } else if (isCharging) {
                 textPaint.textSize = 11f; canvas.drawText("⚡", 338f, 194f, textPaint)
             }
@@ -688,16 +704,16 @@ object ShowcaseRenderer {
 
         if (s.showWeather) {
             if (s.showIcons3d && weatherBmp != null) {
-                val ws = (42f * iconScale).coerceIn(28f, 52f)
+                val ws = (42f * iconScale).coerceIn(28f, 64f)
                 canvas.drawBitmap(weatherBmp, null, RectF(269f - ws * 0.5f, 37f - ws * 0.5f, 269f + ws * 0.5f, 37f + ws * 0.5f), bmpPaint)
             }
-            textPaint.textSize = (11.5f * cityScale).coerceIn(9.5f, 16f); textPaint.color = s.resolvedTextColor()
+            textPaint.textSize = (11.5f * cityScale).coerceIn(9.5f, 19f); textPaint.color = s.resolvedTextColor()
             canvas.drawText(cityText, 268f, 74f, textPaint)
         }
 
         // Left thermometer icon + min/max
         if (s.showIcons3d) {
-            WidgetArtworkRenderer.drawThermometerIcon(canvas, 36f, 128f, 32f, 1f, curC, animT, s.animIcons3d)
+            WidgetArtworkRenderer.drawThermometerIcon(canvas, 36f, 128f, (32f * iconScale).coerceIn(22f, 52f), 1f, curC, animT, s.animIcons3d)
         }
         textPaint.textAlign = Paint.Align.LEFT
         textPaint.textSize = 10.5f; textPaint.color = Color.parseColor("#FDE68A"); canvas.drawText("$maxLabel ▲", 18f, 164f, textPaint)
@@ -751,7 +767,7 @@ object ShowcaseRenderer {
                 canvas.drawRoundRect(RectF(328f, segY, 344f, segY + 4.1f), 1.5f, 1.5f, Paint(Paint.ANTI_ALIAS_FLAG).apply { color = if (on) col else Color.argb(28, 255, 255, 255) })
             }
             if (s.showIcons3d) {
-                WidgetArtworkRenderer.drawDynamicBatteryIcon(canvas, 336f, 186f, (22f * iconScale).coerceIn(16f, 30f), 1f, battPct, isCharging, animT, s.animIcons3d)
+                WidgetArtworkRenderer.drawDynamicBatteryIcon(canvas, 336f, 186f, (22f * iconScale).coerceIn(16f, 38f), 1f, battPct, isCharging, animT, s.animIcons3d)
             }
             canvas.restore()
         }
@@ -784,7 +800,7 @@ object ShowcaseRenderer {
         val strokePx = s.bezelWidthDp.coerceIn(0f, 6f) * 0.9f
         val fillCol = s.resolvedFillColor()
         val accentCol = s.resolvedAccentColor()
-        val iconMult = iconScale.coerceIn(0.7f, 1.3f)
+        val iconMult = iconScale.coerceIn(0.65f, 1.90f)
 
         val spreadShift = sideSpreadShift(s)
         // Left curved thermal arc + live thermometer icon
@@ -849,19 +865,23 @@ object ShowcaseRenderer {
         canvas.drawPath(wave, Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.STROKE; strokeWidth = 2.0f; shader = rg })
 
         // Rotating sweep indicator synced to seconds / radarSpeedPercent
-        val speedPct = s.radarSpeedPercent.coerceIn(25, 600)
-        val sweepNorm = if (speedPct == 100) {
-            secProgress
-        } else {
-            val cycleSec = 60.0 / (speedPct / 100.0)
-            ((((animT % cycleSec) + cycleSec) % cycleSec) / cycleSec).toFloat()
+        // When native 60fps launcher spinner runs (speedPct != 100), skip static canvas needle so there is no double hand!
+        val speedPct = s.radarSpeedPercent.coerceIn(25, 1200)
+        val useNativeFastSweep = useNativeLauncherAnims && s.animRing && speedPct != 100
+        if (!useNativeFastSweep) {
+            val sweepNorm = if (speedPct == 100) {
+                secProgress
+            } else {
+                val cycleSec = 60.0 / (speedPct / 100.0)
+                ((((animT % cycleSec) + cycleSec) % cycleSec) / cycleSec).toFloat()
+            }
+            val sweepDeg = sweepNorm * 360f - 90f
+            canvas.drawArc(RectF(106f, 30f, 262f, 186f), sweepDeg - 48f, 48f, true, Paint(Paint.ANTI_ALIAS_FLAG).apply { color = tintAlpha(accentCol, 52) })
+            val sa = Math.toRadians(sweepDeg.toDouble())
+            canvas.drawLine(184f, 108f, (184 + 78 * cos(sa)).toFloat(), (108 + 78 * sin(sa)).toFloat(), Paint(Paint.ANTI_ALIAS_FLAG).apply { color = Color.parseColor("#FDE047"); strokeWidth = 2.0f })
+            canvas.drawCircle((184 + 78 * cos(sa)).toFloat(), (108 + 78 * sin(sa)).toFloat(), 6.0f, Paint(Paint.ANTI_ALIAS_FLAG).apply { color = tintAlpha(accentCol, 90) })
+            canvas.drawCircle((184 + 78 * cos(sa)).toFloat(), (108 + 78 * sin(sa)).toFloat(), 3.2f, Paint(Paint.ANTI_ALIAS_FLAG).apply { color = Color.WHITE })
         }
-        val sweepDeg = sweepNorm * 360f - 90f
-        canvas.drawArc(RectF(106f, 30f, 262f, 186f), sweepDeg - 48f, 48f, true, Paint(Paint.ANTI_ALIAS_FLAG).apply { color = tintAlpha(accentCol, 52) })
-        val sa = Math.toRadians(sweepDeg.toDouble())
-        canvas.drawLine(184f, 108f, (184 + 78 * cos(sa)).toFloat(), (108 + 78 * sin(sa)).toFloat(), Paint(Paint.ANTI_ALIAS_FLAG).apply { color = Color.parseColor("#FDE047"); strokeWidth = 2.0f })
-        canvas.drawCircle((184 + 78 * cos(sa)).toFloat(), (108 + 78 * sin(sa)).toFloat(), 6.0f, Paint(Paint.ANTI_ALIAS_FLAG).apply { color = tintAlpha(accentCol, 90) })
-        canvas.drawCircle((184 + 78 * cos(sa)).toFloat(), (108 + 78 * sin(sa)).toFloat(), 3.2f, Paint(Paint.ANTI_ALIAS_FLAG).apply { color = Color.WHITE })
 
         // Right vertical LED battery + live icon
         if (s.showSides) {
@@ -886,21 +906,21 @@ object ShowcaseRenderer {
             }
             if (s.showWeather && s.cityPosition != "inside") {
                 if (s.showIcons3d && weatherBmp != null) {
-                    val ws = (40f * iconScale).coerceIn(26f, 50f)
+                    val ws = (40f * iconScale).coerceIn(26f, 60f)
                     canvas.drawBitmap(weatherBmp, null, RectF(326f - ws * 0.5f, 160f - ws * 0.5f, 326f + ws * 0.5f, 160f + ws * 0.5f), bmpPaint)
                 }
-                textPaint.textSize = (10.5f * cityScale).coerceIn(9f, 14f); textPaint.color = s.resolvedTextColor()
+                textPaint.textSize = (10.5f * cityScale).coerceIn(9f, 17f); textPaint.color = s.resolvedTextColor()
                 canvas.drawText(cityText, 326f, 198f, textPaint)
             }
             canvas.restore()
         }
         if (s.showWeather && s.cityPosition == "inside") {
             if (s.showIcons3d && weatherBmp != null) {
-                val ws = (22f * iconScale).coerceIn(15f, 28f)
+                val ws = (22f * iconScale).coerceIn(15f, 34f)
                 canvas.drawBitmap(weatherBmp, null, RectF(184f - ws * 0.5f, 60f - ws * 0.5f, 184f + ws * 0.5f, 60f + ws * 0.5f), bmpPaint)
             }
             val shortCity = if (cityText.length > 15) cityText.take(14) + "…" else cityText
-            textPaint.textSize = (10.2f * cityScale.coerceAtMost(1.32f)).coerceIn(8.5f, 13.5f); textPaint.color = s.resolvedTextColor()
+            textPaint.textSize = (10.2f * cityScale.coerceAtMost(1.45f)).coerceIn(8.5f, 15f); textPaint.color = s.resolvedTextColor()
             canvas.drawText(shortCity, 184f, if (s.clockPosition == "above") 148f else 156f, textPaint)
         }
     }
@@ -927,7 +947,7 @@ object ShowcaseRenderer {
     ) {
         drawShowcaseWeatherBackdrop(canvas, s, condition, animT, useNativeLauncherAnims)
 
-        val iconMult = iconScale.coerceIn(0.7f, 1.3f)
+        val iconMult = iconScale.coerceIn(0.65f, 1.90f)
         val accentCol = s.resolvedAccentColor()
 
         // Left curved thermal bar + live thermometer icon
@@ -989,10 +1009,10 @@ object ShowcaseRenderer {
 
         if (s.showWeather) {
             if (s.showIcons3d && weatherBmp != null) {
-                val ws = (38f * iconScale).coerceIn(26f, 48f)
+                val ws = (38f * iconScale).coerceIn(26f, 58f)
                 canvas.drawBitmap(weatherBmp, null, RectF(325f - ws * 0.5f, 163f - ws * 0.5f, 325f + ws * 0.5f, 163f + ws * 0.5f), bmpPaint)
             }
-            textPaint.textSize = (11f * cityScale).coerceIn(9f, 15f); textPaint.color = s.resolvedTextColor()
+            textPaint.textSize = (11f * cityScale).coerceIn(9f, 18f); textPaint.color = s.resolvedTextColor()
             canvas.drawText(cityText, 324f, 200f, textPaint)
         }
     }
@@ -1023,14 +1043,14 @@ object ShowcaseRenderer {
 
         if (s.showWeather) {
             if (s.showIcons3d) {
-                WidgetArtworkRenderer.drawThermometerIcon(canvas, 198f, 38f, (26f * iconScale).coerceIn(18f, 34f), 1f, curC, animT, s.animIcons3d)
+                WidgetArtworkRenderer.drawThermometerIcon(canvas, 198f, 38f, (26f * iconScale).coerceIn(18f, 44f), 1f, curC, animT, s.animIcons3d)
             }
             if (s.showIcons3d && weatherBmp != null) {
-                val ws = (38f * iconScale).coerceIn(26f, 48f)
+                val ws = (38f * iconScale).coerceIn(26f, 58f)
                 canvas.drawBitmap(weatherBmp, null, RectF(283f - ws * 0.5f, 37f - ws * 0.5f, 283f + ws * 0.5f, 37f + ws * 0.5f), bmpPaint)
             }
             textPaint.textAlign = Paint.Align.RIGHT
-            textPaint.textSize = (12f * cityScale).coerceIn(9.5f, 16f); textPaint.color = s.resolvedTextColor()
+            textPaint.textSize = (12f * cityScale).coerceIn(9.5f, 19f); textPaint.color = s.resolvedTextColor()
             canvas.drawText(cityText, 258f, 43f, textPaint)
             textPaint.textAlign = Paint.Align.CENTER
         }
@@ -1082,7 +1102,7 @@ object ShowcaseRenderer {
                 }
             }
             if (s.showIcons3d) {
-                WidgetArtworkRenderer.drawDynamicBatteryIcon(canvas, 332f, 186f, (22f * iconScale).coerceIn(16f, 30f), 1f, battPct, isCharging, animT, s.animIcons3d)
+                WidgetArtworkRenderer.drawDynamicBatteryIcon(canvas, 332f, 186f, (22f * iconScale).coerceIn(16f, 38f), 1f, battPct, isCharging, animT, s.animIcons3d)
             } else if (isCharging) {
                 textPaint.textSize = 10f; textPaint.color = Color.parseColor("#FDE047"); canvas.drawText("⚡", 332f, 198f, textPaint)
             }
@@ -1101,7 +1121,7 @@ object ShowcaseRenderer {
         }
     }
 
-    private fun drawWindGlyph(canvas: Canvas, cx: Float, cy: Float, r: Float) {
+    internal fun drawWindGlyph(canvas: Canvas, cx: Float, cy: Float, r: Float) {
         val p = Paint(Paint.ANTI_ALIAS_FLAG).apply {
             style = Paint.Style.STROKE
             strokeWidth = max(1.6f, r * 0.2f)
@@ -1133,7 +1153,7 @@ object ShowcaseRenderer {
         canvas.drawPath(path3, p)
     }
 
-    private fun drawRainProbGlyph(canvas: Canvas, cx: Float, cy: Float, r: Float) {
+    internal fun drawRainProbGlyph(canvas: Canvas, cx: Float, cy: Float, r: Float) {
         val cloud = Path().apply {
             addCircle(cx - r * 0.35f, cy - r * 0.08f, r * 0.38f, Path.Direction.CW)
             addCircle(cx + r * 0.04f, cy - r * 0.28f, r * 0.45f, Path.Direction.CW)
@@ -1159,7 +1179,7 @@ object ShowcaseRenderer {
         canvas.drawLine(cx + r * 0.4f, cy + r * 0.44f, cx + r * 0.28f, cy + r * 0.78f, drop)
     }
 
-    private fun drawMoonPhaseDisc(canvas: Canvas, cx: Float, cy: Float, r: Float, phase: Float) {
+    internal fun drawMoonPhaseDisc(canvas: Canvas, cx: Float, cy: Float, r: Float, phase: Float) {
         // Outer soft halo
         canvas.drawCircle(cx, cy, r * 1.18f, Paint(Paint.ANTI_ALIAS_FLAG).apply {
             color = Color.argb(38, 253, 240, 196)
@@ -1230,6 +1250,73 @@ object ShowcaseRenderer {
             strokeWidth = 0.7f
             color = Color.argb(72, 226, 232, 240)
         })
+    }
+
+    internal fun drawTelemetryStrip(
+        canvas: Canvas,
+        cx: Float,
+        cy: Float,
+        scale: Float,
+        textColor: Int,
+        windSpeedKmh: Float,
+        rainProbPct: Int,
+        textPaint: Paint
+    ) {
+        val windLabel = if (windSpeedKmh >= 0f) "${windSpeedKmh.roundToInt()} km/h" else "-- km/h"
+        val rainLabel = if (rainProbPct in 0..100) "$rainProbPct%" else "--%"
+        val moon = WidgetPrefs.computeMoonPhase()
+
+        val savedAlign = textPaint.textAlign
+        val savedSize = textPaint.textSize
+        val savedColor = textPaint.color
+        val savedTypeface = textPaint.typeface
+
+        val iconR = 5.6f * scale
+        val gapIcon = 3.5f * scale
+        val gapSep = 9f * scale
+        val sepH = 9f * scale
+        val fontSize = 9.8f * scale
+
+        textPaint.typeface = Typeface.create("sans-serif-medium", Typeface.NORMAL)
+        textPaint.textSize = fontSize
+        textPaint.textAlign = Paint.Align.LEFT
+        textPaint.color = textColor
+
+        val wWind = textPaint.measureText(windLabel)
+        val wRain = textPaint.measureText(rainLabel)
+        val wMoon = textPaint.measureText(moon.label)
+
+        val item1W = iconR * 2f + gapIcon + wWind
+        val item2W = iconR * 2f + gapIcon + wRain
+        val item3W = iconR * 2f + gapIcon + wMoon
+        val totalW = item1W + gapSep * 2f + item2W + gapSep * 2f + item3W
+
+        var x = cx - totalW * 0.5f
+        val baseTextY = cy + fontSize * 0.34f
+        val sepPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            color = Color.argb(64, 255, 255, 255)
+            strokeWidth = max(0.8f, 1.0f * scale)
+        }
+
+        drawWindGlyph(canvas, x + iconR, cy, iconR)
+        canvas.drawText(windLabel, x + iconR * 2f + gapIcon, baseTextY, textPaint)
+        x += item1W + gapSep
+        canvas.drawLine(x, cy - sepH * 0.5f, x, cy + sepH * 0.5f, sepPaint)
+        x += gapSep
+
+        drawRainProbGlyph(canvas, x + iconR, cy, iconR)
+        canvas.drawText(rainLabel, x + iconR * 2f + gapIcon, baseTextY, textPaint)
+        x += item2W + gapSep
+        canvas.drawLine(x, cy - sepH * 0.5f, x, cy + sepH * 0.5f, sepPaint)
+        x += gapSep
+
+        drawMoonPhaseDisc(canvas, x + iconR, cy, iconR, moon.phase)
+        canvas.drawText(moon.label, x + iconR * 2f + gapIcon, baseTextY, textPaint)
+
+        textPaint.textAlign = savedAlign
+        textPaint.textSize = savedSize
+        textPaint.color = savedColor
+        textPaint.typeface = savedTypeface
     }
 
     private fun radarPhosphorAlpha(sweepDeg: Float, targetDeg: Float): Float {
@@ -1406,7 +1493,7 @@ object ShowcaseRenderer {
             if (s.showIcons3d) {
                 val thermoX = if (isGlow) 68f else 30f
                 WidgetArtworkRenderer.drawThermometerIcon(
-                    canvas, thermoX, 128f, (44f * iconScale).coerceIn(30f, 54f), 1f, curC, animT, s.animIcons3d
+                    canvas, thermoX, 128f, (44f * iconScale).coerceIn(30f, 76f), 1f, curC, animT, s.animIcons3d
                 )
             }
             canvas.restore()
@@ -1522,37 +1609,41 @@ object ShowcaseRenderer {
         }
 
         // Radar sweep cone + glowing needle + tip dot (exact 60s real clock seconds at 100%, configurable speed otherwise)
-        val speedPct = s.radarSpeedPercent.coerceIn(25, 600)
+        // When native 60fps launcher spinner runs (speedPct != 100), skip static canvas needle so there is no double hand!
+        val speedPct = s.radarSpeedPercent.coerceIn(25, 1200)
+        val useNativeFastSweep = useNativeLauncherAnims && s.animRing && speedPct != 100
         val sweepDeg = if (speedPct == 100) {
             secProgress * 360f
         } else {
             val cycleSec = 60.0 / (speedPct / 100.0)
             ((((animT % cycleSec) + cycleSec) % cycleSec) / cycleSec * 360.0).toFloat()
         }
-        canvas.save()
-        canvas.rotate(sweepDeg, cx, cy)
-        val sectorRect = RectF(cx - 60f, cy - 60f, cx + 60f, cy + 60f)
-        canvas.drawArc(sectorRect, -140f, 50f, true, Paint(Paint.ANTI_ALIAS_FLAG).apply {
-            color = tintAlpha(sweepCol, 34)
-        })
-        canvas.drawArc(sectorRect, -112f, 22f, true, Paint(Paint.ANTI_ALIAS_FLAG).apply {
-            color = tintAlpha(sweepCol, 66)
-        })
-        canvas.drawLine(cx, cy, cx, cy - 60f, Paint(Paint.ANTI_ALIAS_FLAG).apply {
-            color = Color.parseColor("#FEF08A")
-            strokeWidth = 1.9f
-            strokeCap = Paint.Cap.ROUND
-        })
-        canvas.drawCircle(cx, cy - 57f, 5.8f, Paint(Paint.ANTI_ALIAS_FLAG).apply { color = tintAlpha(sweepCol, 86) })
-        canvas.drawCircle(cx, cy - 57f, 2.8f, Paint(Paint.ANTI_ALIAS_FLAG).apply { color = Color.parseColor("#FEF9C3") })
-        canvas.restore()
+        if (!useNativeFastSweep) {
+            canvas.save()
+            canvas.rotate(sweepDeg, cx, cy)
+            val sectorRect = RectF(cx - 60f, cy - 60f, cx + 60f, cy + 60f)
+            canvas.drawArc(sectorRect, -140f, 50f, true, Paint(Paint.ANTI_ALIAS_FLAG).apply {
+                color = tintAlpha(sweepCol, 34)
+            })
+            canvas.drawArc(sectorRect, -112f, 22f, true, Paint(Paint.ANTI_ALIAS_FLAG).apply {
+                color = tintAlpha(sweepCol, 66)
+            })
+            canvas.drawLine(cx, cy, cx, cy - 60f, Paint(Paint.ANTI_ALIAS_FLAG).apply {
+                color = Color.parseColor("#FEF08A")
+                strokeWidth = 1.9f
+                strokeCap = Paint.Cap.ROUND
+            })
+            canvas.drawCircle(cx, cy - 57f, 5.8f, Paint(Paint.ANTI_ALIAS_FLAG).apply { color = tintAlpha(sweepCol, 86) })
+            canvas.drawCircle(cx, cy - 57f, 2.8f, Paint(Paint.ANTI_ALIAS_FLAG).apply { color = Color.parseColor("#FEF9C3") })
+            canvas.restore()
+        }
 
         // Phosphor reveal inside circle: full-weekday Date at TOP (0°), City at BOTTOM (180°)
         val savedAlign = textPaint.textAlign
         textPaint.textAlign = Paint.Align.CENTER
         val phosphorPaint = Paint(textPaint)
         if (s.showDate) {
-            val dateAlpha = if (s.animRing) radarPhosphorAlpha(sweepDeg, 0f) else 0.92f
+            val dateAlpha = if (!s.animRing) 0.92f else if (useNativeFastSweep) 0.88f else radarPhosphorAlpha(sweepDeg, 0f)
             if (dateAlpha > 0.02f) {
                 val calNow = java.util.Calendar.getInstance()
                 val weekDays = arrayOf("Domingo", "Segunda", "Terça", "Quarta", "Quinta", "Sexta", "Sábado")
@@ -1562,7 +1653,7 @@ object ShowcaseRenderer {
                 val mon = months[calNow.get(java.util.Calendar.MONTH).coerceIn(0, 11)]
                 val dateLabel = "$dow, $dom $mon"
                 phosphorPaint.color = tintAlpha(s.resolvedTextColor(), (dateAlpha * 255f).roundToInt())
-                phosphorPaint.textSize = (10.6f * cityScale.coerceAtMost(1.6f)).coerceIn(8.5f, 17f)
+                phosphorPaint.textSize = (10.6f * cityScale.coerceAtMost(1.85f)).coerceIn(8.5f, 21f)
                 phosphorPaint.setShadowLayer(
                     6f * (0.4f + dateAlpha * 0.6f), 0f, 0f,
                     tintAlpha(sweepCol, (dateAlpha * 160f).roundToInt())
@@ -1571,13 +1662,13 @@ object ShowcaseRenderer {
             }
         }
         if (s.showWeather) {
-            val cityAlpha = if (s.animRing) radarPhosphorAlpha(sweepDeg, 180f) else 0.92f
+            val cityAlpha = if (!s.animRing) 0.92f else if (useNativeFastSweep) 0.88f else radarPhosphorAlpha(sweepDeg, 180f)
             if (cityAlpha > 0.02f) {
                 val maxCityChars = 15
                 val cleanCity = s.cityName.trim().ifEmpty { "Local" }
                 val shortCity = if (cleanCity.length > maxCityChars) cleanCity.take(maxCityChars - 1) + "…" else cleanCity
                 phosphorPaint.color = tintAlpha(s.resolvedTextColor(), (cityAlpha * 255f).roundToInt())
-                phosphorPaint.textSize = (11.4f * cityScale.coerceAtMost(1.62f)).coerceIn(9f, 18f)
+                phosphorPaint.textSize = (11.4f * cityScale.coerceAtMost(1.85f)).coerceIn(9f, 22f)
                 phosphorPaint.setShadowLayer(
                     6f * (0.4f + cityAlpha * 0.6f), 0f, 0f,
                     tintAlpha(sweepCol, (cityAlpha * 160f).roundToInt())

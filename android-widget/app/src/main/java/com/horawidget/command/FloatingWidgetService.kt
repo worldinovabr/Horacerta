@@ -305,13 +305,15 @@ class FloatingWidgetService : Service() {
         val w = (minSide * 0.94f * (scalePercent / 100f)).roundToInt()
             .coerceIn(dp(180), dm.widthPixels)
         val s = WidgetPrefs.load(this)
-        val aspect = when {
+        val hasTelemetryFooter = s.showWeather && s.styleMode != "radarpro" && s.styleMode != "radarglow"
+        val baseAspect = when {
             s.styleMode == "triple" && s.clockPosition == "above" -> 0.72f
             s.styleMode == "radar" -> 0.68f
             s.styleMode == "mesh" -> 0.66f
             else -> 0.62f
         }
-        val h = (w * aspect).roundToInt().coerceIn(dp(115), (dm.heightPixels * 0.75f).roundToInt())
+        val aspect = baseAspect + (if (hasTelemetryFooter) 0.06f else 0f)
+        val h = (w * aspect).roundToInt().coerceIn(dp(115), (dm.heightPixels * 0.80f).roundToInt())
         return w to h
     }
 

@@ -33,14 +33,14 @@ class ClockPreviewView @JvmOverloads constructor(
     private val tickRunnable = object : Runnable {
         override fun run() {
             invalidate()
-            postDelayed(this, 50L)
+            postOnAnimation(this)
         }
     }
 
     override fun onAttachedToWindow() {
         super.onAttachedToWindow()
         removeCallbacks(tickRunnable)
-        post(tickRunnable)
+        postOnAnimation(tickRunnable)
     }
 
     override fun onDetachedFromWindow() {
@@ -59,6 +59,10 @@ class ClockPreviewView @JvmOverloads constructor(
             String.format(Locale.getDefault(), "%d:%02d", displayHour, cal.get(Calendar.MINUTE))
         }
         val dateText = dateFmt.format(cal.time).uppercase(Locale.getDefault()).replace(".", "")
+        val secProgress = (cal.get(Calendar.SECOND) + cal.get(Calendar.MILLISECOND) / 1000f) / 60f
+        val prefs = context.getSharedPreferences(WidgetPrefs.PREFS_NAME, Context.MODE_PRIVATE)
+        val windSpeedKmh = prefs.getFloat(WidgetPrefs.KEY_WIND_KMH, -1f)
+        val rainProbPct = prefs.getInt(WidgetPrefs.KEY_RAIN_PROB, -1)
 
         WidgetArtworkRenderer.render(
             context = context,
@@ -75,7 +79,10 @@ class ClockPreviewView @JvmOverloads constructor(
             drawClockTimeAndDate = true,
             formattedTime = timeText,
             formattedDate = dateText,
-            currentTempC = currentTempC
+            timeSecProgress = secProgress,
+            currentTempC = currentTempC,
+            windSpeedKmh = windSpeedKmh,
+            rainProbPct = rainProbPct
         )
     }
 }

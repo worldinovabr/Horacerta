@@ -116,22 +116,23 @@ object WidgetArtworkRenderer {
         val dpScale = (effH / 190f).coerceAtLeast(0.1f)
 
         val clockAbove = settings.clockPosition == "above"
-        val iconScale = settings.iconScalePercent.coerceIn(60, 160) / 100f
-        val clockFactor = settings.clockScalePercent.coerceIn(75, if (clockAbove) 240 else 200) / 100f
-        val cityFontFactor = settings.cityFontScalePercent.coerceIn(80, 220) / 100f
+        val iconScale = settings.iconScalePercent.coerceIn(60, 220) / 100f
+        val clockFactor = settings.clockScalePercent.coerceIn(75, if (clockAbove) 300 else 260) / 100f
+        val cityFontFactor = settings.cityFontScalePercent.coerceIn(80, 260) / 100f
         val spread = settings.sideSpread.coerceIn(0, 48).toFloat()
         val cityBelow = settings.showWeather && settings.cityPosition == "below"
+        val telemetryReserve = if (settings.showWeather) 20f * dpScale else 0f
 
         val outerPad = (settings.bezelWidthDp * 0.65f + 2.5f) * dpScale
         val cityTextPx = (12.8f * cityFontFactor * dpScale)
-        val cityReserve = if (cityBelow) cityTextPx * 1.18f else 0f
+        val cityReserve = (if (cityBelow) cityTextPx * 1.18f else 0f) + telemetryReserve
         val cityShiftUp = cityReserve * 0.5f
 
         val rawTopClockPx = (if (settings.showSeconds) 28f else 36f) * dpScale * clockFactor
         val maxTopByW = effW * 0.94f / (if (settings.showSeconds) 4.4f else 2.85f)
-        val maxTopByH = effH * 0.36f
+        val maxTopByH = effH * 0.42f
         val topClockFontPx = if (clockAbove) min(rawTopClockPx, min(maxTopByW, maxTopByH)).coerceAtLeast(18f * dpScale) else 0f
-        val clockReserve = if (clockAbove) (topClockFontPx * 0.88f + 4f * dpScale).coerceAtMost(effH * 0.40f) else 0f
+        val clockReserve = if (clockAbove) (topClockFontPx * 0.88f + 4f * dpScale).coerceAtMost(effH * 0.46f) else 0f
         val clockShiftDown = clockReserve * 0.5f
 
         val usableHalfH = (effH * 0.5f - outerPad - (cityReserve + clockReserve) * 0.5f).coerceAtLeast(16f)
@@ -140,15 +141,15 @@ object WidgetArtworkRenderer {
         val centerFillFraction = if (clockAbove) {
             0.84f
         } else {
-            (0.72f + ((clockFactor - 0.75f) / 0.90f) * 0.19f).coerceIn(0.72f, 0.91f)
+            (0.72f + ((clockFactor - 0.75f) / 1.10f) * 0.24f).coerceIn(0.72f, 0.96f)
         }
-        val maxCenterW = if (settings.showSides) effW * 0.34f else (effW * 0.5f - outerPad)
+        val maxCenterW = if (settings.showSides) effW * 0.38f else (effW * 0.5f - outerPad)
         val centerR = min(usableHalfH * centerFillFraction, maxCenterW).coerceAtLeast(16f)
-        val centerGrow = (centerR / (90f * dpScale)).coerceIn(0.62f, 1.55f)
+        val centerGrow = (centerR / (90f * dpScale)).coerceIn(0.62f, 1.85f)
 
         // Side circles stay LARGE and FULL height independently of centerR!
-        val sideFillFraction = (0.72f + ((iconScale - 0.60f) / 1.00f) * 0.26f).coerceIn(0.72f, 0.98f)
-        val sideR = min(usableHalfH * sideFillFraction, effW * 0.26f).coerceAtLeast(14f)
+        val sideFillFraction = (0.72f + ((iconScale - 0.60f) / 1.25f) * 0.28f).coerceIn(0.72f, 1.00f)
+        val sideR = min(usableHalfH * sideFillFraction, effW * 0.27f).coerceAtLeast(14f)
 
         // Push side circles all the way to the left/right edges of the widget block (zero wasted margins!)
         val maxOuterX = (effW * 0.5f - outerPad).coerceAtLeast(centerR + 8f)
@@ -166,7 +167,7 @@ object WidgetArtworkRenderer {
         val rightCrescentX = cx + (cx - leftCrescentX)
         val crescentW = if (overlapsCenter) ((cx - centerR) - (lx - sideR)).coerceAtLeast(40f * dpScale) else sideR * 1.85f
 
-        val paletteIconBase = (19f * dpScale * iconScale).coerceIn(12f * dpScale, 32f * dpScale)
+        val paletteIconBase = (19f * dpScale * iconScale).coerceIn(12f * dpScale, 42f * dpScale)
         val btnOffsetY = (sideR - maxOf(16f * dpScale, paletteIconBase * 0.85f)).coerceAtLeast(0f)
         val leftOuterXAtBtn = lx - sqrt((sideR * sideR - btnOffsetY * btnOffsetY).coerceAtLeast(0f))
         val centerLeftXAtBtn = cx - sqrt((centerR * centerR - btnOffsetY * btnOffsetY).coerceAtLeast(0f))
@@ -521,8 +522,8 @@ object WidgetArtworkRenderer {
             }
 
             if (settings.showIcons3d) {
-                val maxThermoH = (crescentW * 0.64f).coerceAtLeast(28f * scale)
-                val thermoH = (48f * scale * iconScale).coerceIn(30f * scale, min(68f * scale, maxThermoH))
+                val maxThermoH = (crescentW * 0.72f).coerceAtLeast(28f * scale)
+                val thermoH = (48f * scale * iconScale).coerceIn(30f * scale, min(88f * scale, maxThermoH))
                 val thermoW = thermoH * 0.58f
                 val gap = 3.5f * scale
                 val totalGroupW = thermoW + gap + tempTextColW
@@ -606,8 +607,8 @@ object WidgetArtworkRenderer {
 
             val battCenterY = cy - 4f * scale
             if (settings.showIcons3d) {
-                val maxBattH = (crescentW * 0.64f).coerceAtLeast(28f * scale)
-                val battH = (46f * scale * iconScale).coerceIn(30f * scale, min(66f * scale, maxBattH))
+                val maxBattH = (crescentW * 0.72f).coerceAtLeast(28f * scale)
+                val battH = (46f * scale * iconScale).coerceIn(30f * scale, min(86f * scale, maxBattH))
                 val battW = battH * 0.62f
                 val gap = 3.5f * scale
                 val totalGroupW = pctW + gap + battW
@@ -718,7 +719,7 @@ object WidgetArtworkRenderer {
 
         if (settings.showWeather) {
             val baseWeatherDp = if (m.clockAbove) 34f else 26f
-            val weatherIconBase = (baseWeatherDp * scale * iconScale).coerceIn(14f * scale, (if (m.clockAbove) 58f else 48f) * scale)
+            val weatherIconBase = (baseWeatherDp * scale * iconScale).coerceIn(14f * scale, (if (m.clockAbove) 72f else 62f) * scale)
             val wFloat = if (settings.animIcons3d) (sin(animTimeSeconds * 1.6) * 2.1 * scale).toFloat() else 0f
             val wCy = cy - m.wCyOffset + wFloat
             if (settings.showIcons3d) {
@@ -806,9 +807,9 @@ object WidgetArtworkRenderer {
                 canvas.drawText(formattedTime, cx, m.topClockBottomY - m.topClockFontPx * 0.08f, textPaint)
                 if (!isTransparent) textPaint.clearShadowLayer()
             } else {
-                val clockSizeFactor = settings.clockScalePercent.coerceIn(75, 165) / 100f
+                val clockSizeFactor = settings.clockScalePercent.coerceIn(75, 260) / 100f
                 val baseTimeSp = if (settings.showSeconds) 36f else 46f
-                val drawTimeSp = (baseTimeSp * scale * clockSizeFactor).coerceAtMost(centerR * 0.72f)
+                val drawTimeSp = (baseTimeSp * scale * clockSizeFactor).coerceAtMost(centerR * 0.80f)
                 textPaint.textSize = drawTimeSp
                 canvas.drawText(formattedTime, cx, cy + drawTimeSp * 0.34f, textPaint)
             }
@@ -820,6 +821,20 @@ object WidgetArtworkRenderer {
                 val dateY = if (m.clockAbove) cy + centerR * 0.46f else cy + centerR * 0.48f
                 canvas.drawText(formattedDate, cx, dateY, textPaint)
             }
+        }
+
+        // 8. Real-data bottom telemetry strip (wind speed, rain probability, moon phase) on classic triple/compact models
+        if (settings.showWeather) {
+            ShowcaseRenderer.drawTelemetryStrip(
+                canvas = canvas,
+                cx = cx,
+                cy = height - 10f * scale,
+                scale = (scale * 0.96f).coerceAtLeast(0.45f),
+                textColor = textColor,
+                windSpeedKmh = windSpeedKmh,
+                rainProbPct = rainProbPct,
+                textPaint = textPaint
+            )
         }
     }
 

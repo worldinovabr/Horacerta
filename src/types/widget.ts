@@ -12,7 +12,7 @@ export type WidgetStyleMode =
   | 'radarglow';
 export type RingMetric = 'battery' | 'seconds' | 'day';
 export type TempUnit = 'C' | 'F';
-export type WidgetSize = 'small' | 'medium' | 'large';
+export type WidgetSize = 'small' | 'medium' | 'large' | 'xlarge' | 'auto';
 export type WeatherEffectMode = 'auto' | 'sun' | 'rain' | 'storm';
 export type CityPosition = 'inside' | 'below';
 export type ClockPosition = 'inside' | 'above';
